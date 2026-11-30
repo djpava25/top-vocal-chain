@@ -158,7 +158,7 @@ dialog::backdrop{background:#000a}
 <section class="band dark hero" id="inicio">
   <div class="wrap">
     <div class="copy">
-      <a class="promo" href="#vocal-pro"><b>Nuevo</b>AnalogHM Vocal Pro: tu voz lista con un asistente →</a>
+      <a class="promo" href="#plugins" data-open="hm-console"><b>Nuevo</b>AnalogHM HM Console: canal de consola clase A →</a>
       <h1>Plugins de estudio AnalogHM</h1>
       <p class="by">por Dj Pava Hm Music</p>
       <p class="lead">Compresores, ecualizadores, canales de consola, micrófonos virtuales y herramientas para voz, mezcla y master. Cada uno se descarga por separado o todos juntos en un paquete.</p>
@@ -285,7 +285,9 @@ dialog::backdrop{background:#000a}
 const REL='https://github.com/djpava25/top-vocal-chain/releases/latest/download/';
 const CATS={voz:'Voz',din:'Compresores',eq:'Ecualizadores',canal:'Canales y consola',mic:'Micrófonos',mez:'Mezcla y master'};
 const BUY='https://buy.polar.sh/polar_cl_PoUUNGFDgYMIK6BncVlqMyf0GI3FF5SFm7Sov2MNUEr';
+const BUY_HMC='https://buy.polar.sh/polar_cl_jTyhtoMTWzbIQjTKOfY4iRXlBN2EB1iI7ARYA4R48h5';
 const P=[
+{id:'hm-console',n:'AnalogHM HM Console',c:'canal',img:'hm-console',nw:1,buy:BUY_HMC,price:'US$19',d:'Canal de consola clase A con transformadores de entrada y salida: preamp, textura analógica, filtros, EQ de 4 bandas, compresor VCA y gate. Se nota el antes y el después con solo encenderlo.',f:['Preamp clase A con realimentación real: más ganancia = más armónicos, con volumen automático','TEXTURA con modos AIRE y PESO: hasta 4-5 % de armónicos, sobre todo de 2do orden','EQ de 4 bandas de ±20 dB con Q proporcional y filtros de 12 dB/oct','Compresor VCA con ataque adaptativo, liberación AUTO, limitador y filtro de sidechain','Gate / expansor con histéresis','Presets de fábrica y tuyos, VU de entrada y salida y medidor de compresión','Windows (VST3) y macOS (VST3 y AU)','Licencia para 2 computadoras, sin vencimiento']},
 {id:'vocal-pro',n:'AnalogHM Vocal Pro',c:'voz',img:'vocal-pro',nw:1,buy:BUY,price:'US$25',d:'Plugin vocal todo en uno. El asistente escucha tu voz 8 segundos y arma la mezcla: afinación, EQ, dinámica, tono, carácter, reverb y delay, en vista Simple o Avanzada.',f:['Asistente que analiza tu voz y prepara toda la cadena','Afinación Studio (natural) o Live (baja latencia), con tonalidad y escala','EQ de 8 bandas con analizador y nodos que se arrastran','Compresor de 3 estilos y de-esser','Reverb y delay sincronizado al tempo','10 presets, comparación A/B y deshacer','Windows (VST3) y macOS (VST3 y AU)','Licencia para 2 computadoras, sin vencimiento']},
 {id:'top-3a',n:'Top 3A',c:'din',img:'top-3a',nw:1,d:'Nivelador óptico de estado sólido. Una celda óptica simulada controla la compresión: suave, musical y fácil de usar con solo dos perillas.',f:['Celda óptica simulada: luz, fotorresistencia y su memoria','Modos COMP y LIMIT, con énfasis de agudos en el detector','Toda la cadena a 4x y en doble precisión','MIX seco/comprimido para compresión en paralelo','VU con aguja de física real y 12 presets']},
 {id:'top-76',n:'Top 76',c:'din',img:'top-76',nw:1,d:'Limitador FET de reacción ultrarrápida con relaciones 4, 8, 12 y 20:1, y el modo de todos los botones a la vez.',f:['Lazo de realimentación resuelto en cada muestra: no oscila','Ataque y liberación que dependen del material','Todos los botones con Shift-clic o clic derecho','Estéreo dual o enlazado, detector limpio o vintage y MIX','Toda la cadena a 4x en doble precisión']},
