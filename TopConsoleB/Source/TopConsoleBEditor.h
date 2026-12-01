@@ -117,6 +117,22 @@ private:
     float value = 0, startNorm = 0;
 };
 
+// selector de varias posiciones en cristal ambar (tipo de EQ, tipo de dinamica)
+class ChoiceSwitch : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    ChoiceSwitch (APVTS&, const juce::String& id, juce::StringArray labels);
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    int index = 0;
+    std::function<void()> onChange;
+private:
+    juce::RangedAudioParameter* param;
+    std::unique_ptr<juce::ParameterAttachment> att;
+    juce::StringArray labels;
+    float weight (int i) const;
+};
+
 // visor de preset superior: numero de 7 segmentos + nombre
 class PresetDisplay : public juce::Component, public juce::SettableTooltipClient
 {
@@ -169,6 +185,11 @@ private:
     std::unique_ptr<tcbui::ValueDisplay> mixBox, trimBox;
     std::unique_ptr<tcbui::PresetDisplay> presetTop;
     std::unique_ptr<tcbui::RoutingDisplay> routing;
+    std::unique_ptr<tcbui::ChoiceSwitch> eqType, dynType;
+    tcbui::Knob* ratioB = nullptr; tcbui::Knob* ratioE = nullptr;
+    tcbui::PushButton* kneeBtn = nullptr; tcbui::PushButton* linBtn = nullptr;
+    int shownDyn = -1;
+    void showDynType();
     tcbui::TextButton* bottomName = nullptr; tcbui::TextButton* abBtn[2] { nullptr, nullptr };
     juce::TooltipWindow tips { this, 600 };
     int transactionTick = 0;

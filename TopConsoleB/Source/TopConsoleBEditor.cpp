@@ -385,6 +385,52 @@ void Fader::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetai
 }
 
 //==============================================================================
+ChoiceSwitch::ChoiceSwitch (APVTS& s, const juce::String& id, juce::StringArray l) : param (s.getParameter (id)), labels (std::move (l))
+{
+    att = std::make_unique<juce::ParameterAttachment> (*param, [this] (float v)
+    {
+        index = juce::jlimit (0, labels.size() - 1, (int) std::round (v));
+        repaint();
+        if (onChange) onChange();
+    }, nullptr);
+    att->sendInitialUpdate();
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+float ChoiceSwitch::weight (int i) const      // cada celda tan ancha como su texto
+{
+    float total = 0; for (auto& l : labels) total += (float) l.length() + 2.5f;
+    return ((float) labels[i].length() + 2.5f) / total;
+}
+void ChoiceSwitch::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat().reduced (1.5f);
+    amberGlass (g, r);
+    g.setFont (monoFont (juce::jmin (11.0f, r.getHeight() * 0.72f)));
+    float x = r.getX();
+    for (int i = 0; i < labels.size(); ++i)
+    {
+        auto cell = juce::Rectangle<float> (x, r.getY(), r.getWidth() * weight (i), r.getHeight());
+        x = cell.getRight();
+        if (i == index)
+        {
+            g.setColour (amber.withAlpha (0.16f)); g.fillRoundedRectangle (cell.reduced (1.5f, 2.0f), 2.0f);
+            g.setColour (amber.withAlpha (0.25f)); g.drawText (labels[i], cell.translated (0, 0.5f).expanded (0.6f), juce::Justification::centred);
+            g.setColour (juce::Colour (0xffffa95e));
+        }
+        else g.setColour (amberDim);
+        g.drawText (labels[i], cell, juce::Justification::centred);
+        if (i > 0) { g.setColour (juce::Colour (0xff4a2e1c)); g.fillRect (cell.getX() - 0.5f, r.getY() + 3.0f, 1.0f, r.getHeight() - 6.0f); }
+    }
+    glassShine (g, r);
+}
+void ChoiceSwitch::mouseUp (const juce::MouseEvent& e)
+{
+    if (! getLocalBounds().contains (e.getPosition())) return;
+    float acc = 0; int i = labels.size() - 1;
+    for (int k = 0; k < labels.size(); ++k) { acc += weight (k) * (float) getWidth(); if ((float) e.x < acc) { i = k; break; } }
+    if (i != index) att->setValueAsCompleteGesture ((float) i);
+}
+
 ValueDisplay::ValueDisplay (APVTS& s, const juce::String& id, std::function<juce::String (float)> fmt) : param (s.getParameter (id)), format (std::move (fmt))
 {
     att = std::make_unique<juce::ParameterAttachment> (*param, [this] (float v) { value = v; repaint(); }, nullptr);
@@ -582,23 +628,23 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
     using PB = tcbui::PushButton;
     const auto noLed = juce::Colours::transparentBlack;
     const std::vector<std::pair<float, juce::String>> gainL { { -15, "15" }, { -5, "5" }, { 0, "0" }, { 5, "5" }, { 15, "15" } };
-    const std::vector<std::pair<float, juce::String>> qL { { 0.5f, ".5" }, { 1, "1" }, { 1.5f, "1.5" }, { 2, "2" }, { 3, "3" } };
+    const std::vector<std::pair<float, juce::String>> qL { { 0.5f, ".5" }, { 1, "1" }, { 1.5f, "1.5" }, { 2.5f, "2.5" }, { 4, "4" } };
     const std::vector<std::pair<float, juce::String>> relL { { 0.1f, ".1" }, { 0.2f, ".2" }, { 0.4f, ".4" }, { 0.8f, ".8" }, { 1.6f, "1.6" }, { 4, "4" } };
 
     // ---- FILTROS
     add ("lpf", capGrey, false, 56, 44, 18, { { 3000, "3" }, { 5000, "5" }, { 8000, "8" }, { 12000, "12" }, { 22000, "out" } }, "kHz", "Pasa bajos 12 dB/oct (al tope = apagado)");
-    add ("hpf", capGrey, false, 145, 86, 18, { { 16, "out" }, { 30, "30" }, { 70, "70" }, { 120, "120" }, { 200, "200" }, { 350, "350" } }, "Hz", "Pasa altos 18 dB/oct (al minimo = apagado)");
+    add ("hpf", capGrey, false, 145, 86, 18, { { 16, "out" }, { 30, "30" }, { 70, "70" }, { 120, "120" }, { 200, "200" }, { 350, "350" } }, "Hz", U ("Pasa altos: 12 dB/oct en B y marrón, 18 dB/oct en negro (al mínimo = apagado)"));
     // ---- EQ
-    add ("hf_g", capBlue, true, 56, 193, 17, gainL, "dB+-", "HF: ganancia de agudos");
+    add ("hf_g", capBlue, true, 56, 193, 17, gainL, "dB+-", U ("HF: agudos (±15 dB en B y marrón, ±18 dB en negro)"));
     addBtn ("hf_bell", {}, PB::grey, noLed, 146, 182, 40, 20, U ("HF en campana en vez de shelf"));
     add ("hf_f", capGrey, false, 145, 236, 17, { { 1500, "1.5" }, { 3000, "3" }, { 8000, "8" }, { 16000, "16" } }, "kHz");
     add ("hmf_g", capBlue, true, 56, 291, 17, gainL, "dB+-", "HMF: medios altos");
     add ("hmf_f", capGrey, false, 145, 336, 17, { { 600, ".6" }, { 1500, "1.5" }, { 3000, "3" }, { 7000, "7" } }, "kHz");
-    add ("hmf_q", capGrey, false, 56, 376, 16, qL, "Q");
+    add ("hmf_q", capGrey, false, 56, 376, 16, qL, "Q", U ("Q de HMF: 0.5 a 2.5 en B y marrón, hasta 4 en negro"));
     addBtn ("eq_in", "IN", PB::lit, ledRed, 147, 431, 22, 34, "EQ activo");
     add ("lmf_g", capBlue, true, 56, 471, 17, gainL, "dB+-", "LMF: medios graves");
     add ("lmf_f", capGrey, false, 145, 516, 17, { { 200, ".2" }, { 500, ".5" }, { 1000, "1" }, { 2500, "2.5" } }, "kHz");
-    add ("lmf_q", capGrey, false, 56, 558, 16, qL, "Q");
+    add ("lmf_q", capGrey, false, 56, 558, 16, qL, "Q", U ("Q de LMF: 0.5 a 2.5 en B y marrón, hasta 4 en negro"));
     add ("lf_f", capGrey, false, 145, 616, 17, { { 30, "30" }, { 60, "60" }, { 100, "100" }, { 200, "200" }, { 450, "450" } }, "Hz");
     add ("lf_g", capBlue, true, 56, 656, 17, gainL, "dB+-", "LF: graves");
     addBtn ("lf_bell", {}, PB::grey, noLed, 146, 681, 40, 20, U ("LF en campana en vez de shelf"));
@@ -617,15 +663,28 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
     addBtn ("listen", {}, PB::lit, juce::Colour (0xffd81e1e), 366, 620, 21, 21, U ("Escuchar la señal del sidechain"));
     addBtn ("power", {}, PB::power, ledAmber, 240, 21, 38, 21, "Encender / apagar el plugin");
     // ---- DINAMICA
-    add ("c_ratio", capGrey, false, 665, 88, 19, { { 0, "out" }, { 2, "2" }, { 4, "4" }, { 6, "10" }, { 9, "ds" } }, {},
-         U ("Ratio. La última posición 'ds' es el modo de-esser"));
+    ratioB = add ("c_ratio", capGrey, false, 665, 88, 19, { { 0, "out" }, { 2, "2" }, { 4, "4" }, { 6, "10" }, { 9, "ds" } }, {},
+                  U ("Ratio B (pasos fijos). La última posición 'ds' es el modo de-esser"));
+    ratioE = add ("c_ratio_e", capGrey, false, 665, 88, 19, { { 1, "1" }, { 2, "2" }, { 4, "4" }, { 10, "10" }, { 100, U ("∞") } }, {},
+                  U ("Ratio E continuo, de 1:1 a infinito (limitador)"));
     add ("c_thr", capGrey, false, 754, 138, 19, { { -40, "-40" }, { -30, "-30" }, { -10, "-10" }, { 0, "0" } }, "dB", "Umbral del compresor");
     add ("c_rel", capGrey, false, 665, 191, 19, relL, "s", "Release del compresor");
     addBtn ("dyn_in", "IN", PB::lit, ledAmber, 665, 266, 22, 34, U ("Dinámica activa"));
     add ("g_range", capGreen, true, 665, 344, 19, { { 0, "out" }, { 10, "10" }, { 20, "20" }, { 40, "40" } }, "dB", "Rango del gate / expansor");
     add ("g_thr", capGreen, true, 754, 394, 19, { { -60, "-60" }, { -45, "-45" }, { -15, "-15" }, { 0, "0" } }, "dB", "Umbral del gate");
     add ("g_rel", capGreen, true, 665, 447, 19, relL, "s", "Release del gate");
-    addBtn ("g_exp", {}, PB::lit, ledAmber, 754, 462, 40, 20, "Expansor 1:2 en vez de puerta");
+    addBtn ("g_exp", {}, PB::lit, ledAmber, 754, 462, 40, 20, U ("Expansor 2:1 en vez de puerta 20:1"));
+    kneeBtn = addBtn ("c_knee", "DURA", PB::flat, noLed, 735, 193, 40, 17, U ("Dinámica E: rodilla dura (apagado = rodilla suave)"));
+    linBtn = addBtn ("c_linrel", "LIN", PB::flat, noLed, 780, 193, 38, 17, U ("Dinámica E: release lineal (sube el umbral 6 dB, como en el aparato)"));
+    eqType = std::make_unique<tcbui::ChoiceSwitch> (proc.apvts, "eq_type", juce::StringArray { "B", U ("MARRÓN"), "NEGRO" });
+    eqType->setTooltip (U ("Tipo de EQ: B (original), marrón (medios suaves, ±15 dB) o negro (±18 dB, Q hasta 4, shelves y pasa altos más empinados)"));
+    layout.push_back ({ eqType.get(), { 70, 128, 128, 20 } });
+    dynType = std::make_unique<tcbui::ChoiceSwitch> (proc.apvts, "dyn_type", juce::StringArray { "B", "E" });
+    dynType->setTooltip (U ("Dinámica B: pico con realimentación y ratios fijos (con de-esser). "
+                            "Dinámica E: RMS, rodilla suave, ratio continuo y ataque según la música"));
+    layout.push_back ({ dynType.get(), { 616, 30, 58, 17 } });
+    for (auto* c : { eqType.get(), dynType.get() }) addAndMakeVisible (c);
+    dynType->onChange = [this] { showDynType(); };
 
     // ---- medidores y visores
     inMeter = std::make_unique<tcbui::BarMeter> ([this] { return proc.inPeakL.load(); }, [this] { return proc.inPeakR.load(); }, [this] { return proc.gateGr(); }, false);
@@ -638,7 +697,7 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
     atten->setTooltip (U ("Atenuación en dB: rojo = gate, verde = compresor"));
     layout.push_back ({ atten.get(), { 728, 226, 54, 82 } });
     fader = std::make_unique<tcbui::Fader> (proc.apvts, "fader");
-    fader->setTooltip (U ("Fader VCA (doble clic = 0 dB, Shift = fino). Por encima de 0 dB añade color"));
+    fader->setTooltip (U ("Fader VCA (doble clic = 0 dB, Shift = fino). Al empujarlo suben los armónicos impares y recorta a +26 dBu"));
     layout.push_back ({ fader.get(), { 418, (int) tcbui::Fader::originY, 54, 375 } });
     mixBox = std::make_unique<tcbui::ValueDisplay> (proc.apvts, "c_mix", [] (float v) { return juce::String (v, 1) + " %"; });
     mixBox->setTooltip (U ("Mezcla paralela del compresor (arrastra arriba/abajo)"));
@@ -669,21 +728,27 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
     addText (U ("▶"), amberDim, { 578, 724, 22, 22 }, [this] { stepPreset (1); }, 13.0f);
     auto* hq = addBtn ("hq", "HQ", PB::flat, noLed, 750, 734, 44, 20, U ("HQ: oversampling 2x para saturaciones más limpias"));
     juce::ignoreUnused (hq);
+    addBtn ("noise", "RUIDO", PB::flat, noLed, 633, 734, 44, 20, U ("Ruido de fondo de la consola (unos -94 dBu)"));
+    addBtn ("tol", "VAR", PB::flat, noLed, 679, 734, 38, 20, U ("Variación analógica: L y R con pequeñas diferencias, como dos canales reales"));
     auto* help = addText ("?", juce::Colour (0xff2a2a2c), { 779, 724, 22, 22 }, [this]
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Top Console B",
-            U ("Canal de consola estilo serie 4000 B.\n\n"
-               "Izquierda: filtros y EQ de 4 bandas (bell = campana).\n"
-               "Centro: trim, drive del preamp, ancho, paneo, mono, cut y fader VCA.\n"
-               "Derecha: compresor (ratio 'ds' = de-esser, mix paralelo) y gate/expansor.\n"
-               "Visor de ruteo: qué alimenta el sidechain y el orden de los procesos.\n\n"
-               "Diseño propio de Dj Pava Hm Music."));
+            U ("Canal de consola de gran formato, versión 2.0.\n\n"
+               "EQ: B (original), MARRÓN (medios suaves, ±15 dB, shelves de 6 dB/oct) o NEGRO (±18 dB, Q hasta 4, "
+               "shelves de 12 dB/oct y pasa altos de 18 dB/oct). Bell = campana.\n"
+               "Dinámica B: pico con realimentación, ratios fijos y de-esser. Dinámica E: RMS, rodilla suave "
+               "(DURA = rodilla dura), ratio continuo, ataque según la música y release lineal (LIN). "
+               "Las dos suben la ganancia sola al bajar el umbral.\n"
+               "Drive: preamp con transformador (los graves saturan primero). En 0 es entrada de línea limpia.\n"
+               "Fader VCA: armónicos que cambian con el nivel y recorte a +26 dBu.\n"
+               "RUIDO: ruido de fondo de la consola. VAR: L y R con tolerancias distintas.\n\n"
+               "Modelado con datos publicados del hardware. Diseño propio de Dj Pava Hm Music."));
     }, 15.0f);
     help->boxed = true; help->setTooltip ("Ayuda");
     auto* init = addText ("INIT", juce::Colour (0xff2a2a2c), { 549, 8, 42, 22 }, [this] { proc.setCurrentProgram (0); }, 11.5f);
     init->boxed = true; init->setTooltip ("Volver al canal limpio");
 
-    buildBackground();
+    showDynType();
     setResizable (true, true);
     setResizeLimits (W * 3 / 4, H * 3 / 4, W * 2, H * 2);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) W / H);
@@ -696,6 +761,17 @@ TopConsoleBEditor::~TopConsoleBEditor()
     stopTimer();
     tips.setLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
+}
+
+void TopConsoleBEditor::showDynType()
+{
+    const int t = dynType != nullptr ? dynType->index : 0;
+    if (t == shownDyn) return;
+    shownDyn = t;
+    ratioB->setVisible (t == 0); ratioE->setVisible (t == 1);
+    kneeBtn->setVisible (t == 1); linBtn->setVisible (t == 1);
+    buildBackground();
+    repaint();
 }
 
 void TopConsoleBEditor::switchAB (int slot)
@@ -759,11 +835,12 @@ void TopConsoleBEditor::buildBackground()
     g.setColour (juce::Colours::black); g.fillRect (0.0f, 714.0f, fw, 1.5f);
     g.setColour (juce::Colours::white.withAlpha (0.04f)); g.drawHorizontalLine (716, 0, fw);
     for (float x : { 202.0f, 608.0f }) { g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRect (x - 1.0f, 715.0f, 1.5f, 37.0f); }
-    text (g, "v1.0", 712, 735, 11.0f, juce::Colour (0xff6e6f72), true);
+    text (g, "v2.0", 713, 735, 10.5f, juce::Colour (0xff6e6f72), true);
 
     // ---- escalas serigrafiadas de las perillas
     for (const auto& s : scales)
     {
+        if ((s.id == "c_ratio" && shownDyn == 1) || (s.id == "c_ratio_e" && shownDyn != 1)) continue;
         auto* prm = proc.apvts.getParameter (s.id);
         const float rd = s.r + 4.5f;
         for (int i = 0; i <= 10; ++i)

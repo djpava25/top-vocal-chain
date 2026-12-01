@@ -537,18 +537,28 @@ Rack de mezcla modular: 8 ranuras donde pones los módulos que quieras, en el or
 
 ## Top Console B
 
-Canal de consola estilo serie 4000 "B" (diseño y nombre propios, sin relación con ningún fabricante).
+Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con ningún fabricante). **Versión 2.0**: motor nuevo modelado con las especificaciones publicadas del hardware.
 
 - Interfaz estilo consola: filtros y EQ a la izquierda, medidores de entrada/salida, fader VCA al centro y dinámica a la derecha.
-- **Entrada**: in trim ±20 dB, DRIVE (preamp con transformador, compensado en volumen) con botón pre, inversión de fase y modo HQ (oversampling 2x).
+- **Entrada**: in trim ±20 dB, DRIVE (preamp con transformador: los graves saturan primero, como el núcleo de un transformador real; en 0 es entrada de línea limpia) con botón pre, inversión de fase y modo HQ (oversampling 2x).
 - **Imagen**: width (0–2), pan, MONO y CUT.
-- **Filters**: HPF 18 dB/oct (16–350 Hz) y LPF 12 dB/oct (3 kHz–22 kHz), con envío al sidechain.
-- **Equaliser** de 4 bandas: LF y HF shelf/campana (BELL), LMF y HMF paramétricos de Q constante, con gráfica en vivo y envío al sidechain.
-- **Dynamics**: compresor de realimentación (ratios 1…∞ y posición **ds** de de-esser) con **mix** paralelo, LEDs de atenuación, gate/expansor con range, threshold y release; botones de ataque rápido.
+- **EQ en tres versiones** (selector junto a FILTERS):
+  - **B**: ±15 dB, Q 0.5–2.5, shelves de 6 dB/oct, campana Q 0.8, filtros de 12 dB/oct.
+  - **MARRÓN**: como la B pero con medios más anchos y suaves.
+  - **NEGRO**: ±18 dB, Q hasta 4, shelves de 12 dB/oct, campana Q 1.3 y pasa altos de 18 dB/oct.
+  - Bandas: HF 1.5–16 kHz, HMF 0.6–7 kHz, LMF 0.2–2.5 kHz, LF 30–450 Hz; HPF 16–350 Hz y LPF 3–22 kHz. Q constante (el corte es espejo del realce).
+  - Filtros "a la medida": las campanas y shelves siguen la curva analógica hasta 20 kHz, sin aplastarse cerca de Nyquist.
+- **Dinámica en dos versiones** (selector B / E debajo de COMPRESSOR):
+  - **B**: detección de pico con realimentación, ratios fijos 1…∞ y posición **ds** de de-esser.
+  - **E**: detección RMS, rodilla suave (**DURA** = rodilla dura), ratio continuo 1:1 a ∞, ataque según la música (3–30 ms; rápido 3 ms para 20 dB), release logarítmico o lineal (**LIN**, que sube el umbral 6 dB).
+  - Las dos con make-up automático (al bajar el umbral sube la ganancia), **mix** paralelo y LEDs de atenuación.
+  - Gate 20:1 o expansor 2:1, con range 0–40 dB, histéresis, hold y ataque de 1.5 ms (rápido 0.1 ms).
+- **Fader VCA**: armónicos que cambian con el nivel (2o cerca de −60 dB a 0 dBu; al empujar el fader bajan los pares y suben los impares) y recorte suave a +26 dBu (0 dBu = −18 dBFS).
+- **RUIDO** (ruido de fondo de unos −94 dBu) y **VAR** (L y R con pequeñas tolerancias, como dos canales reales), apagados por defecto.
 - **Visor de ruteo**: qué alimenta el sidechain (filtros, EQ, externo), orden de los procesos y escucha del sidechain (listen s/c).
-- Barra inferior: UNDO/REDO, comparación A/B, navegación de presets y HQ.
-- **Output**: fader VCA de +12 a −∞ (color sutil por encima de 0 dB), OUT TRIM, CUT y medidores LED de pico/RMS.
-- 11 presets: Canal limpio, Voz al frente, Voz urbana, De-esser de voz, Bombo, Caja, Bajo, Guitarra acústica, Overheads, Bus de batería y Piano.
+- Barra inferior: UNDO/REDO, comparación A/B, navegación de presets, RUIDO, VAR y HQ.
+- 16 presets: los 11 de siempre + Voz negro + E, Rap al frente E, Bombo negro, Caja marrón y Bus suave E.
+- 57 pruebas automáticas que comparan cada parte con los datos del hardware (rangos, pendientes, Q, tiempos de ataque/release, armónicos y recorte).
 
 ## Top Meter
 

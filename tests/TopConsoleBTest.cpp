@@ -1,5 +1,6 @@
-// Pruebas de Top Console B: transparencia, preamp, filtros, EQ, compresor, de-esser, gate, expansor,
-// routing al sidechain, sidechain externo, fader VCA, cut, HQ, presets y estado
+// Pruebas de Top Console B 2.0: transparencia, preamp, filtros, EQ (B / marron / negro), compresor B y E, de-esser,
+// gate, expansor, routing al sidechain, sidechain externo, fader VCA (armonicos y recorte), ruido, variacion,
+// cut, HQ, presets y estado. Los valores esperados salen de las especificaciones publicadas del hardware.
 #include "TopConsoleBProcessor.h"
 #include "TopConsoleBEditor.h"
 #include <cstdio>
@@ -47,6 +48,17 @@ static float rms (const std::vector<float>& x, double t0, double t1)
     for (int i = (int) (t0 * SR); i < (int) (t1 * SR) && i < (int) x.size(); ++i) { e += (double) x[(size_t) i] * x[(size_t) i]; ++n; }
     return (float) (10 * std::log10 (e / std::max (1, n) + 1e-14));
 }
+// respuesta analogica de una campana (para comparar la curva digital cerca de 20 kHz)
+static float analogPeak (double f, double f0, double Q, double dB)
+{
+    const double A = std::pow (10.0, dB / 40.0); const std::complex<double> s (0, f / f0);
+    return (float) (20 * std::log10 (std::abs ((s * s + s * (A / Q) + 1.0) / (s * s + s / (A * Q) + 1.0))));
+}
+static float shelf1High (double f, double f0, double dB)
+{
+    const double r = std::pow (10.0, dB / 40.0); const std::complex<double> s (0, f / f0);
+    return (float) (20 * std::log10 (std::abs ((r * s + 1.0) / (s / r + 1.0))));
+}
 static float diff (TopConsoleBProcessor& p, double hz, float amp = 0.1f)
 {
     auto in = sine (hz, amp, 1.0);
@@ -72,12 +84,14 @@ int main (int argc, char** argv)
         return 0;
     }
 
-    // 1. por defecto: canal limpio (sin color ni compresion)
+    // 1. por defecto: canal limpio, solo el color minimo del VCA (como el aparato a nivel de linea)
     {
         TopConsoleBProcessor p; auto in = sine (440, 0.2f, 1.0);
         auto out = run (p, in);
-        float err = 0; for (size_t i = 0; i < out.first.size(); ++i) err = std::max (err, std::abs (out.first[i] - in.first[i]));
-        report ("Por defecto: transparente", err < 1e-4f, "error " + juce::String (err, 6));
+        const float lv = tone (out.first, 440, 0.4, 0.9) - tone (in.first, 440, 0.4, 0.9);
+        const float h2 = tone (out.first, 880, 0.4, 0.9) - tone (out.first, 440, 0.4, 0.9), h3 = tone (out.first, 1320, 0.4, 0.9) - tone (out.first, 440, 0.4, 0.9);
+        report ("Por defecto: casi transparente", std::abs (lv) < 0.02f && h2 < -50.0f && h3 < -70.0f,
+                juce::String (lv, 3) + " dB, 2o " + juce::String (h2, 1) + " / 3o " + juce::String (h3, 1) + " dB");
     }
     // 2. preamp: armonicos con volumen compensado
     {
@@ -88,10 +102,22 @@ int main (int argc, char** argv)
         const float lv = rms (o.first, 0.4, 0.9) - rms (in.first, 0.4, 0.9);
         report ("Preamp: armonicos y nivel parecido", std::max (h2, h3) > -40 && std::abs (lv) < 2.5f, "2o " + juce::String (h2, 1) + " / 3o " + juce::String (h3, 1) + " dB, nivel " + juce::String (lv, 1));
     }
+    // 2b. el transformador satura primero los graves
+    {
+        TopConsoleBProcessor a; setP (a, "drive", 100);
+        const auto lo = run (a, sine (60, 0.3f, 1.0));
+        TopConsoleBProcessor b; setP (b, "drive", 100);
+        const auto hi = run (b, sine (1000, 0.3f, 1.0));
+        const float d60 = tone (lo.first, 180, 0.4, 0.9) - tone (lo.first, 60, 0.4, 0.9), d1k = tone (hi.first, 3000, 0.4, 0.9) - tone (hi.first, 1000, 0.4, 0.9);
+        report ("Preamp: mas distorsion en graves", d60 > d1k + 6.0f, "3o en 60 Hz " + juce::String (d60, 1) + " / en 1 kHz " + juce::String (d1k, 1) + " dB");
+    }
     // 3. filtros
     {
-        TopConsoleBProcessor a; setP (a, "hpf", 200);
-        report ("HPF 200 Hz: 18 dB/oct", diff (a, 50) < -30.0f, juce::String (diff (a, 50), 1) + " dB en 50 Hz");
+        TopConsoleBProcessor a; setP (a, "hpf", 200); setP (a, "eq_type", 2);
+        report ("HPF negro 200 Hz: 18 dB/oct", diff (a, 50) < -32.0f, juce::String (diff (a, 50), 1) + " dB en 50 Hz");
+        TopConsoleBProcessor a2; setP (a2, "hpf", 200);
+        const float d12 = diff (a2, 50);
+        report ("HPF B 200 Hz: 12 dB/oct", d12 < -20.0f && d12 > -28.0f, juce::String (d12, 1) + " dB en 50 Hz");
         TopConsoleBProcessor b; setP (b, "lpf", 4000);
         report ("LPF 4 kHz", diff (b, 12000) < -15.0f, juce::String (diff (b, 12000), 1) + " dB en 12 kHz");
         TopConsoleBProcessor c; setP (c, "hpf", 200); setP (c, "filt_in", 0);
@@ -107,8 +133,36 @@ int main (int argc, char** argv)
         report ("LF shelf +8 dB", diff (c, 40) > 6.5f, juce::String (diff (c, 40), 1) + " dB en 40 Hz");
         TopConsoleBProcessor d; setP (d, "lf_g", 8); setP (d, "lf_f", 100); setP (d, "lf_bell", 1);
         report ("LF en campana: no sube los subgraves", diff (d, 25) < diff (c, 25) - 3.0f, juce::String (diff (d, 25), 1) + " dB en 25 Hz");
-        TopConsoleBProcessor e; setP (e, "hf_g", 10); setP (e, "hf_f", 8000);
-        report ("HF shelf +10 dB", diff (e, 15000) > 8.5f, juce::String (diff (e, 15000), 1) + " dB en 15 kHz");
+        TopConsoleBProcessor e; setP (e, "hf_g", 10); setP (e, "hf_f", 8000); setP (e, "eq_type", 2);
+        report ("HF shelf negro +10 dB (12 dB/oct)", diff (e, 15000) > 8.5f, juce::String (diff (e, 15000), 1) + " dB en 15 kHz");
+        TopConsoleBProcessor e2; setP (e2, "hf_g", 10); setP (e2, "hf_f", 8000);
+        const float sB = diff (e2, 15000), sB4 = diff (e2, 4000), aB = shelf1High (15000, 8000, 10), aB4 = shelf1High (4000, 8000, 10);
+        report ("HF shelf B +10 dB (6 dB/oct, como el analogico)", std::abs (sB - aB) < 0.4f && std::abs (sB4 - aB4) < 0.3f,
+                juce::String (sB, 1) + " dB en 15 kHz (analogico " + juce::String (aB, 1) + "), " + juce::String (sB4, 1) + " en 4 kHz (" + juce::String (aB4, 1) + ")");
+    }
+    // 4b. tipos de EQ: rangos, Q, campanas y curva cerca de 20 kHz
+    {
+        TopConsoleBProcessor a; setP (a, "lmf_g", 18); setP (a, "lmf_f", 1000); setP (a, "eq_type", 2);
+        TopConsoleBProcessor b; setP (b, "lmf_g", 18); setP (b, "lmf_f", 1000);
+        const float gn = diff (a, 1000), gb = diff (b, 1000);
+        report ("Negro +-18 dB, B y marron +-15 dB", std::abs (gn - 18) < 0.3f && std::abs (gb - 15) < 0.3f, juce::String (gn, 2) + " / " + juce::String (gb, 2) + " dB");
+        TopConsoleBProcessor c; setP (c, "hmf_g", 12); setP (c, "hmf_f", 2000); setP (c, "hmf_q", 4); setP (c, "eq_type", 2);
+        TopConsoleBProcessor d; setP (d, "hmf_g", 12); setP (d, "hmf_f", 2000); setP (d, "hmf_q", 4);
+        const float qn = diff (c, 2600), qb = diff (d, 2600);
+        report ("Q hasta 4 solo en negro", qn < qb - 2.0f, juce::String (qn, 1) + " vs " + juce::String (qb, 1) + " dB en 2.6 kHz");
+        TopConsoleBProcessor e; setP (e, "lmf_g", 10); setP (e, "lmf_f", 1000);
+        TopConsoleBProcessor f; setP (f, "lmf_g", -10); setP (f, "lmf_f", 1000);
+        const float up = diff (e, 1500), dn = diff (f, 1500);
+        report ("Q constante: el corte es espejo del realce", std::abs (up + dn) < 0.3f, juce::String (up, 2) + " / " + juce::String (dn, 2) + " dB");
+        TopConsoleBProcessor g; setP (g, "lf_g", 12); setP (g, "lf_f", 200); setP (g, "lf_bell", 1);
+        TopConsoleBProcessor h; setP (h, "lf_g", 12); setP (h, "lf_f", 200); setP (h, "lf_bell", 1); setP (h, "eq_type", 2);
+        const float bB = diff (g, 100), bN = diff (h, 100), eB = analogPeak (100, 200, 0.8, 12), eN = analogPeak (100, 200, 1.3, 12);
+        report ("Campana Q 0.8 (B) y 1.3 (negro)", std::abs (bB - eB) < 0.4f && std::abs (bN - eN) < 0.4f,
+                juce::String (bB, 1) + " (esperado " + juce::String (eB, 1) + "), " + juce::String (bN, 1) + " (" + juce::String (eN, 1) + ")");
+        TopConsoleBProcessor k; setP (k, "hf_g", 12); setP (k, "hf_f", 16000); setP (k, "hf_bell", 1); setP (k, "eq_type", 2);
+        const float at16 = diff (k, 16000), at20 = diff (k, 20000), an20 = analogPeak (20000, 16000, 1.3, 12);
+        report ("Campana en 16 kHz sin aplastarse", std::abs (at16 - 12) < 0.5f && std::abs (at20 - an20) < 1.5f,
+                juce::String (at16, 1) + " dB en 16k, " + juce::String (at20, 1) + " en 20k (analogico " + juce::String (an20, 1) + ")");
     }
     // 5. compresor, de-esser
     {
@@ -127,6 +181,75 @@ int main (int argc, char** argv)
         TopConsoleBProcessor c2; setP (c2, "c_ratio", 9); setP (c2, "c_thr", -30);
         const float dl = tone (run (c2, low).first, 300, 0.5, 0.9) - tone (low.first, 300, 0.5, 0.9);
         report ("Modo ds: baja la sibilancia, no la voz", de < -4.0f && dl > -1.0f, juce::String (de, 1) + " dB en 7k, " + juce::String (dl, 2) + " dB en 300");
+    }
+    // 5b. dinamica E: ratio real, rodilla, ataque segun el programa, release log/lineal, make-up
+    {
+        auto lvlOut = [] (float amp, std::function<void (TopConsoleBProcessor&)> cfg)
+        {
+            TopConsoleBProcessor p; cfg (p);
+            return tone (run (p, sine (200, amp, 1.5)).first, 200, 1.0, 1.4);
+        };
+        auto e4 = [] (TopConsoleBProcessor& p) { setP (p, "dyn_type", 1); setP (p, "c_ratio_e", 4); setP (p, "c_thr", -36); };
+        const float o1 = lvlOut (0.1f, e4), o2 = lvlOut (0.316f, e4);
+        report ("E: ratio 4:1 real (10 dB -> 2.5 dB)", std::abs ((o2 - o1) - 2.5f) < 0.5f, juce::String (o2 - o1, 2) + " dB");
+        tcb::Params pe; pe.dynType = tcb::DynE; pe.ratioE = 4; pe.thr = -20;
+        auto grAt = [] (tcb::Params q, float amp)
+        {
+            tcb::CompressorE c; c.prepare (SR);
+            for (int i = 0; i < (int) SR; ++i) { const float v = amp * (float) std::sin (6.283185307 * 200 * i / SR); c.step (v, v, q); }
+            return c.gr;
+        };
+        tcb::Params hk = pe; hk.hardKnee = true;
+        const float soft = grAt (pe, 0.1f), hard = grAt (hk, 0.1f);
+        report ("E: rodilla suave / dura en el umbral", soft > 0.6f && soft < 1.6f && hard < 0.4f, juce::String (soft, 2) + " / " + juce::String (hard, 2) + " dB");
+        tcb::Params lr = hk; lr.ratioE = 100; lr.linRel = true;
+        tcb::Params nr = hk; nr.ratioE = 100;
+        const float gLin = grAt (lr, 0.4f), gNor = grAt (nr, 0.4f);
+        report ("E: LIN REL sube el umbral 6 dB", std::abs ((gNor - gLin) - 6.0f) < 0.6f, juce::String (gNor, 1) + " vs " + juce::String (gLin, 1) + " dB");
+        // ataque: tiempo hasta el 90 % de la reduccion
+        auto attackMs = [] (tcb::Params q, float from, float to)
+        {
+            tcb::CompressorE c; c.prepare (SR);
+            for (int i = 0; i < (int) (SR * 0.5); ++i) { const float v = from * (float) std::sin (6.283185307 * 1000 * i / SR); c.step (v, v, q); }
+            const float g0 = c.gr; float gEnd = g0;
+            { tcb::CompressorE c2 = c; for (int i = 0; i < (int) (SR * 0.5); ++i) { const float v = to * (float) std::sin (6.283185307 * 1000 * i / SR); c2.step (v, v, q); } gEnd = c2.gr; }
+            for (int i = 0; i < (int) (SR * 0.5); ++i)
+            {
+                const float v = to * (float) std::sin (6.283185307 * 1000 * i / SR); c.step (v, v, q);
+                if (c.gr - g0 >= 0.9f * (gEnd - g0)) return 1000.0f * (float) i / (float) SR;
+            }
+            return 999.0f;
+        };
+        tcb::Params at = hk; at.ratioE = 100; at.thr = -30;
+        tcb::Params af = at; af.fast = true;
+        const float big = attackMs (at, 0.0316f, 0.316f), small = attackMs (at, 0.0316f, 0.05f), fast = attackMs (af, 0.0316f, 0.316f);
+        report ("E: ataque segun el programa (3-30 ms)", big < 10.0f && small > 12.0f && small < 60.0f,
+                "golpe de 20 dB " + juce::String (big, 1) + " ms, cambio de 4 dB " + juce::String (small, 1) + " ms");
+        report ("E: ataque rapido (3 ms para 20 dB)", fast < 7.0f, juce::String (fast, 1) + " ms");
+        // release: 20 dB de reduccion y silencio; release 1 s
+        auto relLeft = [] (tcb::Params q)
+        {
+            tcb::CompressorE c; c.prepare (SR);
+            for (int i = 0; i < (int) (SR * 0.5); ++i) { const float v = 0.316f * (float) std::sin (6.283185307 * 1000 * i / SR); c.step (v, v, q); }
+            const float g0 = c.gr;
+            for (int i = 0; i < (int) (SR * 0.5); ++i) c.step (0, 0, q);
+            return std::make_pair (g0, c.gr);
+        };
+        tcb::Params rl = at; rl.rel = 1.0f; rl.thr = -30;
+        tcb::Params rn = rl; rn.linRel = true; rn.thr = -36;     // con LIN el umbral sube 6 dB: lo compenso para partir de 20 dB
+        const auto lg = relLeft (rl), ln = relLeft (rn);
+        report ("E: release log y lineal", lg.second < lg.first * 0.35f && std::abs (ln.second - (ln.first - 10.0f)) < 1.5f,
+                "log " + juce::String (lg.first, 1) + " -> " + juce::String (lg.second, 1) + " dB, lineal " + juce::String (ln.first, 1) + " -> " + juce::String (ln.second, 1));
+        // make-up automatico: bajar el umbral 15 dB no hunde el volumen
+        auto thrDrop = [&lvlOut] (int type)
+        {
+            auto a = [type] (TopConsoleBProcessor& p) { setP (p, "dyn_type", (float) type); setP (p, "c_ratio", 4); setP (p, "c_ratio_e", 4); setP (p, "c_thr", -20); };
+            auto b = [type] (TopConsoleBProcessor& p) { setP (p, "dyn_type", (float) type); setP (p, "c_ratio", 4); setP (p, "c_ratio_e", 4); setP (p, "c_thr", -35); };
+            return lvlOut (0.5f, b) - lvlOut (0.5f, a);
+        };
+        const float mB = thrDrop (0), mE = thrDrop (1);
+        report ("Make-up automatico (B y E)", mB > -8.0f && mE > -8.0f && mB < -1.0f && mE < -1.0f,
+                "bajar el umbral 15 dB: B " + juce::String (mB, 1) + " / E " + juce::String (mE, 1) + " dB (sin make-up seria -11)");
     }
     // 6. gate y expansor
     {
@@ -179,7 +302,39 @@ int main (int argc, char** argv)
         report ("Cut silencia", diff (d, 1000) < -80.0f, "");
         TopConsoleBProcessor e; setP (e, "phase", 1);
         auto oe = run (e, in);
-        report ("Fase invertida", std::abs (oe.first[30000] + in.first[30000]) < 1e-3f, "");
+        double xy = 0, xx = 0; for (size_t i = 20000; i < 40000; ++i) { xy += (double) oe.first[i] * in.first[i]; xx += (double) in.first[i] * in.first[i]; }
+        report ("Fase invertida", std::abs (xy / xx + 1.0) < 0.01, juce::String (xy / xx, 4));
+    }
+    // 8b. VCA: armonicos segun el nivel y recorte a +26 dBu
+    {
+        TopConsoleBProcessor a;
+        const auto o = run (a, sine (1000, 0.1259f, 1.0));     // 0 dBu
+        const float h2 = tone (o.first, 2000, 0.4, 0.9) - tone (o.first, 1000, 0.4, 0.9), h3 = tone (o.first, 3000, 0.4, 0.9) - tone (o.first, 1000, 0.4, 0.9);
+        report ("VCA a 0 dBu: 2o cerca de -60 dB", h2 > -64.0f && h2 < -56.0f && h3 < -75.0f, "2o " + juce::String (h2, 1) + " / 3o " + juce::String (h3, 1) + " dB");
+        // misma salida (+12 dBu): con el fader en 0 o empujado +12
+        TopConsoleBProcessor b; const auto ob = run (b, sine (1000, 0.5f, 1.0));
+        TopConsoleBProcessor c; setP (c, "fader", 12); const auto oc = run (c, sine (1000, 0.1259f, 1.0));
+        auto hh = [] (const Stereo& x, double f) { return tone (x.first, f, 0.4, 0.9) - tone (x.first, 1000, 0.4, 0.9); };
+        report ("VCA empujado: menos pares, mas impares", hh (oc, 2000) < hh (ob, 2000) - 6.0f && hh (oc, 3000) > hh (ob, 3000) + 6.0f,
+                "2o " + juce::String (hh (ob, 2000), 1) + " -> " + juce::String (hh (oc, 2000), 1) + ", 3o " + juce::String (hh (ob, 3000), 1) + " -> " + juce::String (hh (oc, 3000), 1));
+        TopConsoleBProcessor d; setP (d, "fader", 12); const auto od = run (d, sine (200, 1.0f, 1.0));
+        float pk = 0; for (size_t i = 20000; i < 40000; ++i) pk = std::max (pk, std::abs (od.first[i]));
+        report ("VCA recorta en +26 dBu", pk < 2.6f && pk > 2.3f, "pico " + juce::String (tcb::g2dB (pk) + 18.0f, 1) + " dBu");
+    }
+    // 8c. ruido de consola y variacion analogica
+    {
+        TopConsoleBProcessor a; setP (a, "noise", 1);
+        Stereo z; z.first.assign (44544, 0.0f); z.second = z.first;
+        const float n = rms (run (a, z).first, 0.3, 0.9) + 18.0f;    // en dBu
+        TopConsoleBProcessor b; const float n0 = rms (run (b, z).first, 0.3, 0.9);
+        report ("Ruido de consola cerca de -94 dBu", n > -97.0f && n < -91.0f && n0 < -130.0f, juce::String (n, 1) + " dBu");
+        TopConsoleBProcessor c; setP (c, "tol", 1); setP (c, "lmf_g", 10); setP (c, "lmf_f", 1000);
+        const auto oc = run (c, sine (1300, 0.1f, 1.0));
+        const float dl = tone (oc.first, 1300, 0.4, 0.9) - tone (oc.second, 1300, 0.4, 0.9);
+        TopConsoleBProcessor d; setP (d, "lmf_g", 10); setP (d, "lmf_f", 1000);
+        const auto od = run (d, sine (1300, 0.1f, 1.0));
+        const float dl0 = tone (od.first, 1300, 0.4, 0.9) - tone (od.second, 1300, 0.4, 0.9);
+        report ("VAR: L y R un poco distintos", std::abs (dl) > 0.05f && std::abs (dl) < 1.0f && std::abs (dl0) < 0.001f, juce::String (dl, 2) + " dB entre L y R");
     }
     // 9. HQ
     {
