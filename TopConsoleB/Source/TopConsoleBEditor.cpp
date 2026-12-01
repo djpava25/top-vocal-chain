@@ -652,7 +652,7 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
     add ("in_trim", capGrey, false, 366, 91, 19, { { -20, "-20" }, { -12, "12" }, { 0, "0" }, { 12, "12" }, { 20, "+20" } }, "dB", "Trim de entrada");
     addBtn ("phase", {}, PB::grey, noLed, 445, 93, 21, 23, "Invertir fase");
     add ("drive", capRed, true, 366, 182, 19, { { 0, "0" }, { 15, "15" }, { 40, "40" }, { 70, "70" }, { 100, "100" } }, "%",
-         U ("Preamp con transformador: más armónicos y saturación sin cambiar el volumen"));
+         U ("Drive: sube la ganancia del preamp contra su techo, como en la consola. 0 = limpio, 30 = calor, 60 = color claro, 100 = saturado. El volumen se iguala solo"));
     addBtn ("pre_in", {}, PB::lit, ledRed, 445, 182, 21, 21, "Preamp encendido");
     add ("width", capBlue, true, 366, 276, 18, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, {}, U ("Ancho estéreo (0 = mono, 2 = muy ancho)"));
     add ("pan", capBlue, true, 444, 276, 18, { { -1, "L" }, { 0, "C" }, { 1, "R" } }, {}, "Paneo");
@@ -744,7 +744,8 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
                "Dinámica B: pico con realimentación, ratios fijos y de-esser. Dinámica E: RMS, rodilla suave "
                "(DURA = rodilla dura), ratio continuo, ataque según la música y release lineal (LIN). "
                "Las dos suben la ganancia sola al bajar el umbral.\n"
-               "Drive: preamp con transformador (los graves saturan primero). En 0 es entrada de línea limpia.\n"
+               "Drive: sube la ganancia del preamp (hasta +24 dB) contra su techo de +22 dBu, como al subir la ganancia en la consola. "
+               "El transformador satura primero los graves y el amplificador agrega cuerpo. El volumen se iguala solo. En 0 es entrada de línea limpia.\n"
                "Fader VCA: armónicos que cambian con el nivel y recorte a +26 dBu.\n"
                "RUIDO: ruido de fondo de la consola. VAR: L y R con tolerancias distintas.\n\n"
                "MOTOR HM (abajo): lo que una consola real no puede hacer.\n"

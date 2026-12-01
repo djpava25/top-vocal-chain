@@ -540,7 +540,8 @@ Rack de mezcla modular: 8 ranuras donde pones los módulos que quieras, en el or
 Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con ningún fabricante). **Versión 2.1**: dos motores de sonido, el **CLÁSICO** (modelado con las especificaciones publicadas del hardware) y el **Motor HM** (lo que una consola real no puede hacer).
 
 - Interfaz estilo consola: filtros y EQ a la izquierda, medidores de entrada/salida, fader VCA al centro y dinámica a la derecha.
-- **Entrada**: in trim ±20 dB, DRIVE (preamp con transformador: los graves saturan primero, como el núcleo de un transformador real; en 0 es entrada de línea limpia) con botón pre, inversión de fase y modo HQ (oversampling 2x).
+- **Entrada**: in trim ±20 dB, DRIVE con botón pre, inversión de fase y modo HQ (oversampling 2x).
+  - El **DRIVE** sube la ganancia del preamp (hasta +24 dB) contra su techo real de +22 dBu, como al subir la ganancia en la consola: 0 = limpio, 30 = calor, 60 = color claro, 100 = saturado. El transformador satura primero los graves (sin comerse más de 6 dB) y el amplificador recorta suave y un poco asimétrico (2o armónico = cuerpo). Un igualador lento devuelve el volumen, así el DRIVE cambia el color y no el volumen.
 - **Imagen**: width (0–2), pan, MONO y CUT.
 - **EQ en tres versiones** (selector junto a FILTERS):
   - **B**: ±15 dB, Q 0.5–2.5, shelves de 6 dB/oct, campana Q 0.8, filtros de 12 dB/oct.
@@ -564,7 +565,7 @@ Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con 
   - Atrasa el audio 4 ms para escuchar antes de abrir (el DAW lo compensa solo).
 - Barra inferior: UNDO/REDO, comparación A/B, navegación de presets, selector de motor, RUIDO, VAR y HQ.
 - 20 presets: los 11 de siempre + Voz negro + E, Rap al frente E, Bombo negro, Caja marrón, Bus suave E, HM Voz viva, HM Caja que reconoce, HM Bombo con golpe y HM Bus al tempo.
-- 68 pruebas automáticas: las del motor clásico comparan cada parte con los datos del hardware; las del Motor HM comprueban cada idea nueva (golpe limpio, armónicos, EQ vivo, oído, guardia del golpe, release al tempo, huella del gate y cola).
+- 69 pruebas automáticas (incluye que el DRIVE se oiga y crezca paso a paso con el volumen igualado): las del motor clásico comparan cada parte con los datos del hardware; las del Motor HM comprueban cada idea nueva (golpe limpio, armónicos, EQ vivo, oído, guardia del golpe, release al tempo, huella del gate y cola).
 
 ## Top Meter
 

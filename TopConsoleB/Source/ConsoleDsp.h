@@ -222,33 +222,71 @@ struct Eq
 };
 
 //==============================================================================
-// Preamp con transformador: el nucleo satura con el flujo (graves), el amplificador agrega pares; nivel compensado.
-// DRIVE 0 = entrada de linea (sin transformador, limpia). Al subirlo es como subir la ganancia de mic y bajar el fader.
+// Etapa de ganancia del canal, como en el aparato: el DRIVE sube la ganancia del preamp (hasta +24 dB) contra su techo real.
+//  - Transformador de entrada: con la ganancia, los graves saturan el nucleo (impares, sobre todo en graves).
+//    Recibe la mitad de los dB del DRIVE y nunca se come mas de 6 dB de graves.
+//  - Amplificador: recorte suave contra el techo de +22 dBu, un poco asimetrico (2o armonico = cuerpo).
+//  - Luego se vuelve a bajar la misma ganancia y un igualador lento devuelve el volumen que se pierde al saturar,
+//    para que el DRIVE cambie el color y no el volumen.
+// DRIVE 0 = entrada de linea limpia.
+struct GainStage
+{
+    static constexpr float maxGainDb = 24.0f, ceiling = 12.6f;     // +22 dBu
+    static float transformer (float lo, float d)
+    {
+        const float vt = 3.0f * dB2g (maxGainDb * 0.5f * d);
+        return lo * (0.5f + 0.5f / std::sqrt (1.0f + (lo / vt) * (lo / vt)));
+    }
+    static float amplifier (float v, float bias)
+    {
+        const float b = bias * ceiling;
+        return ceiling * (std::tanh ((v + b) / ceiling) - std::tanh (b / ceiling));
+    }
+};
+// igualador lento de volumen (sube hasta 12 dB lo que la saturacion se comio)
+struct LevelMatch
+{
+    float eIn = 0, eOut = 0, g = 1, c = 0, cg = 0;
+    bool primed = false;
+    void prepare (double sr) { eIn = eOut = 0; g = 1; primed = false; c = coefMs (sr, 200.0f); cg = coefMs (sr, 80.0f); }
+    void reset() { eIn = eOut = 0; g = 1; primed = false; }
+    float step (float in2, float out2, bool on, float drive)
+    {
+        // la primera nota sale con la ganancia tipica de ese DRIVE (despues se ajusta solo)
+        if (! primed && in2 > 1.0e-8f) { g = dB2g (5.0f * drive * drive); primed = true; }
+        eIn += (in2 - eIn) * c; eOut += (out2 - eOut) * c;
+        if (! on) { g += (1.0f - g) * cg; return g; }
+        // en silencio guarda la ultima ganancia: asi el siguiente golpe sale con el mismo volumen que el resto
+        if (eIn > 1.0e-9f && eOut > 1.0e-12f) g += (juce::jlimit (1.0f, 3.98f, std::sqrt (eIn / eOut)) - g) * cg;
+        return g;
+    }
+};
+
+// Preamp clasico (fiel al aparato)
 struct Preamp
 {
     std::array<tvc::Biquad, 2> lowSplit, dc, coupling, top;
     float tolD[2] { 1, 1 };
+    LevelMatch match;
     double sr = 44100;
     void prepare (double r)
     {
         sr = r;
-        for (auto& f : lowSplit) { f.setLowPass1 (sr, 180.0); f.reset(); }
+        for (auto& f : lowSplit) { f.setLowPass1 (sr, 150.0); f.reset(); }
         for (auto& f : dc) { dcBlock (f, sr, 5.0); f.reset(); }
         for (auto& f : coupling) { dcBlock (f, sr, 4.0); f.reset(); }                                    // acople del transformador
         for (auto& f : top) { f.setHighShelf (sr, std::min (19000.0, sr * 0.45), -0.35); f.reset(); }   // caida suave arriba
+        match.prepare (sr);
     }
     float process (int c, float x, float drive)
     {
         if (drive <= 0.001f) return x;
         const float d = juce::jlimit (0.0f, 1.0f, drive * tolD[c]);
-        const float k = 0.6f + 2.8f * d;
-        const float u = coupling[(size_t) c].process (x) * k;
+        const float g = dB2g (GainStage::maxGainDb * d) * dBuRef;
+        const float u = coupling[(size_t) c].process (x) * g;
         const float lo = lowSplit[(size_t) c].process (u), hi = u - lo;
-        // nucleo: impares (3o) sobre todo en graves; amplificador: algo de 2o en toda la banda
-        auto core = [] (float v) { return v / std::sqrt (1.0f + 0.6f * v * v); };
-        auto amp = [] (float v) { return std::tanh (0.3f * v + 0.012f * v * v) / 0.3f; };
-        float y = amp (core (lo) + hi);
-        y = dc[(size_t) c].process (y) / k;
+        float y = GainStage::amplifier (GainStage::transformer (lo, d) + hi, 0.1f);
+        y = dc[(size_t) c].process (y) / g;
         return top[(size_t) c].process (y);
     }
 };
@@ -430,12 +468,12 @@ struct Preamp
     void prepare (double r)
     {
         sr = r;
-        for (auto& f : lowSplit) { f.setLowPass1 (sr, 180.0); f.reset(); }
+        for (auto& f : lowSplit) { f.setLowPass1 (sr, 150.0); f.reset(); }
         for (auto& f : coupling) { dcBlock (f, sr, 4.0); f.reset(); }
-        for (auto& f : dcE) { dcBlock (f, sr, 8.0); f.reset(); }
+        for (auto& f : dcE) { dcBlock (f, sr, 5.0); f.reset(); }
         bright.setHighPass1 (sr, 2000.0); bright.reset();
-        cEfA = coefMs (sr, 0.5f); cEfR = coefMs (sr, 15.0f); cEsA = coefMs (sr, 20.0f); cEsR = coefMs (sr, 150.0f);
-        cDn = coefMs (sr, 0.3f); cUp = coefMs (sr, 40.0f); cB = coefMs (sr, 60.0f);
+        cEfA = coefMs (sr, 2.0f); cEfR = coefMs (sr, 30.0f); cEsA = coefMs (sr, 30.0f); cEsR = coefMs (sr, 200.0f);
+        cDn = coefMs (sr, 1.0f); cUp = coefMs (sr, 40.0f); cB = coefMs (sr, 60.0f);
         ef = es = dSm = eHi = 0; eAll = 1.0e-9f; ev = 0.5f;
     }
     // una vez por muestra con la senal de entrada (L+R)
@@ -445,7 +483,8 @@ struct Preamp
         ef += (a - ef) * (a > ef ? cEfA : cEfR);
         es += (a - es) * (a > es ? cEsA : cEsR);
         // cuanto mas alto el golpe sobre el cuerpo, menos saturacion (hasta -85 %)
-        const float tr = es > 1.0e-5f ? juce::jlimit (0.0f, 1.0f, g2dB (ef / es) / 4.0f) : 0.0f;
+        // (1.5 dB de margen: el vaiven de cada ciclo de un grave no cuenta como golpe)
+        const float tr = es > 1.0e-5f ? juce::jlimit (0.0f, 1.0f, (g2dB (ef / es) - 1.5f) / 4.0f) : 0.0f;
         const float target = drive * (1.0f - 0.85f * tr);
         dSm += (target - dSm) * (target < dSm ? cDn : cUp);
         // brillo del sonido: parte de la energia por encima de 2 kHz
@@ -457,14 +496,13 @@ struct Preamp
     float process (int c, float x)
     {
         if (dSm <= 0.001f) return x;
-        const float k = 0.6f + 2.8f * juce::jlimit (0.0f, 1.0f, dSm);
-        const float u = coupling[(size_t) c].process (x) * k;
+        const float d = juce::jlimit (0.0f, 1.0f, dSm);
+        const float g = dB2g (GainStage::maxGainDb * d) * dBuRef;
+        const float u = coupling[(size_t) c].process (x) * g;
         const float lo = lowSplit[(size_t) c].process (u), hi = u - lo;
-        const float v = lo / std::sqrt (1.0f + 0.6f * lo * lo) + hi;                // nucleo del transformador
-        const float odd = std::tanh (0.3f * v) / 0.3f;
-        const float oddW = 0.35f + 0.65f * (1.0f - ev);                               // sonido oscuro -> mas impares
-        const float even = dcE[(size_t) c].process (0.14f * ev * v * v / (1.0f + 0.4f * std::abs (v)));   // brillante -> mas pares
-        return (v + oddW * (odd - v) + even) / k;
+        // sonido oscuro -> casi solo impares (presencia); brillante -> mas asimetria = pares (calidez)
+        const float y = GainStage::amplifier (GainStage::transformer (lo, d) + hi, 0.03f + 0.25f * ev);
+        return dcE[(size_t) c].process (y) / g;
     }
 };
 
@@ -782,11 +820,15 @@ struct Strip
             inSm += (inT - inSm) * 0.002f;
             float x[2] { L[i] * inSm, R[i] * inSm };
             if (p.noise) for (int c = 0; c < 2; ++c) x[c] += noiseAmp * noiseSample();
-            if (p.preIn)
+            if (p.preIn && drive > 0.001f)
             {
+                const float in2 = x[0] * x[0] + x[1] * x[1];
                 if (hmOn) { preHm.control (0.5f * (x[0] + x[1]), drive); for (int c = 0; c < 2; ++c) x[c] = preHm.process (c, x[c]); }
                 else for (int c = 0; c < 2; ++c) x[c] = pre.process (c, x[c], drive);
+                const float mg = pre.match.step (in2, x[0] * x[0] + x[1] * x[1], true, drive);
+                x[0] *= mg; x[1] *= mg;
             }
+            else pre.match.reset();
             bool listened = false;
             auto eqStage = [&] (float* v)
             {

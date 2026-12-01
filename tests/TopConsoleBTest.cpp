@@ -114,7 +114,12 @@ int main (int argc, char** argv)
         const int len = (int) rd->lengthInSamples;
         juce::AudioBuffer<float> in (2, len); rd->read (&in, 0, len, 0, true, true);
         TopConsoleBProcessor p; p.setCurrentProgram (juce::String (argv[4]).getIntValue());
-        if (argc > 5) setP (p, "motor", juce::String (argv[5]).getFloatValue());
+        for (int k = 5; k < argc; ++k)          // ajustes extra: id=valor (o solo un numero = motor)
+        {
+            const juce::String arg (argv[k]);
+            if (arg.containsChar ('=')) setP (p, arg.upToFirstOccurrenceOf ("=", false, false), arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+            else setP (p, "motor", arg.getFloatValue());
+        }
         p.prepareToPlay (rd->sampleRate, 512);
         juce::AudioBuffer<float> blk (2, 512); juce::MidiBuffer m;
         p.processBlock (blk, m);                                  // fija la latencia del motor elegido
@@ -193,12 +198,35 @@ int main (int argc, char** argv)
     }
     // 2b. el transformador satura primero los graves
     {
-        TopConsoleBProcessor a; setP (a, "drive", 100);
+        TopConsoleBProcessor a; setP (a, "drive", 35);
         const auto lo = run (a, sine (60, 0.3f, 1.0));
-        TopConsoleBProcessor b; setP (b, "drive", 100);
+        TopConsoleBProcessor b; setP (b, "drive", 35);
         const auto hi = run (b, sine (1000, 0.3f, 1.0));
         const float d60 = tone (lo.first, 180, 0.4, 0.9) - tone (lo.first, 60, 0.4, 0.9), d1k = tone (hi.first, 3000, 0.4, 0.9) - tone (hi.first, 1000, 0.4, 0.9);
         report ("Preamp: mas distorsion en graves", d60 > d1k + 6.0f, "3o en 60 Hz " + juce::String (d60, 1) + " / en 1 kHz " + juce::String (d1k, 1) + " dB");
+    }
+    // 2c. el DRIVE se oye: color que crece paso a paso con el volumen igualado (voz sintetica con vocales y consonantes)
+    {
+        juce::Random r (11); Stereo v;
+        for (int i = 0; i < (int) (SR * 2.0); ++i)
+        {
+            const double t = i / SR, env = 0.5 + 0.5 * std::sin (6.283185307 * 3.0 * t);
+            const float s1 = (float) (env * (0.12 * std::sin (6.283185307 * 180 * t) + 0.06 * std::sin (6.283185307 * 360 * t) + 0.03 * std::sin (6.283185307 * 720 * t)
+                                     + 0.015 * std::sin (6.283185307 * 2600 * t)) + 0.004 * (r.nextFloat() - 0.5f));
+            v.first.push_back (s1); v.second.push_back (s1);
+        }
+        auto colour = [&v] (float drv)
+        {
+            TopConsoleBProcessor q; setP (q, "drive", drv);
+            const auto o = run (q, v);
+            // armonicos nuevos: energia en 540 Hz (3o de 180 que no existe en la entrada) relativa a la fundamental
+            return std::make_pair (tone (o.first, 540, 0.8, 1.8) - tone (o.first, 180, 0.8, 1.8), rms (o.first, 0.8, 1.8) - rms (v.first, 0.8, 1.8));
+        };
+        const auto c30 = colour (30), c60 = colour (60), c100 = colour (100);
+        report ("DRIVE: el color se oye y crece paso a paso", c30.first > -50.0f && c60.first > c30.first + 6.0f && c100.first > c60.first + 4.0f
+                && std::abs (c30.second) < 1.0f && std::abs (c60.second) < 1.5f && std::abs (c100.second) < 2.5f,
+                "3er armonico 30/60/100: " + juce::String (c30.first, 1) + " / " + juce::String (c60.first, 1) + " / " + juce::String (c100.first, 1)
+                + " dB; volumen " + juce::String (c30.second, 1) + " / " + juce::String (c60.second, 1) + " / " + juce::String (c100.second, 1));
     }
     // 3. filtros
     {
@@ -475,9 +503,9 @@ int main (int argc, char** argv)
         const float pHm = punch (run (a, hit).first, 0.2, 4), pCl = punch (run (b, hit).first, 0.2, 4);
         report ("HM preamp: el golpe pasa limpio", pHm > pCl + 1.0f, "golpe " + juce::String (pHm, 2) + " dB vs clasico " + juce::String (pCl, 2));
         // preamp: armonicos que equilibran el brillo
-        TopConsoleBProcessor c; setP (c, "drive", 100); setP (c, "motor", 1);
+        TopConsoleBProcessor c; setP (c, "drive", 50); setP (c, "motor", 1);
         const auto oc = run (c, sine (200, 0.3f, 1.0));
-        TopConsoleBProcessor d; setP (d, "drive", 100); setP (d, "motor", 1);
+        TopConsoleBProcessor d; setP (d, "drive", 50); setP (d, "motor", 1);
         const auto od = run (d, sine (3000, 0.3f, 1.0));
         const float dark = tone (oc.first, 600, 0.4, 0.9) - tone (oc.first, 400, 0.4, 0.9), bright = tone (od.first, 6000, 0.4, 0.9) - tone (od.first, 9000, 0.4, 0.9);
         report ("HM preamp: oscuro -> impares, brillante -> pares", dark > 3.0f && bright > 3.0f,
