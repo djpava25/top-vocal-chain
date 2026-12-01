@@ -3,6 +3,7 @@
 // cut, HQ, presets y estado. Los valores esperados salen de las especificaciones publicadas del hardware.
 #include "TopConsoleBProcessor.h"
 #include "TopConsoleBEditor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
 
 static int fails = 0;
@@ -104,6 +105,39 @@ static float diff (TopConsoleBProcessor& p, double hz, float amp = 0.1f)
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    // --render entrada.wav salida.wav preset [motor]: pasa un archivo por el plugin (para escuchar presets)
+    if (argc > 4 && juce::String (argv[1]) == "--render")
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File (argv[2])));
+        if (rd == nullptr) { std::printf ("no pude leer %s\n", argv[2]); return 1; }
+        const int len = (int) rd->lengthInSamples;
+        juce::AudioBuffer<float> in (2, len); rd->read (&in, 0, len, 0, true, true);
+        TopConsoleBProcessor p; p.setCurrentProgram (juce::String (argv[4]).getIntValue());
+        if (argc > 5) setP (p, "motor", juce::String (argv[5]).getFloatValue());
+        p.prepareToPlay (rd->sampleRate, 512);
+        juce::AudioBuffer<float> blk (2, 512); juce::MidiBuffer m;
+        p.processBlock (blk, m);                                  // fija la latencia del motor elegido
+        p.prepareToPlay (rd->sampleRate, 512);
+        const int lat = p.getLatencySamples();
+        juce::AudioBuffer<float> out (2, len);
+        for (int pos = 0; pos < len + lat; pos += 512)
+        {
+            blk.clear();
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) if (pos + i < len) blk.setSample (c, i, in.getSample (c, pos + i));
+            p.processBlock (blk, m);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) { const int o = pos + i - lat; if (o >= 0 && o < len) out.setSample (c, o, blk.getSample (c, i)); }
+        }
+        juce::File f (argv[3]); f.deleteFile();
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream().release());
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), rd->sampleRate, 2, 32, {}, 0));
+        if (w == nullptr) return 1;
+        os.release();
+        w->writeFromAudioSampleBuffer (out, 0, len);
+        std::printf ("%s -> %s (preset %s: %s, latencia %d)\n", argv[2], argv[3], argv[4], p.getProgramName (p.getCurrentProgram()).toRawUTF8(), lat);
+        return 0;
+    }
     if (argc > 1 && juce::String (argv[1]) == "--bench")       // uso de CPU: motor clasico y Motor HM
     {
         for (int motor = 0; motor < 2; ++motor)
