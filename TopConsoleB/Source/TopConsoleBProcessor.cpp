@@ -37,6 +37,18 @@ namespace
                                { "c_ratio", 4 }, { "c_thr", -20 }, { "c_fast", 1 }, { "c_rel", 0.1f }, { "g_range", 20 }, { "g_thr", -30 }, { "g_fast", 1 } } },
             { "Bus suave E", { { "eq_type", 1 }, { "dyn_type", 1 }, { "lf_g", 1.5f }, { "lf_f", 60 }, { "hf_g", 1.5f }, { "hf_f", 12000 },
                                { "c_ratio_e", 2 }, { "c_thr", -16 }, { "c_rel", 0.4f }, { "c_linrel", 1 }, { "c_mix", 70 } } },
+            // --- Motor HM
+            { "HM Voz viva", { { "motor", 1 }, { "eq_type", 2 }, { "dyn_type", 1 }, { "drive", 45 }, { "hpf", 90 }, { "lmf_g", -5 }, { "lmf_f", 300 }, { "lmf_q", 1.2f },
+                               { "hmf_g", -6 }, { "hmf_f", 3200 }, { "hmf_q", 2 }, { "hf_g", 4 }, { "hf_f", 12000 },
+                               { "c_ratio_e", 4 }, { "c_thr", -26 }, { "c_rel", 0.3f } } },
+            { "HM Caja que reconoce", { { "motor", 1 }, { "eq_type", 2 }, { "dyn_type", 1 }, { "drive", 40 }, { "hpf", 90 }, { "lmf_g", 3 }, { "lmf_f", 200 },
+                                        { "hmf_g", -5 }, { "hmf_f", 900 }, { "hmf_q", 1.5f }, { "hf_g", 4 }, { "hf_f", 8000 },
+                                        { "c_ratio_e", 4 }, { "c_thr", -20 }, { "c_rel", 0.2f }, { "g_range", 40 }, { "g_thr", -32 }, { "g_rel", 0.8f } } },
+            { "HM Bombo con golpe", { { "motor", 1 }, { "eq_type", 2 }, { "dyn_type", 1 }, { "drive", 60 }, { "hpf", 30 }, { "lf_g", 5 }, { "lf_f", 60 }, { "lf_bell", 1 },
+                                      { "lmf_g", -8 }, { "lmf_f", 380 }, { "lmf_q", 2 }, { "hmf_g", 4 }, { "hmf_f", 4000 }, { "c_ratio_e", 6 }, { "c_thr", -22 }, { "c_rel", 0.15f },
+                                      { "g_range", 30 }, { "g_thr", -35 }, { "g_rel", 0.5f } } },
+            { "HM Bus al tempo", { { "motor", 1 }, { "eq_type", 1 }, { "dyn_type", 1 }, { "drive", 25 }, { "lf_g", 2 }, { "lf_f", 60 }, { "hf_g", 2 }, { "hf_f", 12000 },
+                                   { "c_ratio_e", 2 }, { "c_thr", -18 }, { "c_rel", 0.25f }, { "c_mix", 80 } } },
         };
         return p;
     }
@@ -72,6 +84,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopConsoleBProcessor::create
     B ("hq", "HQ (oversampling)", false);
     ps.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "eq_type", 2 }, "Tipo de EQ", StringArray { "B", String::fromUTF8 ("Marrón"), "Negro" }, 0));
     ps.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "dyn_type", 2 }, String::fromUTF8 ("Tipo de dinámica"), StringArray { "B", "E" }, 0));
+    ps.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "motor", 3 }, "Motor de sonido", StringArray { String::fromUTF8 ("Clásico"), "HM" }, 0));
     F ("hpf", "Pasa altos", 16, 350, 16, 70, "Hz", 0);
     F ("lpf", "Pasa bajos", 3000, 22000, 22000, 9000, "Hz", 0);
     B ("filt_in", "Filtros activos", true);
@@ -152,6 +165,7 @@ tcb::Params TopConsoleBProcessor::readParams() const
     p.eqType = juce::jlimit (0, 2, (int) f ("eq_type")); p.dynType = juce::jlimit (0, 1, (int) f ("dyn_type"));
     p.ratioE = f ("c_ratio_e"); p.hardKnee = b ("c_knee"); p.linRel = b ("c_linrel");
     p.noise = b ("noise"); p.tol = b ("tol");
+    p.motor = juce::jlimit (0, 1, (int) f ("motor"));
     p.ratio = (int) f ("c_ratio"); p.thr = f ("c_thr"); p.rel = f ("c_rel"); p.fast = b ("c_fast");
     p.gRange = f ("g_range"); p.gThr = f ("g_thr"); p.gRel = f ("g_rel"); p.gHold = f ("g_hold"); p.gFast = b ("g_fast"); p.gExp = b ("g_exp");
     p.dynIn = b ("dyn_in"); p.dynPre = b ("dyn_pre"); p.extSc = b ("ext_sc");
@@ -170,20 +184,27 @@ void TopConsoleBProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     os->initProcessing ((size_t) maxBlock); osSc->initProcessing ((size_t) maxBlock);
     monoR.assign ((size_t) maxBlock, 0.0f); scA.assign ((size_t) maxBlock, 0.0f); scB.assign ((size_t) maxBlock, 0.0f);
     hqActive = apvts.getRawParameterValue ("hq")->load() > 0.5f;
-    setLatencySamples (hqActive ? (int) std::round (os->getLatencyInSamples()) : 0);
+    hmActive = apvts.getRawParameterValue ("motor")->load() > 0.5f;
+    laBase = (int) std::round (0.004 * sr);                 // Motor HM: 4 ms para que el gate escuche antes de abrir
+    strip1.setLookahead (laBase); strip2.setLookahead (2 * laBase);
+    updateLatency();
 }
 
 void TopConsoleBProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    const auto p = readParams();
+    auto p = readParams();
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto bpm = pos->getBpm()) p.bpm = *bpm;
     const bool wantHq = apvts.getRawParameterValue ("hq")->load() > 0.5f;
     if (wantHq != hqActive)
     {
         hqActive = wantHq;
         os->reset(); osSc->reset();
-        setLatencySamples (hqActive ? (int) std::round (os->getLatencyInSamples()) : 0);
+        updateLatency();
     }
+    if ((p.motor == 1) != hmActive) { hmActive = p.motor == 1; updateLatency(); }
     const int total = buffer.getNumSamples(), numCh = juce::jmin (2, getMainBusNumInputChannels());
     const float* scp[2] { nullptr, nullptr };
     if (getBusCount (true) > 1)
@@ -240,6 +261,11 @@ void TopConsoleBProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     inRmsAcc += ((float) std::sqrt (ie / std::max (1, total)) - inRmsAcc) * 0.3f;
     outRmsAcc += ((float) std::sqrt (oe / std::max (1, total)) - outRmsAcc) * 0.3f;
     inRms.store (inRmsAcc); outRms.store (outRmsAcc);
+}
+
+void TopConsoleBProcessor::updateLatency()
+{
+    setLatencySamples ((hqActive && os != nullptr ? (int) std::round (os->getLatencyInSamples()) : 0) + (hmActive ? laBase : 0));
 }
 
 int TopConsoleBProcessor::getNumPrograms() { return (int) presets().size(); }

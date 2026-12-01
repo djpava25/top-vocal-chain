@@ -723,9 +723,14 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
     abBtn[1] = addText ("B", barTxt, { 176, 724, 20, 22 }, [this] { switchAB (1); });
     abBtn[0]->setTooltip ("Comparar ajustes A / B"); abBtn[1]->setTooltip ("Comparar ajustes A / B");
     addText (U ("◁"), amberDim, { 210, 724, 22, 22 }, [this] { stepPreset (-1); }, 13.0f);
-    bottomName = addText ({}, juce::Colour (0xffc8794a), { 240, 724, 332, 22 }, [this] { presetTop->showMenu(); }, 15.0f);
+    bottomName = addText ({}, juce::Colour (0xffc8794a), { 238, 724, 238, 22 }, [this] { presetTop->showMenu(); }, 15.0f);
     bottomName->mono = true;
-    addText (U ("▶"), amberDim, { 578, 724, 22, 22 }, [this] { stepPreset (1); }, 13.0f);
+    addText (U ("▶"), amberDim, { 480, 724, 22, 22 }, [this] { stepPreset (1); }, 13.0f);
+    motor = std::make_unique<tcbui::ChoiceSwitch> (proc.apvts, "motor", juce::StringArray { U ("CLÁSICO"), "HM" });
+    motor->setTooltip (U ("Motor de sonido. CLÁSICO: fiel al aparato. HM: preamp que deja pasar el golpe, EQ que reacciona sola, "
+                          "compresor que oye como el oído y suelta al tempo, y gate que reconoce el instrumento"));
+    layout.push_back ({ motor.get(), { 510, 725, 92, 20 } });
+    addAndMakeVisible (motor.get());
     auto* hq = addBtn ("hq", "HQ", PB::flat, noLed, 750, 734, 44, 20, U ("HQ: oversampling 2x para saturaciones más limpias"));
     juce::ignoreUnused (hq);
     addBtn ("noise", "RUIDO", PB::flat, noLed, 633, 734, 44, 20, U ("Ruido de fondo de la consola (unos -94 dBu)"));
@@ -742,6 +747,12 @@ TopConsoleBEditor::TopConsoleBEditor (TopConsoleBProcessor& p) : AudioProcessorE
                "Drive: preamp con transformador (los graves saturan primero). En 0 es entrada de línea limpia.\n"
                "Fader VCA: armónicos que cambian con el nivel y recorte a +26 dBu.\n"
                "RUIDO: ruido de fondo de la consola. VAR: L y R con tolerancias distintas.\n\n"
+               "MOTOR HM (abajo): lo que una consola real no puede hacer.\n"
+               "• Preamp: el golpe pasa limpio y la saturación vuelve en el cuerpo; en sonidos oscuros agrega brillo, en brillantes calidez.\n"
+               "• EQ vivo: los cortes se hacen hondos solo cuando la resonancia aparece; los realces se apartan si esa zona ya viene fuerte.\n"
+               "• Compresor: oye como el oído (los graves no lo disparan de más), deja pasar el golpe y suelta al tempo de la canción.\n"
+               "• Gate: aprende la huella del instrumento con los golpes fuertes, no abre con lo que se cuela de otros y cierra siguiendo la cola.\n"
+               "El Motor HM atrasa el audio 4 ms (el DAW lo compensa solo).\n\n"
                "Modelado con datos publicados del hardware. Diseño propio de Dj Pava Hm Music."));
     }, 15.0f);
     help->boxed = true; help->setTooltip ("Ayuda");
@@ -835,7 +846,7 @@ void TopConsoleBEditor::buildBackground()
     g.setColour (juce::Colours::black); g.fillRect (0.0f, 714.0f, fw, 1.5f);
     g.setColour (juce::Colours::white.withAlpha (0.04f)); g.drawHorizontalLine (716, 0, fw);
     for (float x : { 202.0f, 608.0f }) { g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillRect (x - 1.0f, 715.0f, 1.5f, 37.0f); }
-    text (g, "v2.0", 713, 735, 10.5f, juce::Colour (0xff6e6f72), true);
+    text (g, "v2.1", 713, 735, 10.5f, juce::Colour (0xff6e6f72), true);
 
     // ---- escalas serigrafiadas de las perillas
     for (const auto& s : scales)

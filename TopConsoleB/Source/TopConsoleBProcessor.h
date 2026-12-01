@@ -46,7 +46,9 @@ private:
     double sr = 44100.0;
     tcb::Strip strip1, strip2;
     std::unique_ptr<juce::dsp::Oversampling<float>> os, osSc;
-    bool hqActive = false;
+    bool hqActive = false, hmActive = false;
+    int laBase = 0;
+    void updateLatency();
     int maxBlock = 512, program = 0;
     std::vector<float> monoR, scA, scB;
     float inRmsAcc = 0, outRmsAcc = 0;

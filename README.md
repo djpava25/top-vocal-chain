@@ -537,7 +537,7 @@ Rack de mezcla modular: 8 ranuras donde pones los módulos que quieras, en el or
 
 ## Top Console B
 
-Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con ningún fabricante). **Versión 2.0**: motor nuevo modelado con las especificaciones publicadas del hardware.
+Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con ningún fabricante). **Versión 2.1**: dos motores de sonido, el **CLÁSICO** (modelado con las especificaciones publicadas del hardware) y el **Motor HM** (lo que una consola real no puede hacer).
 
 - Interfaz estilo consola: filtros y EQ a la izquierda, medidores de entrada/salida, fader VCA al centro y dinámica a la derecha.
 - **Entrada**: in trim ±20 dB, DRIVE (preamp con transformador: los graves saturan primero, como el núcleo de un transformador real; en 0 es entrada de línea limpia) con botón pre, inversión de fase y modo HQ (oversampling 2x).
@@ -556,9 +556,15 @@ Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con 
 - **Fader VCA**: armónicos que cambian con el nivel (2o cerca de −60 dB a 0 dBu; al empujar el fader bajan los pares y suben los impares) y recorte suave a +26 dBu (0 dBu = −18 dBFS).
 - **RUIDO** (ruido de fondo de unos −94 dBu) y **VAR** (L y R con pequeñas tolerancias, como dos canales reales), apagados por defecto.
 - **Visor de ruteo**: qué alimenta el sidechain (filtros, EQ, externo), orden de los procesos y escucha del sidechain (listen s/c).
-- Barra inferior: UNDO/REDO, comparación A/B, navegación de presets, RUIDO, VAR y HQ.
-- 16 presets: los 11 de siempre + Voz negro + E, Rap al frente E, Bombo negro, Caja marrón y Bus suave E.
-- 57 pruebas automáticas que comparan cada parte con los datos del hardware (rangos, pendientes, Q, tiempos de ataque/release, armónicos y recorte).
+- **Motor HM** (selector CLÁSICO / HM en la barra inferior; usa las mismas perillas):
+  - **Preamp que deja pasar el golpe**: la saturación se aparta en cada transiente y vuelve en el cuerpo del sonido, así el DRIVE calienta sin aplastar el ataque. Los armónicos se equilibran solos: en un sonido oscuro agrega impares (presencia), en uno brillante pares (calidez).
+  - **EQ vivo**: cada banda escucha su zona. Los cortes son suaves mientras todo está parejo y se hacen hondos solo cuando la resonancia aparece; los realces se apartan cuando esa zona ya viene fuerte (nada de agudos que pinchan).
+  - **Compresor de dos cerebros**: mide cuerpo (RMS) y golpe (pico) a la vez, oye como el oído (los graves no lo disparan de más), deja pasar los primeros ms del golpe y suelta al tempo de la canción (el release se ajusta a la figura musical más cercana: 1/32 a 1 compás). Los picos cortos sueltan rápido y la compresión sostenida con el release.
+  - **Gate que reconoce el instrumento**: aprende la huella del sonido con los golpes fuertes y no abre con lo que se cuela de otros instrumentos (por ejemplo el hi-hat en el micro de la caja). Escucha 2 ms antes de abrir y cierra siguiendo la cola natural de cada golpe. Si cambias de instrumento, vuelve a aprender solo.
+  - Atrasa el audio 4 ms para escuchar antes de abrir (el DAW lo compensa solo).
+- Barra inferior: UNDO/REDO, comparación A/B, navegación de presets, selector de motor, RUIDO, VAR y HQ.
+- 20 presets: los 11 de siempre + Voz negro + E, Rap al frente E, Bombo negro, Caja marrón, Bus suave E, HM Voz viva, HM Caja que reconoce, HM Bombo con golpe y HM Bus al tempo.
+- 68 pruebas automáticas: las del motor clásico comparan cada parte con los datos del hardware; las del Motor HM comprueban cada idea nueva (golpe limpio, armónicos, EQ vivo, oído, guardia del golpe, release al tempo, huella del gate y cola).
 
 ## Top Meter
 

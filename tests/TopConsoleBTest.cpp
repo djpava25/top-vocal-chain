@@ -59,6 +59,42 @@ static float shelf1High (double f, double f0, double dB)
     const double r = std::pow (10.0, dB / 40.0); const std::complex<double> s (0, f / f0);
     return (float) (20 * std::log10 (std::abs ((r * s + 1.0) / (s / r + 1.0))));
 }
+// senal armada por tramos: { duracion, amplitud, Hz, caida en s (0 = sin caida) }
+struct Part { double len; float amp; double hz; double decay = 0; };
+static Stereo seq (const std::vector<Part>& parts)
+{
+    Stereo s;
+    for (const auto& pt : parts)
+        for (int i = 0; i < (int) (pt.len * SR); ++i)
+        {
+            const double t = i / SR;
+            const float v = pt.amp * (float) (std::sin (6.283185307 * pt.hz * t) * (pt.decay > 0 ? std::exp (-t / pt.decay) : 1.0));
+            s.first.push_back (v); s.second.push_back (v);
+        }
+    while (s.first.size() % 512 != 0) { s.first.push_back (0); s.second.push_back (0); }
+    return s;
+}
+static float peakDb (const std::vector<float>& x, double t0, double t1)
+{
+    float m = 0; for (int i = (int) (t0 * SR); i < (int) (t1 * SR) && i < (int) x.size(); ++i) m = std::max (m, std::abs (x[(size_t) i]));
+    return tcb::g2dB (m);
+}
+static double onsetOf (const std::vector<float>& x, double from = 0)
+{
+    for (size_t i = (size_t) (from * SR); i < x.size(); ++i) if (std::abs (x[i]) > 1.0e-3f) return (double) i / SR;
+    return from;
+}
+// golpe: pico de los primeros ms comparado con el pico del sonido ya sostenido
+static float punch (const std::vector<float>& x, double from, double ms, double startMs = 0)
+{
+    const double on = onsetOf (x, from);
+    return peakDb (x, on + startMs / 1000.0, on + ms / 1000.0) - peakDb (x, on + 0.25, on + 0.35);
+}
+struct FakeHead : juce::AudioPlayHead
+{
+    double bpm = 120;
+    juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setBpm (bpm); i.setIsPlaying (true); return i; }
+};
 static float diff (TopConsoleBProcessor& p, double hz, float amp = 0.1f)
 {
     auto in = sine (hz, amp, 1.0);
@@ -68,6 +104,25 @@ static float diff (TopConsoleBProcessor& p, double hz, float amp = 0.1f)
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc > 1 && juce::String (argv[1]) == "--bench")       // uso de CPU: motor clasico y Motor HM
+    {
+        for (int motor = 0; motor < 2; ++motor)
+        {
+            TopConsoleBProcessor p; p.setCurrentProgram (motor ? 17 : 12);
+            p.prepareToPlay (48000, 512);
+            juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; juce::Random r;
+            const int blocks = 48000 * 20 / 512;
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            for (int k = 0; k < blocks; ++k)
+            {
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) b.setSample (c, i, (r.nextFloat() - 0.5f) * 0.4f);
+                p.processBlock (b, m);
+            }
+            const double sec = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
+            std::printf ("%s: 20 s de audio en %.3f s (%.2f %% de un nucleo)\n", motor ? "Motor HM" : "Clasico", sec, 100.0 * sec / 20.0);
+        }
+        return 0;
+    }
     if (argc > 2 && juce::String (argv[1]) == "--snapshot")
     {
         TopConsoleBProcessor p;
@@ -369,6 +424,102 @@ int main (int argc, char** argv)
         report ("Listen S/C: se oye el sidechain filtrado", diff (f, 60) < -20.0f, juce::String (diff (f, 60), 1) + " dB en 60 Hz");
         TopConsoleBProcessor g; setP (g, "pre_in", 0); setP (g, "drive", 100);
         report ("Pre apagado: sin color", std::abs (diff (g, 100, 0.3f)) < 0.05f, "");
+    }
+    // 11. MOTOR HM
+    {
+        TopConsoleBProcessor lat; setP (lat, "motor", 1); run (lat, sine (100, 0.1f, 0.1));
+        report ("HM: latencia de 4 ms informada al DAW", lat.getLatencySamples() == 176, juce::String (lat.getLatencySamples()) + " muestras");
+        TopConsoleBProcessor hq; setP (hq, "motor", 1); setP (hq, "hq", 1); setP (hq, "drive", 60); setP (hq, "g_range", 30); setP (hq, "g_thr", -40);
+        const auto ohq = run (hq, sine (1000, 0.2f, 1.0));
+        const float dhq = tone (ohq.first, 1000, 0.4, 0.9) - tone (sine (1000, 0.2f, 1.0).first, 1000, 0.4, 0.9);
+        report ("HM con HQ: latencia sumada y sonido estable", hq.getLatencySamples() == 179 && std::abs (dhq) < 2.0f,
+                juce::String (hq.getLatencySamples()) + " muestras, " + juce::String (dhq, 2) + " dB");
+        // preamp: el golpe pasa limpio
+        const auto hit = seq ({ { 0.3, 0.0f, 100 }, { 0.6, 0.5f, 150 } });
+        TopConsoleBProcessor a; setP (a, "drive", 100); setP (a, "motor", 1);
+        TopConsoleBProcessor b; setP (b, "drive", 100);
+        const float pHm = punch (run (a, hit).first, 0.2, 4), pCl = punch (run (b, hit).first, 0.2, 4);
+        report ("HM preamp: el golpe pasa limpio", pHm > pCl + 1.0f, "golpe " + juce::String (pHm, 2) + " dB vs clasico " + juce::String (pCl, 2));
+        // preamp: armonicos que equilibran el brillo
+        TopConsoleBProcessor c; setP (c, "drive", 100); setP (c, "motor", 1);
+        const auto oc = run (c, sine (200, 0.3f, 1.0));
+        TopConsoleBProcessor d; setP (d, "drive", 100); setP (d, "motor", 1);
+        const auto od = run (d, sine (3000, 0.3f, 1.0));
+        const float dark = tone (oc.first, 600, 0.4, 0.9) - tone (oc.first, 400, 0.4, 0.9), bright = tone (od.first, 6000, 0.4, 0.9) - tone (od.first, 9000, 0.4, 0.9);
+        report ("HM preamp: oscuro -> impares, brillante -> pares", dark > 3.0f && bright > 3.0f,
+                "200 Hz: 3o sobre 2o " + juce::String (dark, 1) + " dB; 3 kHz: 2o sobre 3o " + juce::String (bright, 1) + " dB");
+        // EQ vivo
+        auto eqRun = [] (float g, const Stereo& in, double t0, double t1)
+        {
+            TopConsoleBProcessor q; setP (q, "motor", 1); setP (q, "lmf_g", g); setP (q, "lmf_f", 1000);
+            return tone (run (q, in).first, 1000, t0, t1) - tone (in.first, 1000, t0, t1);
+        };
+        const auto steady = sine (1000, 0.1f, 2.5);
+        const auto spike = seq ({ { 1.5, 0.02f, 1000 }, { 0.6, 0.2f, 1000 } });
+        const float cutSteady = eqRun (-12, steady, 1.5, 2.3), cutSpike = eqRun (-12, spike, 1.52, 1.62);
+        report ("HM EQ vivo: el corte se hace hondo con la resonancia", cutSteady > -7.0f && cutSteady < -2.0f && cutSpike < -9.0f,
+                "sonido parejo " + juce::String (cutSteady, 1) + " dB, cuando salta " + juce::String (cutSpike, 1) + " dB");
+        const float boostSteady = eqRun (12, steady, 1.5, 2.3), boostSpike = eqRun (12, spike, 1.52, 1.62);
+        report ("HM EQ vivo: el realce se aparta si la zona ya viene fuerte", boostSteady > 10.5f && boostSpike < 8.0f,
+                "parejo +" + juce::String (boostSteady, 1) + " dB, cuando salta +" + juce::String (boostSpike, 1));
+        // compresor: oye como el oido
+        auto compD = [] (int motor, double hz)
+        {
+            TopConsoleBProcessor q; setP (q, "motor", (float) motor); setP (q, "dyn_type", 1); setP (q, "c_ratio_e", 4); setP (q, "c_thr", -30);
+            const auto in = sine (hz, 0.3f, 1.5);
+            return tone (run (q, in).first, hz, 1.0, 1.4) - tone (in.first, hz, 1.0, 1.4);
+        };
+        const float hm60 = compD (1, 60), hm2k = compD (1, 2000), cl60 = compD (0, 60), cl2k = compD (0, 2000);
+        report ("HM compresor: los graves no lo disparan de mas", (hm60 - hm2k) > 4.0f && std::abs (cl60 - cl2k) < 1.0f,
+                "60 Hz " + juce::String (hm60, 1) + " / 2 kHz " + juce::String (hm2k, 1) + " dB (clasico " + juce::String (cl60, 1) + " / " + juce::String (cl2k, 1) + ")");
+        // compresor: deja pasar el golpe
+        const auto burst = seq ({ { 0.3, 0.0f, 1000 }, { 0.6, 0.3f, 1000 } });
+        TopConsoleBProcessor e; setP (e, "motor", 1); setP (e, "dyn_type", 1); setP (e, "c_ratio_e", 4); setP (e, "c_thr", -30);
+        TopConsoleBProcessor f; setP (f, "dyn_type", 1); setP (f, "c_ratio_e", 4); setP (f, "c_thr", -30);
+        const float gHm = punch (run (e, burst).first, 0.2, 8, 3), gCl = punch (run (f, burst).first, 0.2, 8, 3);
+        report ("HM compresor: deja pasar el golpe", gHm > gCl + 3.0f, "golpe +" + juce::String (gHm, 1) + " dB vs clasico +" + juce::String (gCl, 1));
+        // compresor: release al tempo
+        const float r120 = tcb::hm::Compressor::tempoRelease (0.3f, 120), r90 = tcb::hm::Compressor::tempoRelease (1.0f, 90), r0 = tcb::hm::Compressor::tempoRelease (0.3f, 0);
+        auto relProbe = [] (double bpm)
+        {
+            FakeHead head; head.bpm = bpm;
+            TopConsoleBProcessor q; q.setPlayHead (&head);
+            setP (q, "motor", 1); setP (q, "dyn_type", 1); setP (q, "c_ratio_e", 8); setP (q, "c_thr", -30); setP (q, "c_rel", 1.0f);
+            const auto in = seq ({ { 1.0, 0.5f, 500 }, { 1.0, 0.003f, 500 } });
+            return tone (run (q, in).first, 500, 1.35, 1.45);
+        };
+        const float l120 = relProbe (120), l90 = relProbe (90);
+        report ("HM compresor: suelta al tempo de la cancion", std::abs (r120 - 0.25f) < 0.001f && std::abs (r90 - 1.3333f) < 0.001f && std::abs (r0 - 0.3f) < 0.001f && l90 < l120 - 0.8f,
+                "120 BPM: 1/8 = " + juce::String (r120, 3) + " s; release 1 s a 90 BPM = " + juce::String (r90, 3) + " s; nivel tras soltar " + juce::String (l120, 1) + " vs " + juce::String (l90, 1) + " dB");
+        // gate: reconoce el instrumento
+        std::vector<Part> pr;
+        for (int i = 0; i < 8; ++i) { pr.push_back ({ 0.06, 0.5f, 200 }); pr.push_back ({ 0.19, 0.0f, 200 }); }
+        const double bleedStart = 8 * 0.25;
+        for (int i = 0; i < 4; ++i) { pr.push_back ({ 0.06, 0.1f, 7500 }); pr.push_back ({ 0.19, 0.0f, 200 }); }
+        const double lastStart = bleedStart + 4 * 0.25;
+        pr.push_back ({ 0.06, 0.5f, 200 }); pr.push_back ({ 0.2, 0.0f, 200 });
+        const auto gin = seq (pr);
+        auto gateRun = [&gin] (int motor)
+        {
+            TopConsoleBProcessor q; setP (q, "motor", (float) motor); setP (q, "g_range", 40); setP (q, "g_thr", -30); setP (q, "g_rel", 0.1f);
+            return run (q, gin);
+        };
+        const auto gHmOut = gateRun (1), gClOut = gateRun (0);
+        auto bleed = [&] (const Stereo& o) { float worst = -200; for (int i = 0; i < 4; ++i) { const double t = bleedStart + i * 0.25 + 0.015; worst = std::max (worst, rms (o.first, t, t + 0.04) - rms (gin.first, t, t + 0.04)); } return worst; };
+        const float bHm = bleed (gHmOut), bCl = bleed (gClOut);
+        const float real = rms (gHmOut.first, lastStart + 0.015, lastStart + 0.055) - rms (gin.first, lastStart + 0.015, lastStart + 0.055);
+        report ("HM gate: no abre con lo que se cuela de otro instrumento", bHm < -25.0f && bCl > -3.0f && real > -1.0f,
+                "lo que se cuela: " + juce::String (bHm, 1) + " dB (clasico " + juce::String (bCl, 1) + "), golpe real " + juce::String (real, 1) + " dB");
+        // gate: cierra siguiendo la cola
+        const auto tail = seq ({ { 0.2, 0.0f, 300 }, { 0.8, 0.5f, 300, 0.05 } });
+        auto tailRun = [&tail] (int motor)
+        {
+            TopConsoleBProcessor q; setP (q, "motor", (float) motor); setP (q, "g_range", 40); setP (q, "g_thr", -30); setP (q, "g_rel", 2.0f);
+            const auto o = run (q, tail);
+            return rms (o.first, 0.42, 0.55) - rms (tail.first, 0.42, 0.55);
+        };
+        const float tHm = tailRun (1), tCl = tailRun (0);
+        report ("HM gate: cierra siguiendo la cola del golpe", tHm < tCl - 5.0f, "cola: " + juce::String (tHm, 1) + " dB vs clasico " + juce::String (tCl, 1));
     }
     // 10. presets y estado
     {

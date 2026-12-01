@@ -472,7 +472,7 @@ target_link_libraries(TopRack
 # TOP CONSOLE B: canal de consola estilo serie 4000 B
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopConsoleB
-    VERSION                     2.0.0
+    VERSION                     2.1.0
     COMPANY_NAME                "TopVocal"
     BUNDLE_ID                   "com.topvocal.topconsoleb"
     PRODUCT_NAME                "Top Console B"

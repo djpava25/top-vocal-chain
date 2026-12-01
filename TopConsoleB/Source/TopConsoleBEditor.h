@@ -185,7 +185,7 @@ private:
     std::unique_ptr<tcbui::ValueDisplay> mixBox, trimBox;
     std::unique_ptr<tcbui::PresetDisplay> presetTop;
     std::unique_ptr<tcbui::RoutingDisplay> routing;
-    std::unique_ptr<tcbui::ChoiceSwitch> eqType, dynType;
+    std::unique_ptr<tcbui::ChoiceSwitch> eqType, dynType, motor;
     tcbui::Knob* ratioB = nullptr; tcbui::Knob* ratioE = nullptr;
     tcbui::PushButton* kneeBtn = nullptr; tcbui::PushButton* linBtn = nullptr;
     int shownDyn = -1;
