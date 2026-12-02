@@ -771,6 +771,37 @@ target_link_libraries(Top76
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Furia: compresor VCA de 8 curvas con distorsion programable (panel rojo propio AnalogHM)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopFuria
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.topfuria"
+    PRODUCT_NAME                "Top Furia"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tfu8
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Dynamics
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopFuria PRIVATE
+    TopFuria/Source/TopFuriaProcessor.cpp
+    TopFuria/Source/TopFuriaEditor.cpp
+)
+target_include_directories(TopFuria PRIVATE Source TopFuria/Source Top3A/Source)
+target_compile_definitions(TopFuria PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopFuria
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Top Spectra EQ: EQ parametrico de 24 bandas con dinamica, dinamica espectral, fase lineal y caracter
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopSpectra
@@ -1000,6 +1031,12 @@ if(TVC_BUILD_TESTS)
     target_include_directories(Top3ATest PRIVATE Source Top3A/Source)
     target_compile_definitions(Top3ATest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top 3A")
     target_link_libraries(Top3ATest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopFuriaTest PRODUCT_NAME "TopFuriaTest")
+    target_sources(TopFuriaTest PRIVATE tests/TopFuriaTest.cpp TopFuria/Source/TopFuriaProcessor.cpp TopFuria/Source/TopFuriaEditor.cpp)
+    target_include_directories(TopFuriaTest PRIVATE Source TopFuria/Source Top3A/Source)
+    target_compile_definitions(TopFuriaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Furia")
+    target_link_libraries(TopFuriaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+
     juce_add_console_app(Top76Test PRODUCT_NAME "Top76Test")
     target_sources(Top76Test PRIVATE tests/Top76Test.cpp Top76/Source/Top76Processor.cpp Top76/Source/Top76Editor.cpp)
     target_include_directories(Top76Test PRIVATE Source Top76/Source Top3A/Source)

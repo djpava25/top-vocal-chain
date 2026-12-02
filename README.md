@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **veintisiete plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76** y **Top Spectra EQ**.
+Este repositorio contiene **veintiocho plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ** y **Top Furia**.
 
 ---
 
@@ -230,6 +230,33 @@ Medido con `tests/Top76Test.cpp` (29 pruebas, todas OK) contra mediciones public
 | Aliasing (9 kHz saturado en ALL) | — | -120 dBc |
 
 16 presets (voz pop, rap, reguetón, bombo, caja, 808, batería ALL en paralelo, room, guitarras, piano, bus, limitador de picos, solo color).
+
+## Top Furia
+
+Compresor VCA de **8 curvas con distorsión programable**, con el comportamiento publicado del compresor clásico de los 90 que se usa para "todo" (voces, baterías, bajos). **Modelo TOP FURIA, fabricante AnalogHM**: panel rojo de diseño propio (no copia el aspecto, el nombre ni el logo del equipo original). No está afiliado a Empirical Labs.
+
+**Frente** (rojo anodizado, 2 unidades de rack): ENCENDIDO con piloto, **ENTRADA** grande, **ATAQUE** y **SOLTADO**, medidor de aguja de **reducción** retroiluminado con dos luces de **DISTORSIÓN** (1 % y 3 %), selector giratorio de **RELACIÓN** y **SALIDA** grande. Bandeja: presets, **DETECTOR** (HP 100 · BANDA 6K · LINK), **AUDIO** (HP 62 y COLOR: LIMPIO / VÁLVULA / CINTA), **BRUTO** y **MEZCLA**.
+
+**Cómo usarlo como el equipo**: no hay umbral; cada relación trae el suyo y la ENTRADA empuja la señal hacia él (más ENTRADA = más compresión), SALIDA compensa (5 = sin cambio). Motor a 2x en doble precisión.
+
+- **Relaciones**: 1:1 (solo color, sin compresión), 2:1 y 3:1 con rodilla parabólica larguísima, 4:1, 6:1 (la relación sigue subiendo después de la rodilla), **10:1 OPTO** (detector aparte con soltado en dos etapas, hasta ~20 s), 20:1 y **TOTAL** (ladrillo; suelta rápido al principio y después lento).
+- **Ataque** 50 µs-30 ms (más rápido aún en 2:1-4:1 con ataque 0) y **soltado** 50 ms-3.5 s.
+- **Detector**: HP de 100 Hz (6 dB/oct), énfasis en 6 kHz (sibilancia), LINK estéreo.
+- **Audio**: HP Bessel de 3er orden (-3 dB en 62 Hz, -12 dB en 30 Hz), **VÁLVULA** (2do armónico, crece mientras comprime, armónicos altos bajo -60 dB) y **CINTA** (3er armónico, crece con el nivel).
+- **BRUTO**: la compresión agresiva de "todos los botones" (rodilla que sobrecomprime, envolvente brusca, más distorsión), con cualquier relación.
+
+Medido con `tests/TopFuriaTest.cpp` (46 pruebas, todas OK) contra el manual y las reseñas del equipo:
+
+| Medición | Equipo (publicado) | Top Furia |
+|---|---|---|
+| Ataque 0 / 10 | 50 µs / 30 ms | 42 µs / 30 ms |
+| Soltado 0 / 10 | 50 ms / 3.5 s | 58 ms / 4.0 s |
+| OPTO con soltado al máximo | hasta 20 s | ~12-20 s (según cuánto comprimió) |
+| HP de audio | -3 dB ~60-65 Hz, -12 dB a 30 Hz, 18 dB/oct | -3.0 dB a 62 Hz, -12.7 dB a 30 Hz |
+| TOTAL | la salida queda dentro de ~1 dB | +0.05 dB con +8 dB de entrada |
+| THD LIMPIO / VÁLVULA / CINTA | 0.025-0.3 % / 0.05-3 % / 0.1-20 % | 0.08 % (10 dB GR) / 0.4 % (6 dB GR) / 0.1-13 % |
+
+17 presets (voz al frente, opto clásica, 2:1 de grabación, rap/reguetón, sin sibilancia, bombo y caja, room TOTAL, batería en paralelo, 808, guitarras, bus, solo válvula, solo cinta, BRUTO).
 
 ## Top Spectra EQ
 

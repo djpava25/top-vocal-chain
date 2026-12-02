@@ -1,0 +1,20 @@
+# Top Furia: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Furia
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopFuria/**'
+      - 'tests/TopFuriaTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - '.github/workflows/topfuria.yml'
+  workflow_dispatch:
+
+jobs:
+  topfuria:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopFuria
+      product: Top Furia

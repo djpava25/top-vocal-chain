@@ -8,6 +8,9 @@ on:
     paths-ignore:
       - 'Top76/**'
       - 'tests/Top76Test.cpp'
+      - 'TopFuria/**'
+      - 'tests/TopFuriaTest.cpp'
+      - '.github/workflows/topfuria.yml'
       - 'TopSpectra/**'
       - 'tests/TopSpectraTest.cpp'
       - '.github/workflows/topspectra.yml'
@@ -86,6 +89,7 @@ jobs:
           Copy-Item -Recurse "build/P6961_artefacts/Release/VST3/Top VoxStrips.vst3" dist/
           Copy-Item -Recurse "build/Top3A_artefacts/Release/VST3/Top 3A.vst3" dist/
           Copy-Item -Recurse "build/Top76_artefacts/Release/VST3/Top 76.vst3" dist/
+          Copy-Item -Recurse "build/TopFuria_artefacts/Release/VST3/Top Furia.vst3" dist/
           Copy-Item -Recurse "build/TopSpectra_artefacts/Release/VST3/Top Spectra EQ.vst3" dist/
           # un zip por plugin (para la pagina web: descargar solo el que quieras)
           New-Item -ItemType Directory -Force -Path per | Out-Null
@@ -154,6 +158,8 @@ jobs:
           cp -R "build/Top3A_artefacts/Release/AU/Top 3A.component" dist/
           cp -R "build/Top76_artefacts/Release/VST3/Top 76.vst3" dist/
           cp -R "build/Top76_artefacts/Release/AU/Top 76.component" dist/
+          cp -R "build/TopFuria_artefacts/Release/VST3/Top Furia.vst3" dist/
+          cp -R "build/TopFuria_artefacts/Release/AU/Top Furia.component" dist/
           cp -R "build/TopSpectra_artefacts/Release/VST3/Top Spectra EQ.vst3" dist/
           cp -R "build/TopSpectra_artefacts/Release/AU/Top Spectra EQ.component" dist/
           # Firma ad-hoc (necesaria en Apple Silicon)
