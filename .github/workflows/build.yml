@@ -8,6 +8,9 @@ on:
     paths-ignore:
       - 'Top76/**'
       - 'tests/Top76Test.cpp'
+      - 'TopStrip3/**'
+      - 'tests/TopStrip3Test.cpp'
+      - '.github/workflows/topstrip3.yml'
       - 'TopFuria/**'
       - 'tests/TopFuriaTest.cpp'
       - '.github/workflows/topfuria.yml'

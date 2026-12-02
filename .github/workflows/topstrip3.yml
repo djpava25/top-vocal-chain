@@ -1,0 +1,18 @@
+# Top Strip 737 V3: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Strip 737 V3
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopStrip3/**'
+      - 'tests/TopStrip3Test.cpp'
+      - '.github/workflows/topstrip3.yml'
+  workflow_dispatch:
+
+jobs:
+  topstrip3:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopStrip3
+      product: Top Strip 737 V3
