@@ -193,6 +193,8 @@ void TopConsoleBProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 void TopConsoleBProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    // si el DAW procesa antes de preparar el plugin (puede pasar al escanear), el audio pasa tal cual en vez de cerrar el programa
+    if (os == nullptr || monoR.empty()) return;
     auto p = readParams();
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
