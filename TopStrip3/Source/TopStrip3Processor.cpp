@@ -186,7 +186,8 @@ void TopStrip3Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     for (auto& c : ch)
     {
-        c.inT.prepare (osRate, 20.0, 0.8);
+        c.inT.prepare (osRate, 35.0, 1.2);         // V3.1: el trafo de MIC da mas peso en graves a nivel alto
+        c.micColor.prepare (osRate);
         c.pre.set (&preTab[0][0]); c.comp.set (&compTab); c.out.set (&outTab);
         c.pre.prepare (osRate); c.comp.prepare (osRate); c.out.prepare (osRate);
         c.adaaEq.reset();
@@ -262,6 +263,7 @@ void TopStrip3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             if (vo.lp > 0) s737c::setLpf (c.inLp, osRate, vo.lp); else c.inLp.setIdentity();
             if (vo.hp > 0) s737c::setHpf (c.inHp, osRate, vo.hp); else c.inHp.setIdentity();
         }
+        for (auto& c : ch) { c.micColor.reset(); c.inT.reset(); }
         lastMode = mode; lastHigh = highGain;
     }
     const float hgDb = highGain ? (mode == 0 ? 8.0f : 18.0f) : 0.0f;              // manual: +8 dB LINE, +18 dB MIC / INSTRUMENT
@@ -314,7 +316,7 @@ void TopStrip3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
                 raw[c] = (double) d[c][i] * phaseSign;
                 double x = (double) d[c][i] * gPre * s737c::inScale;
                 x = C.inHp.process (C.inLp.process (x));                // respuesta medida de la entrada
-                if (mode == 2) x = C.inT.process (x);                   // trafo de entrada (MIC)
+                if (mode == 2) x = C.micColor.process (C.inT.process (x));   // trafo de entrada + valvulas empujadas (MIC)
                 x = C.pre.process (x);                                   // 6922 x2
                 if (hpfOn) x = C.hpf.process (x);
                 if (eqOn && eqPre) x = eqAudio (C, x);
@@ -391,6 +393,7 @@ void TopStrip3Processor::setCurrentProgram (int index)
 {
     if (! juce::isPositiveAndBelow (index, (int) stripPresets().size())) return;
     currentProgram = index;
+    { const juce::ScopedLock sl (presetLock); userPresetName = {}; }
     undoManager.beginNewTransaction ("Preset");
     for (auto* prm : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
@@ -404,6 +407,7 @@ void TopStrip3Processor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     state.setProperty ("program", currentProgram, nullptr);
+    state.setProperty ("userPreset", currentUserPreset(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -414,8 +418,73 @@ void TopStrip3Processor::setStateInformation (const void* data, int size)
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             currentProgram = (int) tree.getProperty ("program", 0);
+            { const juce::ScopedLock sl (presetLock); userPresetName = tree.getProperty ("userPreset", juce::String()).toString(); }
             apvts.replaceState (tree);
         }
+}
+
+//==============================================================================
+// presets del usuario
+juce::File TopStrip3Processor::userPresetFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+               .getChildFile ("AnalogHM").getChildFile ("Top Strip 737 V3").getChildFile ("Presets");
+}
+
+juce::Array<juce::File> TopStrip3Processor::userPresets()
+{
+    auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.xml");
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+               { return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0; });
+    return files;
+}
+
+bool TopStrip3Processor::saveUserPreset (const juce::String& rawName)
+{
+    const auto name = juce::File::createLegalFileName (rawName.trim()).trim();
+    if (name.isEmpty()) return false;
+    const auto dir = userPresetFolder();
+    if (! dir.createDirectory()) return false;
+    auto state = apvts.copyState();
+    state.removeProperty ("program", nullptr);
+    state.removeProperty ("userPreset", nullptr);
+    state.setProperty ("presetName", name, nullptr);
+    auto xml = state.createXml();
+    if (xml == nullptr) return false;
+    const auto file = dir.getChildFile (name + ".xml");
+    if (! xml->writeTo (file)) return false;
+    { const juce::ScopedLock sl (presetLock); userPresetName = name; }
+    return true;
+}
+
+bool TopStrip3Processor::loadUserPreset (const juce::File& file)
+{
+    auto xml = juce::XmlDocument::parse (file);
+    if (xml == nullptr) return false;
+    const auto tree = juce::ValueTree::fromXml (*xml);
+    if (! tree.isValid() || ! tree.hasType (apvts.state.getType())) return false;
+    undoManager.beginNewTransaction ("Preset");
+    // cada perilla va a su valor guardado; las que no esten en el archivo vuelven a su valor inicial
+    for (auto* prm : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+        {
+            const auto child = tree.getChildWithProperty ("id", rp->getParameterID());
+            const float v = child.isValid() ? rp->convertTo0to1 ((float) (double) child.getProperty ("value"))
+                                            : rp->getDefaultValue();
+            rp->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
+        }
+    const juce::ScopedLock sl (presetLock);
+    userPresetName = file.getFileNameWithoutExtension();
+    return true;
+}
+
+bool TopStrip3Processor::deleteUserPreset (const juce::File& file)
+{
+    if (! file.existsAsFile() || file.getParentDirectory() != userPresetFolder()) return false;
+    if (! file.deleteFile()) return false;
+    const juce::ScopedLock sl (presetLock);
+    if (userPresetName == file.getFileNameWithoutExtension()) userPresetName = {};
+    return true;
 }
 
 juce::AudioProcessorEditor* TopStrip3Processor::createEditor() { return new TopStrip3Editor (*this); }

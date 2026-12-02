@@ -64,6 +64,28 @@ private:
     TopStrip3Processor& proc;
     juce::Image cache[2];
 };
+// V3.1: ventanita dentro del plugin para guardar un preset propio (con nombre) o confirmar que se borra
+class PresetBox : public juce::Component
+{
+public:
+    PresetBox();
+    void openSave (const juce::String& suggested);
+    void openDelete (const juce::String& name);
+    void close() { setVisible (false); }
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent& e) override { if (! panelArea().contains (e.position)) close(); }
+    std::function<void (const juce::String&)> onSave;
+    std::function<void (const juce::String&)> onDelete;
+private:
+    juce::Rectangle<float> panelArea() const;
+    void accept();
+    bool deleting = false;
+    juce::String target;
+    juce::TextEditor field;
+    juce::TextButton ok, cancel;
+};
+
 class Content : public juce::Component, private juce::Slider::Listener
 {
 public:
@@ -86,6 +108,9 @@ private:
     juce::Image vuFaceImg, vuGlassImg; float vuFaceGlow = -1.0f;
     void paintStrip (juce::Graphics&);
     void newGesture (const char* name);
+    void presetMenu();
+    void menuResult (int r, const juce::Array<juce::File>& users);
+    void stepPreset (int dir);
     TopStrip3Processor& proc;
     Knob preGain, input, hpf, thr, ratio, attack, release, bass, bassF, lm, lmF, hm, hmF, treble, trebleF, out;
     LampBtn bHigh, bPhase, bP48, bFilter, bPre, bMeter, bComp, bLmQ, bLmX, bHmQ, bHmX, bSc, bEq;
@@ -97,6 +122,8 @@ private:
     float needle = 0.0f, needleVel = 0.0f, glow = 1.0f;
     bool lastPower = true;
     int lastProgram = -1, lastSlot = -1;
+    juce::String lastUser;
+    PresetBox presetBox;
     bool lastUndo = false, lastRedo = false;
     float dspShown = 0.0f, sigShown = 0.0f;
     int hover = -1;

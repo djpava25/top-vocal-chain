@@ -364,6 +364,49 @@ int main (int argc, char** argv)
                 juce::String::formatted ("50%%: 18 kHz %+.3f dB | comp 100%% %+.1f, 50%% %+.1f, 0%% %+.2f dB", a, g100, g50, g0));
     }
 
+    std::printf ("== V3.1: MIC CON VALVULAS EMPUJADAS ==\n");
+    {
+        // a 0 VU (+4 dBu) MIC ya se oye: 2do armonico claro (LINE sigue limpio)
+        const auto ol = run1 ({}, sine (1000, dbuToAmp (4))), om = run1 ({ { "input", 2 } }, sine (1000, dbuToAmp (4)));
+        const double tl = thdPct (ol, 1000), tm = thdPct (om, 1000);
+        const double h2 = level (om, 2000) - level (om, 1000), h3 = level (om, 3000) - level (om, 1000);
+        report ("MIC a 0 VU: color de valvula (THD vs LINE)", tm > 0.5 && tm > 5.0 * tl && tm < 2.5,
+                juce::String::formatted ("LINE %.3f %%  MIC %.2f %%", tl, tm));
+        report ("MIC: manda el 2do armonico", h2 > h3 + 10, juce::String::formatted ("H2 %.1f dB  H3 %.1f dB", h2, h3));
+        // mientras mas fuerte, mas color y la fuente cede un poco en los picos
+        const auto om2 = run1 ({ { "input", 2 } }, sine (1000, dbuToAmp (20))), ol2 = run1 ({}, sine (1000, dbuToAmp (20)));
+        const double tm2 = thdPct (om2, 1000), sag = level (om2, 1000) - level (ol2, 1000);
+        report ("MIC a +20 dBu: mas color y compresion suave", tm2 > tm * 1.5 && tm2 < 6.0 && sag < -0.5 && sag > -3.0,
+                juce::String::formatted ("THD %.2f %%  nivel %+.2f dB vs LINE", tm2, sag));
+        // en voz baja la respuesta no cambia (sigue igual al aparato)
+        const double gl = gainAt ({}, 1000, dbuToAmp (-20)), gm = gainAt ({ { "input", 2 } }, 1000, dbuToAmp (-20));
+        report ("MIC en nivel bajo: misma ganancia que LINE", std::abs (gm - gl) < 0.05, juce::String::formatted ("%+.3f dB", gm - gl));
+    }
+    std::printf ("== V3.1: PRESETS DEL USUARIO ==\n");
+    {
+        const juce::String name = "Prueba automatica 737";
+        TopStrip3Processor a;
+        auto setv = [] (TopStrip3Processor& p, const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        setv (a, "input", 2); setv (a, "pre_gain", 6.5f); setv (a, "comp_on", 1); setv (a, "ratio", 7); setv (a, "tr_gain", 9); setv (a, "mix", 64);
+        const bool saved = a.saveUserPreset (name);
+        const auto file = TopStrip3Processor::userPresetFolder().getChildFile (name + ".xml");
+        bool listed = false; for (auto& f : TopStrip3Processor::userPresets()) if (f == file) listed = true;
+        TopStrip3Processor b;
+        const bool loaded = b.loadUserPreset (file);
+        bool same = true;
+        for (int i = 0; i < a.getParameters().size(); ++i) if (std::abs (a.getParameters()[i]->getValue() - b.getParameters()[i]->getValue()) > 1e-4f) same = false;
+        const bool named = b.currentUserPreset() == name;
+        juce::MemoryBlock mb; b.getStateInformation (mb);
+        TopStrip3Processor c; c.setStateInformation (mb.getData(), (int) mb.getSize());
+        const bool kept = c.currentUserPreset() == name;
+        b.setCurrentProgram (1);
+        const bool factoryClears = b.currentUserPreset().isEmpty();
+        const bool deleted = a.deleteUserPreset (file) && ! file.existsAsFile();
+        report ("Guardar, ver en la lista, cargar y borrar un preset propio", saved && listed && loaded && same && named && kept && factoryClears && deleted,
+                juce::String::formatted ("guardado %d  lista %d  cargado %d  igual %d  nombre %d  proyecto %d  borrado %d",
+                                         (int) saved, (int) listed, (int) loaded, (int) same, (int) named, (int) kept, (int) deleted));
+    }
+
     std::printf ("== V3: DESHACER, A/B, MEDIDORES ==\n");
     {
         TopStrip3Processor p;

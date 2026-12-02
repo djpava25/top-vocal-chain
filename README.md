@@ -377,6 +377,11 @@ Plugin aparte (V1 y V2 se conservan). Mismo sonido que la V2 (respuesta calibrad
   - **A/B** con copia, **deshacer/rehacer** por gesto.
   - Carga **DSP** medida, LED de señal e indicador **OS 8x**.
 
+**Novedades 3.1**
+
+- **Presets propios**: en el menú de presets, *Guardar como preset nuevo...* (con nombre), *Guardar cambios* y *Borrar*. Se guardan como archivos en `Documentos/AnalogHM/Top Strip 737 V3/Presets` (se pueden copiar a otra computadora o compartir) y aparecen en **MIS PRESETS**. Las flechas recorren los de fábrica y los tuyos. El proyecto recuerda qué preset propio estaba puesto.
+- **MIC con válvulas empujadas**: en el aparato el micrófono entra por un trafo elevador y las dos etapas de triodo trabajan con mucha más ganancia y casi sin realimentación. Ahora MIC suena distinto de LINE: 2do armónico que crece con el nivel (~1 % a 0 VU frente a 0.025 % en LINE, ~2.5 % a +20 dBu), la fuente cede un poco en los picos (~1 dB a +20 dBu, ataque 3 ms, 150 ms) y el trafo da más peso en graves a nivel alto. Por debajo de 0 VU la respuesta sigue igual a las capturas del aparato. LINE e INSTRUMENT no cambian.
+
 > Top Strip 737 es una emulación con diseño y textos propios (marca "TOP STRIP" / "Dj Pava Hm Music"). No está afiliado a Avalon Design ni a Universal Audio; no se usan sus nombres, logotipos ni archivos.
 
 ---

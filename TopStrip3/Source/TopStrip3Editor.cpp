@@ -782,9 +782,13 @@ Content::Content (TopStrip3Processor& p)
     mix.setTooltip (U ("MIX: mezcla la señal original con la procesada (compresión en paralelo). 100 % = solo el canal"));
     mix.addListener (this);
     addAndMakeVisible (mix);
+    addChildComponent (presetBox);
+    presetBox.onSave = [this] (const juce::String& name) { proc.saveUserPreset (name); repaint (0, 0, W, strip); };
+    presetBox.onDelete = [this] (const juce::String& name)
+    { proc.deleteUserPreset (TopStrip3Processor::userPresetFolder().getChildFile (name + ".xml")); repaint (0, 0, W, strip); };
 
     preGain.setTooltip (U ("PREAMP GAIN: cuánto se empuja la válvula (escala LINE: -28 a +9 dB). Más ganancia = más color"));
-    input.setTooltip (U ("INPUT: LINE (limpio), INSTRUMENT (Hi-Z) o MIC (transformador). Respuesta medida con impulsos del aparato"));
+    input.setTooltip (U ("INPUT: LINE (limpio), INSTRUMENT (Hi-Z) o MIC (trafo + válvulas empujadas: más cuerpo, 2do armónico y compresión suave en los picos)"));
     hpf.setTooltip (U ("HIGH PASS: filtro de graves de 6 dB/oct, 30 a 140 Hz (se activa con FILTER IN)"));
     thr.setTooltip (U ("THRESHOLD del compresor óptico: -30 a +20 dB respecto a 0 VU (-18 dBFS)"));
     ratio.setTooltip (U ("COMPRESSION (RATIO): de 1:1 a 20:1"));
@@ -854,6 +858,7 @@ void Content::resized()
     btn (bLmQ, bpLmQ); btn (bLmX, bpLmX); btn (bHmQ, bpHmQ); btn (bHmX, bpHmX); btn (bSc, bpSc); btn (bEq, bpEq);
     { const Pt a = P (1240.0f, 306.7f), b = P (1310.0f, 359.0f); rocker.setBounds (Rectangle<float> (a, b).toNearestInt()); }
     mix.setBounds (1078, 12, 118, 30);
+    presetBox.setBounds (getLocalBounds());
 }
 
 //==============================================================================
@@ -1078,10 +1083,13 @@ void Content::paintStrip (Graphics& g)
         g.setColour (Colours::white.withAlpha (0.06f)); g.fillRoundedRectangle (r.withHeight (r.getHeight() * 0.45f).reduced (3, 2), 4);
         g.setColour (hover == 7 ? Colour (0xff8a2a30) : Colours::black); g.drawRoundedRectangle (r.reduced (0.5f), 6, 1.0f);
         g.setFont (juce::Font (juce::FontOptions (sansName(), 8.5f, juce::Font::bold)).withExtraKerningFactor (0.22f)); g.setColour (Colour (0xff9a6a5a));
-        g.drawText ("PRESET " + juce::String (proc.getCurrentProgram() + 1).paddedLeft ('0', 2), r.withTrimmedLeft (12).withHeight (14).translated (0, 3), juce::Justification::centredLeft);
+        const auto userName = proc.currentUserPreset();
+        const auto shown = userName.isNotEmpty() ? userName : proc.getProgramName (proc.getCurrentProgram());
+        g.drawText (userName.isNotEmpty() ? juce::String ("MI PRESET") : "PRESET " + juce::String (proc.getCurrentProgram() + 1).paddedLeft ('0', 2),
+                    r.withTrimmedLeft (12).withHeight (14).translated (0, 3), juce::Justification::centredLeft);
         g.setFont (juce::Font (juce::FontOptions (sansName(), 16.0f, juce::Font::bold)).withExtraKerningFactor (0.03f));
-        g.setColour (Colour (0x55ff7a40)); g.drawText (proc.getProgramName (proc.getCurrentProgram()), r.translated (0, 4).expanded (0.5f), juce::Justification::centred);
-        g.setColour (Colour (0xffffe6cc)); g.drawText (proc.getProgramName (proc.getCurrentProgram()), r.translated (0, 4), juce::Justification::centred);
+        g.setColour (Colour (0x55ff7a40)); g.drawText (shown, r.translated (0, 4).expanded (0.5f), juce::Justification::centred);
+        g.setColour (Colour (0xffffe6cc)); g.drawText (shown, r.translated (0, 4), juce::Justification::centred);
         Path ch; const float cx = r.getRight() - 16, cy = r.getCentreY() + 1;
         ch.addTriangle (cx - 5, cy - 2.5f, cx + 5, cy - 2.5f, cx, cy + 3.5f);
         g.setColour (Colour (0xffb5876f)); g.fillPath (ch);
@@ -1180,14 +1188,139 @@ void Content::mouseUp (const juce::MouseEvent& e)
     if (aArea.contains (e.position)) { proc.abSelect (0); repaint (0, 0, W, strip); return; }
     if (bArea.contains (e.position)) { proc.abSelect (1); repaint (0, 0, W, strip); return; }
     if (copyArea.contains (e.position)) { proc.abCopyToOther(); repaint (0, 0, W, strip); return; }
-    if (prevArea.contains (e.position)) { proc.setCurrentProgram ((proc.getCurrentProgram() + n - 1) % n); repaint (0, 0, W, strip); return; }
-    if (nextArea.contains (e.position)) { proc.setCurrentProgram ((proc.getCurrentProgram() + 1) % n); repaint (0, 0, W, strip); return; }
-    if (! presetArea.contains (e.position)) return;
-    juce::PopupMenu m; m.addSectionHeader ("PRESETS");
-    for (int i = 0; i < n; ++i) m.addItem (i + 1, proc.getProgramName (i), true, i == proc.getCurrentProgram());
+    juce::ignoreUnused (n);
+    if (prevArea.contains (e.position)) { stepPreset (-1); repaint (0, 0, W, strip); return; }
+    if (nextArea.contains (e.position)) { stepPreset (1); repaint (0, 0, W, strip); return; }
+    if (presetArea.contains (e.position)) presetMenu();
+}
+
+// ---- presets: fabrica + los del usuario (V3.1)
+void Content::stepPreset (int dir)
+{
+    const int n = proc.getNumPrograms();
+    const auto users = TopStrip3Processor::userPresets();
+    const int total = n + users.size();
+    const auto cur = proc.currentUserPreset();
+    int idx = proc.getCurrentProgram();
+    if (cur.isNotEmpty())
+        for (int i = 0; i < users.size(); ++i) if (users[i].getFileNameWithoutExtension() == cur) idx = n + i;
+    idx = (idx + dir + total) % total;
+    if (idx < n) proc.setCurrentProgram (idx); else proc.loadUserPreset (users[idx - n]);
+}
+
+void Content::presetMenu()
+{
+    const int n = proc.getNumPrograms();
+    const auto users = TopStrip3Processor::userPresets();
+    const auto cur = proc.currentUserPreset();
+    juce::PopupMenu m;
+    m.addSectionHeader (U ("PRESETS DE FÁBRICA"));
+    for (int i = 0; i < n; ++i) m.addItem (i + 1, proc.getProgramName (i), true, cur.isEmpty() && i == proc.getCurrentProgram());
+    m.addSeparator();
+    m.addSectionHeader ("MIS PRESETS");
+    if (users.isEmpty()) m.addItem (-1, U ("(todavía no hay ninguno guardado)"), false);
+    for (int i = 0; i < users.size(); ++i) m.addItem (1000 + i, users[i].getFileNameWithoutExtension(), true, users[i].getFileNameWithoutExtension() == cur);
+    m.addSeparator();
+    m.addItem (2000, U ("Guardar como preset nuevo..."));
+    if (cur.isNotEmpty())
+    {
+        m.addItem (2001, U ("Guardar cambios en \"") + cur + "\"");
+        m.addItem (2002, U ("Borrar \"") + cur + "\"");
+    }
+    m.addItem (2003, U ("Abrir la carpeta de mis presets"));
     juce::Component::SafePointer<Content> sp (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (presetArea.toNearestInt())), [sp] (int r)
-    { if (sp != nullptr && r > 0) { sp->proc.setCurrentProgram (r - 1); sp->repaint(); } });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (presetArea.toNearestInt())), [sp, users] (int r)
+    { if (sp != nullptr && r > 0) sp->menuResult (r, users); });
+}
+
+void Content::menuResult (int r, const juce::Array<juce::File>& users)
+{
+    const int n = proc.getNumPrograms();
+    const auto cur = proc.currentUserPreset();
+    if (r >= 1 && r <= n) proc.setCurrentProgram (r - 1);
+    else if (r >= 1000 && r < 1000 + users.size()) proc.loadUserPreset (users[r - 1000]);
+    else if (r == 2000) presetBox.openSave (cur.isNotEmpty() ? cur + " 2" : U ("Mi preset"));
+    else if (r == 2001) proc.saveUserPreset (cur);
+    else if (r == 2002) presetBox.openDelete (cur);
+    else if (r == 2003)
+    {
+        const auto dir = TopStrip3Processor::userPresetFolder();
+        if (dir.createDirectory()) dir.startAsProcess();
+    }
+    repaint (0, 0, W, strip);
+}
+
+// ---- ventanita de guardar / borrar
+PresetBox::PresetBox()
+{
+    addAndMakeVisible (field); addAndMakeVisible (ok); addAndMakeVisible (cancel);
+    field.setFont (juce::Font (juce::FontOptions (16.0f, juce::Font::bold)));
+    field.setJustification (juce::Justification::centredLeft);
+    field.setInputRestrictions (40);
+    field.setColour (juce::TextEditor::backgroundColourId, Colour (0xff050506));
+    field.setColour (juce::TextEditor::textColourId, Colour (0xffffe6cc));
+    field.setColour (juce::TextEditor::outlineColourId, Colour (0xff5a2a2e));
+    field.setColour (juce::TextEditor::focusedOutlineColourId, Colour (0xffc03a42));
+    field.setColour (juce::TextEditor::highlightColourId, Colour (0xff8a1e26));
+    field.setColour (juce::CaretComponent::caretColourId, Colour (0xffffe6cc));
+    field.onReturnKey = [this] { accept(); };
+    field.onEscapeKey = [this] { close(); };
+    for (auto* b : { &ok, &cancel })
+    {
+        b->setColour (juce::TextButton::buttonColourId, Colour (0xff2a2b2e));
+        b->setColour (juce::TextButton::textColourOffId, Colour (0xfff0eeea));
+    }
+    ok.setColour (juce::TextButton::buttonColourId, Colour (0xff8a1e26));
+    cancel.setButtonText ("CANCELAR");
+    ok.onClick = [this] { accept(); };
+    cancel.onClick = [this] { close(); };
+    setVisible (false);
+}
+juce::Rectangle<float> PresetBox::panelArea() const { return getLocalBounds().toFloat().withSizeKeepingCentre (460.0f, 170.0f); }
+void PresetBox::openSave (const juce::String& suggested)
+{
+    deleting = false; field.setVisible (true); ok.setButtonText ("GUARDAR");
+    field.setText (suggested, false);
+    setVisible (true); toFront (false);
+    field.grabKeyboardFocus(); field.selectAll();
+    repaint();
+}
+void PresetBox::openDelete (const juce::String& name)
+{
+    deleting = true; target = name; field.setVisible (false); ok.setButtonText ("BORRAR");
+    setVisible (true); toFront (false);
+    repaint();
+}
+void PresetBox::accept()
+{
+    const auto name = field.getText().trim();
+    close();
+    if (deleting) { if (onDelete) onDelete (target); }
+    else if (name.isNotEmpty() && onSave) onSave (name);
+}
+void PresetBox::resized()
+{
+    const auto p = panelArea();
+    field.setBounds (Rectangle<float> (p.getX() + 24, p.getY() + 58, p.getWidth() - 48, 34).toNearestInt());
+    ok.setBounds (Rectangle<float> (p.getRight() - 24 - 130, p.getBottom() - 46, 130, 30).toNearestInt());
+    cancel.setBounds (Rectangle<float> (p.getRight() - 24 - 270, p.getBottom() - 46, 130, 30).toNearestInt());
+}
+void PresetBox::paint (Graphics& g)
+{
+    g.fillAll (Colours::black.withAlpha (0.55f));
+    const auto p = panelArea();
+    g.setColour (Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (p.translated (0, 4), 10);
+    g.setGradientFill (ColourGradient (Colour (0xff1e1f22), 0, p.getY(), Colour (0xff121315), 0, p.getBottom(), false));
+    g.fillRoundedRectangle (p, 10);
+    g.setColour (Colour (0xff8a1e26)); g.drawRoundedRectangle (p.reduced (0.5f), 10, 1.2f);
+    g.setColour (Colour (0xfff0eeea)); g.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
+    g.drawText (deleting ? U ("¿Borrar este preset?") : U ("Guardar mi preset"), p.withHeight (44).reduced (24, 0), juce::Justification::centredLeft);
+    g.setColour (Colour (0xffb0aca4)); g.setFont (juce::Font (juce::FontOptions (13.0f)));
+    if (deleting)
+        g.drawText ("\"" + target + U ("\" se borra de tu carpeta de presets. No se puede deshacer."),
+                    Rectangle<float> (p.getX() + 24, p.getY() + 52, p.getWidth() - 48, 40), juce::Justification::centredLeft);
+    else
+        g.drawText (U ("Nombre (si ya existe, se reemplaza):"), Rectangle<float> (p.getX() + 24, p.getY() + 38, p.getWidth() - 48, 18), juce::Justification::centredLeft);
 }
 
 void Content::tick (float dt)
@@ -1232,9 +1365,10 @@ void Content::tick (float dt)
     sigShown += (sigT - sigShown) * juce::jmin (1.0f, dt * (sigT > sigShown ? 25.0f : 4.0f));
     const int prog = proc.getCurrentProgram(), sl = proc.abSlot();
     const bool cu = proc.undoManager.canUndo(), cr = proc.undoManager.canRedo();
-    if (prog != lastProgram || sl != lastSlot || cu != lastUndo || cr != lastRedo || std::abs (pd - dspShown) > 0.002f || std::abs (ps - sigShown) > 0.01f)
+    const auto user = proc.currentUserPreset();
+    if (prog != lastProgram || sl != lastSlot || cu != lastUndo || cr != lastRedo || user != lastUser || std::abs (pd - dspShown) > 0.002f || std::abs (ps - sigShown) > 0.01f)
     {
-        lastProgram = prog; lastSlot = sl; lastUndo = cu; lastRedo = cr;
+        lastProgram = prog; lastSlot = sl; lastUndo = cu; lastRedo = cr; lastUser = user;
         repaint (0, 0, W, strip);
     }
     if (pillKnob != nullptr)

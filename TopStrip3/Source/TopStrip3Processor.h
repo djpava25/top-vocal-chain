@@ -53,6 +53,14 @@ public:
     void abSelect (int newSlot);                               // guarda el ajuste actual y carga el de la otra ranura
     void abCopyToOther();                                      // copia el ajuste actual a la otra ranura
     int oversamplingFactor() const { return (int) os.getOversamplingFactor(); }
+
+    // V3.1: presets del usuario (archivos .xml en Documentos/AnalogHM/Top Strip 737 V3/Presets, se pueden compartir)
+    static juce::File userPresetFolder();
+    static juce::Array<juce::File> userPresets();
+    bool saveUserPreset (const juce::String& name);              // guarda el ajuste actual con ese nombre (reemplaza si existe)
+    bool loadUserPreset (const juce::File&);
+    bool deleteUserPreset (const juce::File&);
+    juce::String currentUserPreset() const { const juce::ScopedLock sl (presetLock); return userPresetName; }
     double internalRate() const { return osRate; }
 
 private:
@@ -77,6 +85,7 @@ private:
     struct Channel
     {
         s737c::Transformer inT;
+        s737c::MicColor micColor;                   // V3.1: valvulas empujadas en MIC
         s737c::Tube pre, comp, out;
         s737c::OnePole hpf, bass, treble;
         s737c::Bq lm, hm, scLm, scHm;
@@ -87,6 +96,8 @@ private:
     s737c::CurveTable preTab[3][2], compTab, outTab;     // curvas de las valvulas (LINE/INST/MIC x HIGH GAIN)
 
     int currentProgram = 0;
+    juce::String userPresetName;                                 // vacio = preset de fabrica
+    juce::CriticalSection presetLock;
     int slot = 0;
     juce::ValueTree abState[2];
     double loadSm = 0.0;

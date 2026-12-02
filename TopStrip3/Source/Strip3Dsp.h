@@ -151,6 +151,34 @@ private:
     double a = 0.999, k = 0, flux = 0;
 };
 
+// V3.1: MIC "empujado". En el equipo el microfono entra por un trafo elevador (850/2500 ohm, hasta +58 dB de ganancia)
+// y las dos etapas de triodo trabajan con mucha mas ganancia y casi sin realimentacion; LINE entra por una etapa
+// discreta clase A. Aqui MIC suma lo que se oye cuando las valvulas trabajan duro:
+//   - 2do armonico que crece con el nivel (|u|^1.5: ~1 % a 0 VU, ~3 % a +22 dBu), con un poco de 3ro
+//   - la fuente "cede" en los picos (sag): por encima de 0 VU comprime suave (~1.5 dB a +22 dBu), ataque 3 ms, 150 ms
+// Por debajo de 0 VU la respuesta lineal no cambia (sigue igual a las capturas del aparato).
+class MicColor
+{
+public:
+    void prepare (double fs) { atk = 1.0 - std::exp (-1.0 / (0.003 * fs)); rel = 1.0 - std::exp (-1.0 / (0.15 * fs)); dc.prepare (fs, 2.0); reset(); }
+    void reset() { env = 0; dc.reset(); }
+    inline double process (double x) noexcept
+    {
+        const double a = std::abs (x);
+        env += (a - env) * (a > env ? atk : rel);
+        const double u = x / (1.0 + kSag * std::max (0.0, env - e0));          // sag de la fuente arriba de 0 VU
+        const double au = std::abs (u);
+        const double even = kEven * au * std::sqrt (au) / (1.0 + 0.25 * au);     // pares que crecen con sqrt(nivel)
+        const double odd = kOdd * u * u * u / (1.0 + 2.0 * u * u);
+        return dc.process (u + even - odd);
+    }
+    static constexpr double e0 = 0.0501;                                         // 0 VU (+4 dBu) en unidades del modelo
+private:
+    static constexpr double kSag = 0.5, kEven = 0.10, kOdd = 0.05;
+    double atk = 0, rel = 0, env = 0;
+    CapHP dc;
+};
+
 // etapa de valvula clase A: y = u + a2 u^2 - a3 u^3 (2do armonico dominante) + recorte suave asimetrico
 struct TubeChar { double a2 = 0.0075, a3 = 0.0080, tp = 0.93, tn = 0.89, cp = 1.12, cn = 1.07; };
 
