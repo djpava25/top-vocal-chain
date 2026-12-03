@@ -1,0 +1,20 @@
+# Top Vox Bot: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Vox Bot
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopVoxBot/**'
+      - 'tests/TopVoxBotTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - '.github/workflows/topvoxbot.yml'
+  workflow_dispatch:
+
+jobs:
+  topvoxbot:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopVoxBot
+      product: Top Vox Bot
