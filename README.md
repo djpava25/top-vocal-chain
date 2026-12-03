@@ -289,7 +289,7 @@ Medido con `tests/TopTallerTest.cpp` (36 pruebas, todas OK):
 
 ## Top Bus Bot
 
-**Compresor VCA de bus estéreo** (el "pegamento" de la mezcla) con el comportamiento del clásico compresor de bus de las consolas de los 80, como el SSL G-Series Bus Compressor (no está afiliado a Solid State Logic). **Robot propio de AnalogHM**: su cara es una pantalla con dos ojos cian que se entrecierran cuando el compresor trabaja duro, la aguja de reducción cuelga de la "nariz" sobre una escala en forma de sonrisa y la antena se prende con la compresión. En el pecho están todos los controles.
+**Compresor VCA de bus estéreo** (el "pegamento" de la mezcla) con el comportamiento del clásico compresor de bus de las consolas de los 80, como el SSL G-Series Bus Compressor (no está afiliado a Solid State Logic). **Robot propio de AnalogHM**, verde militar y gastado por los años: su cara es una pantalla con dos ojos cian que se entrecierran cuando el compresor trabaja duro, la aguja de reducción cuelga de la "nariz" sobre una escala en forma de sonrisa y la antena se prende con la compresión. En el pecho están todos los controles.
 
 **Controles**: **UMBRAL** (-20 a +20; 0 = -10 dBFS de pico), **GANANCIA** (-5 a +15 dB), **ATAQUE** (0.1, 0.3, 1, 3, 10 y 30 ms), **SOLTADO** (0.1, 0.2, 0.4, 0.8 y 1.6 s, **AUTO** y **AUTO 2**), **RELACIÓN** (1.5, 2, 3, 4, 5 y 10:1), **FILTRO** del detector (OFF, 30, 60, 105, 125 y 185 Hz), **MEZCLA** (paralelo sin desfase), **VCA** (MODERNA / VINTAGE) y **EN LÍNEA**.
 
