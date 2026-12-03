@@ -1,0 +1,20 @@
+# Top Taller: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Taller
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopTaller/**'
+      - 'tests/TopTallerTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - '.github/workflows/toptaller.yml'
+  workflow_dispatch:
+
+jobs:
+  toptaller:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopTaller
+      product: Top Taller
