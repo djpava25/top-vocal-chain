@@ -1,0 +1,20 @@
+# Top Bus Bot: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Bus Bot
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopBusBot/**'
+      - 'tests/TopBusBotTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - '.github/workflows/topbusbot.yml'
+  workflow_dispatch:
+
+jobs:
+  topbusbot:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopBusBot
+      product: Top Bus Bot
