@@ -802,6 +802,37 @@ target_link_libraries(TopFuria
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Taller: preamp de valvula + compresor FET + EQ con piezas que se cambian por dentro (diseno propio AnalogHM)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopTaller
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.toptaller"
+    PRODUCT_NAME                "Top Taller"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Ttl1
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Dynamics
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopTaller PRIVATE
+    TopTaller/Source/TopTallerProcessor.cpp
+    TopTaller/Source/TopTallerEditor.cpp
+)
+target_include_directories(TopTaller PRIVATE Source TopTaller/Source Top3A/Source)
+target_compile_definitions(TopTaller PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopTaller
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Top Spectra EQ: EQ parametrico de 24 bandas con dinamica, dinamica espectral, fase lineal y caracter
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopSpectra
@@ -1036,6 +1067,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopFuriaTest PRIVATE Source TopFuria/Source Top3A/Source)
     target_compile_definitions(TopFuriaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Furia")
     target_link_libraries(TopFuriaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopTallerTest PRODUCT_NAME "TopTallerTest")
+    target_sources(TopTallerTest PRIVATE tests/TopTallerTest.cpp TopTaller/Source/TopTallerProcessor.cpp TopTaller/Source/TopTallerEditor.cpp)
+    target_include_directories(TopTallerTest PRIVATE Source TopTaller/Source Top3A/Source)
+    target_compile_definitions(TopTallerTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Taller")
+    target_link_libraries(TopTallerTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 
     juce_add_console_app(Top76Test PRODUCT_NAME "Top76Test")
     target_sources(Top76Test PRIVATE tests/Top76Test.cpp Top76/Source/Top76Processor.cpp Top76/Source/Top76Editor.cpp)

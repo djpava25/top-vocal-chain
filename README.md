@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **veintiocho plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ** y **Top Furia**.
+Este repositorio contiene **veintinueve plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia** y **Top Taller**.
 
 ---
 
@@ -257,6 +257,35 @@ Medido con `tests/TopFuriaTest.cpp` (46 pruebas, todas OK) contra el manual y la
 | THD LIMPIO / VÁLVULA / CINTA | 0.025-0.3 % / 0.05-3 % / 0.1-20 % | 0.08 % (10 dB GR) / 0.4 % (6 dB GR) / 0.1-13 % |
 
 17 presets (voz al frente, opto clásica, 2:1 de grabación, rap/reguetón, sin sibilancia, bombo y caja, room TOTAL, batería en paralelo, 808, guitarras, bus, solo válvula, solo cinta, BRUTO).
+
+## Top Taller
+
+**Preamp de válvula + compresor FET + EQ de 2 bandas, con piezas que se cambian por dentro.** Hace lo mismo que un channel strip "de taller" como el Pawn Shop Comp 2.0 (no está afiliado a Korneff Audio), con **panel, nombre y sonido propios de AnalogHM**: chasis verde petróleo martillado, placa de latón grabada, ventana redonda donde se ve la válvula encendida (brilla más con DRIVE) y medidor redondo de reducción.
+
+**Frente**: **DRIVE** de 10 pasos (de limpio a saturado; a 0 VU el volumen queda igual), **BIAS** (FRÍO = más limpio y más graves / CALIENTE = más 2do armónico y la punta muerde), **PESO** (graves, 63 o 171 Hz, ±9 dB) y **FOCO** (presencia, 1.6 o 2.4 kHz, ±9 dB), palanca **COMPRESOR** (apaga solo el FET: la válvula, el trafo y el EQ siguen sonando), **AUTO**, **UMBRAL**, **RELACIÓN** 2:1-50:1, **ATAQUE** 0.1-200 ms, **SOLTADO** 8-1200 ms y **GANANCIA**. Bandeja: presets, ENTRADA, SALIDA, MEZCLA y **ABRIR TAPA**.
+
+**Por dentro** (ABRIR TAPA o tocar la ventana): se ve la placa y se cambia cada pieza con un clic.
+
+- **Válvula**: 12AX7 (completa), ECC83 (un poco más de 2do armónico y punta más suave), 5751 (3 dB menos de ganancia, más limpia y con más aire).
+- **Transformador**: NÍQUEL (lineal, graves apretados), ACERO (el del medio), HIERRO (gordo, los graves se saturan antes y la punta se redondea). El núcleo se satura con el flujo, así que ensucia los graves y casi nada los agudos.
+- **Transistor FET**: SUAVE (rodilla ancha, ataque más lento, casi limpio), CLÁSICO y DURO (rodilla cerrada, ataque más rápido y más distorsión al comprimir).
+- **Resistencias**: PELÍCULA METÁLICA (limpia), PELÍCULA DE CARBÓN (un poco de calor, suelta 8 % más lento) y CARBÓN COMPRIMIDO (el más cálido, suelta 20 % más lento).
+- **NIVEL DE OPERACIÓN** ±12 dB: empuja la válvula y el trafo (más color) y después devuelve el volumen.
+
+Motor a 4x en doble precisión, latencia de 63 muestras a 48 kHz (MEZCLA sin desfase). El soltado del FET depende del programa: después de un golpe suelto suelta más rápido que cuando viene comprimiendo hace rato.
+
+Medido con `tests/TopTallerTest.cpp` (36 pruebas, todas OK):
+
+| Medición | Top Taller |
+|---|---|
+| DRIVE 1 → 10 (THD a 0 VU) | 0.05 · 0.10 · 0.20 · 0.39 · 0.8 · 1.5 · 2.7 · 4.7 · 10.4 · 22 % |
+| Volumen a 0 VU en los 10 pasos | ±0.05 dB |
+| BIAS (2do armónico, DRIVE 5) | FRÍO -99 dB · centro -42 dB · CALIENTE -35 dB |
+| 3er armónico a 40 Hz, -3 dBFS (NÍQUEL / ACERO / HIERRO) | -58 / -47 / -38 dB |
+| THD comprimiendo ~10 dB (SUAVE / CLÁSICO / DURO) | 0.22 / 0.38 / 0.89 % |
+| Respuesta 20 Hz - 20 kHz (NÍQUEL) | -0.55 .. 0 dB |
+
+17 presets (voz pop, rap con cuerpo, R&B cálida, voz grabando, bombo, caja, batería aplastada en paralelo, 808, guitarras, piano, bus, solo válvula, solo trafo de hierro, lo-fi y master suave).
 
 ## Top Spectra EQ
 
