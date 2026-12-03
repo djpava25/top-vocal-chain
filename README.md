@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y dos plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot** y **Top Multibanda**.
+Este repositorio contiene **treinta y tres plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda** y **Top Vox Prime**.
 
 ---
 
@@ -368,6 +368,28 @@ Medido con `tests/TopMultibandaTest.cpp` (24 pruebas, todas OK):
 | TECHO -6 dBFS con ruido +12 dB | -6.00 dBFS |
 
 15 presets (master suave, pop, urbano, voz principal, rap, de-esser multibanda, batería, 808, acústica, piano, locución, solo graves, aire y aplastar en paralelo).
+
+## Top Vox Prime
+
+**Cadena vocal completa en un solo plugin**, en el orden clásico de mezcla de voz: ganancia → limpieza → gráfica + pre → de-esser → EQ pasiva → compresor óptico → doblador (coros) → limitador. Diseño propio de AnalogHM: frente de aluminio cepillado gris con laterales de nogal, letras grabadas, pantalla de vidrio y medidor de aguja con luz cálida. No copia el aspecto de ningún plugin.
+
+| Módulo | Qué hace |
+|---|---|
+| **1 ENTRADA** | Ganancia ±24 dB y FASE Ø, con medidor de entrada |
+| **2 LIMPIEZA** | Paso alto Butterworth de 12 a 48 dB/oct (30 por defecto) y corte de **CAJA** (campana con Q) para la voz entaponada. Los dos se arrastran en la pantalla (rueda = Q) |
+| **3 GRÁFICA + PRE** | 10 faders por octava (31 Hz-16 kHz, ±12 dB). **CARÁCTER**: SÓLIDO (la campana se cierra al subir más, color impar) o VÁLVULA (campanas anchas, 2º armónico). **PRE** empuja el preamplificador con volumen compensado |
+| **4 DE-ESSER** | De banda partida: solo baja la banda DESDE-HASTA (cruces Linkwitz-Riley de 8º orden con suma plana). UMBRAL, RELACIÓN, RANGO, ATAQUE, SOLTADO, MEZCLA y ESCUCHAR |
+| **5 PASIVA** | La EQ pasiva a válvulas del Top EQ-1A (el circuito completo por análisis nodal): graves 20/30/60/100 subir y bajar (el truco sale solo), campana de agudos con ancho, corte de agudos y VÁLVULA |
+| **6 ÓPTICO** | Compresor óptico a válvulas con la celda T4 simulada por física (del Top 3A): ataque según el nivel, liberación en dos etapas y memoria. REDUCCIÓN, GANANCIA, AGUDOS (énfasis en la cadena lateral), MEZCLA en paralelo y COMP/LIMIT. La luz de la CELDA brilla con la compresión |
+| **7 DOBLADOR** | Doble de cinta estéreo para coros y ad-libs: dos copias con velocidad variable, TIEMPO, VARIACIÓN, ANCHO, MEZCLA y TONO |
+| **8 SALIDA** | Ganancia ±24 dB y limitador con anticipo de 1.2 ms (latencia fija): el TECHO es exacto |
+
+- **Pantalla**: analizador de la salida, la curva de EQ de los módulos encendidos y una **guía de equilibrio**: las eses deben quedar entre 5 y 10 dB por debajo de la presencia. Te avisa "Eses fuertes", "Falta brillo" o "Equilibrio bien".
+- **Medidor de aguja** con fuente elegible (reducción del óptico, del de-esser, del limitador o nivel de salida) y columnas de salida L/R.
+- **Comparación A/B** (y COPIAR de un lado al otro), botón EN con fundido en cada módulo (sin clics; un módulo apagado no gasta CPU), ventana que se agranda o achica.
+- Todo a **4x** (2x desde 88.2 kHz) y en doble precisión. 14 presets: cadena clásica, rap, reggaetón, pop, trap, balada, R&B, coros estéreo, ad-libs, locución, voz grave, voz aguda, solo limpiar y todo apagado.
+
+Medido con `tests/TopVoxPrimeTest.cpp` (33 pruebas, todas OK): todo apagado = plano ±0.001 dB y latencia exacta. Paso alto de 30 dB/oct: -3.0 dB en el corte y -30.1 dB una octava abajo. Caja -6.00 dB. Gráfica ±6.00 dB hasta 16 kHz. PRE VÁLVULA: 2º armónico -19.5 dB y 3º -41.8 dB. De-esser sin actuar: suma plana; actuando: -9.3 dB en la banda y 0.0 dB en 1 kHz. Pasiva igual al circuito del Top EQ-1A (truco de graves -5.31 dB). Óptico: 10.4 dB de reducción, suelta más de la mitad en 150 ms y deja una cola lenta. Limitador: -6.000 dBFS exacto. CPU con todo encendido a 4x: unas 9 veces tiempo real.
 
 ## Top Spectra EQ
 
