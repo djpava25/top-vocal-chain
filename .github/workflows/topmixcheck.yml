@@ -1,0 +1,21 @@
+# Top Mix Check: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Mix Check
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopMixCheck/**'
+      - 'tests/TopMixCheckTest.cpp'
+      - 'TopMeter/Source/MeterDsp.h'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - '.github/workflows/topmixcheck.yml'
+  workflow_dispatch:
+
+jobs:
+  topmixcheck:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopMixCheck
+      product: Top Mix Check
