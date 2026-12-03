@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller** y **Top Bus Bot**.
+Este repositorio contiene **treinta y un plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot** y **Top Vox Bot**.
 
 ---
 
@@ -316,6 +316,10 @@ Medido con `tests/TopBusBotTest.cpp` (25 pruebas, todas OK):
 | THD con ~6 dB de reducción, VCA MODERNA / VINTAGE | 0.026 % / 0.128 % |
 
 15 presets (pegamento clásico 4:1, master suave 2:1 y transparente 1.5:1, mezcla pop, rap/reguetón, bus de batería, batería aplastada en paralelo, voces, guitarras, sintes, bombeo EDM, vintage caliente, acústico/jazz y limitador de picos).
+
+## Top Vox Bot
+
+Channel strip vocal de 4 módulos (DINÁMICA, TONO, ESPACIO y EFECTOS), con ruteo creativo, SOLO y ON por módulo. Es un proyecto de Dj Pava Hm Music, corregido y con nombre propio de AnalogHM. Se puede compilar también solo, desde su carpeta. Los detalles y la lista de arreglos están en `TopVoxBot/README.md`; las pruebas, en `tests/TopVoxBotTest.cpp` (17 pruebas, todas OK).
 
 ## Top Spectra EQ
 

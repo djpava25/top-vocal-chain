@@ -20,6 +20,9 @@ on:
       - 'TopBusBot/**'
       - 'tests/TopBusBotTest.cpp'
       - '.github/workflows/topbusbot.yml'
+      - 'TopVoxBot/**'
+      - 'tests/TopVoxBotTest.cpp'
+      - '.github/workflows/topvoxbot.yml'
       - 'TopSpectra/**'
       - 'tests/TopSpectraTest.cpp'
       - '.github/workflows/topspectra.yml'
@@ -101,6 +104,7 @@ jobs:
           Copy-Item -Recurse "build/TopFuria_artefacts/Release/VST3/Top Furia.vst3" dist/
           Copy-Item -Recurse "build/TopTaller_artefacts/Release/VST3/Top Taller.vst3" dist/
           Copy-Item -Recurse "build/TopBusBot_artefacts/Release/VST3/Top Bus Bot.vst3" dist/
+          Copy-Item -Recurse "build/TopVoxBot_artefacts/Release/VST3/Top Vox Bot.vst3" dist/
           Copy-Item -Recurse "build/TopSpectra_artefacts/Release/VST3/Top Spectra EQ.vst3" dist/
           # un zip por plugin (para la pagina web: descargar solo el que quieras)
           New-Item -ItemType Directory -Force -Path per | Out-Null
@@ -175,6 +179,8 @@ jobs:
           cp -R "build/TopTaller_artefacts/Release/AU/Top Taller.component" dist/
           cp -R "build/TopBusBot_artefacts/Release/VST3/Top Bus Bot.vst3" dist/
           cp -R "build/TopBusBot_artefacts/Release/AU/Top Bus Bot.component" dist/
+          cp -R "build/TopVoxBot_artefacts/Release/VST3/Top Vox Bot.vst3" dist/
+          cp -R "build/TopVoxBot_artefacts/Release/AU/Top Vox Bot.component" dist/
           cp -R "build/TopSpectra_artefacts/Release/VST3/Top Spectra EQ.vst3" dist/
           cp -R "build/TopSpectra_artefacts/Release/AU/Top Spectra EQ.component" dist/
           # Firma ad-hoc (necesaria en Apple Silicon)
