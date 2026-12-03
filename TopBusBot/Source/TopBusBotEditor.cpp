@@ -182,6 +182,42 @@ namespace
         r3d::Mat m = r3d::srgb (0.165f * t, 0.178f * t, 0.198f * t, 0, 0.56f - 0.12f * wear); m.f0 = 0.06f;
         return m;
     }
+    // pintura vieja: se desconcha en las orillas y deja ver el acero, rayones, golpes, sucio en las esquinas y polvo
+    // d = distancia hacia adentro desde la orilla de la pieza (px de diseno); scr / dent = mascaras de rayones y golpes
+    r3d::Mat agedPaint (float px, float py, float d, float scr, float dent, float& dh, int seed)
+    {
+        r3d::Mat m = graphite (px, py, 0.0f);
+        const float edge = std::exp (-std::max (0.0f, d) / 4.0f);
+        const float chipN = r3d::fbm (px * 0.045f, py * 0.045f, 301 + seed, 4);
+        const float chip = r3d::smooth ((chipN + 0.30f * edge + 0.35f * dent - 0.74f) / 0.035f);
+        r3d::Mat steel = r3d::srgb (0.47f, 0.48f, 0.50f, 1, 0.40f);
+        { const float t = 0.80f + 0.25f * r3d::vnoise (px * 0.4f, py * 0.4f, 305); steel.r *= t; steel.g *= t; steel.b *= t; }
+        dh = -0.45f * chip - 2.2f * dent;
+        m = t3p::mixM (m, steel, chip);
+        // borde del desconchado: la pintura se levanta un poco y se ve mas clara
+        const float rim = std::exp (-std::pow ((chipN + 0.30f * edge + 0.35f * dent - 0.74f) / 0.02f, 2.0f)) * (1.0f - chip);
+        m.r += 0.04f * rim; m.g += 0.04f * rim; m.b += 0.045f * rim; dh += 0.25f * rim;
+        // rayones finos que dejan ver el metal
+        if (scr > 0) { m = t3p::mixM (m, steel, 0.55f * scr); dh -= 0.12f * scr; }
+        // sucio: se junta en las orillas y abajo, la pintura pierde brillo
+        const float grimeN = r3d::fbm (px * 0.018f, py * 0.018f, 307 + seed, 4);
+        const float grime = r3d::clamp01 ((grimeN - 0.30f) * 2.2f) * (0.25f + 0.55f * edge);
+        m.r *= 1.0f - 0.42f * grime; m.g *= 1.0f - 0.40f * grime; m.b *= 1.0f - 0.38f * grime; m.gloss -= 0.22f * grime;
+        // manchas de agua y polvo claro
+        const float stain = r3d::clamp01 ((r3d::fbm (px * 0.008f, py * 0.012f, 309 + seed, 3) - 0.62f) * 5.0f);
+        m.r += 0.03f * stain; m.g += 0.03f * stain; m.b += 0.028f * stain; m.gloss -= 0.15f * stain;
+        if (r3d::hash ((int) (px * 0.6f), (int) (py * 0.6f), 311) > 0.9965f) { m.r += 0.10f; m.g += 0.10f; m.b += 0.09f; m.gloss = 0.2f; }
+        return m;
+    }
+    // cromo viejo: opaco, con picaduras
+    r3d::Mat oldChrome (float px, float py, float tone)
+    {
+        r3d::Mat m = t3p::chrome (0.62f, tone);
+        const float n = r3d::fbm (px * 0.05f, py * 0.05f, 313, 3);
+        const float t = 0.80f + 0.25f * n; m.r *= t; m.g *= t; m.b *= t;
+        if (r3d::hash ((int) px, (int) py, 317) > 0.985f) { m.r *= 0.5f; m.g *= 0.5f; m.b *= 0.5f; m.gloss = 0.3f; }
+        return m;
+    }
     juce::Image renderPlate()
     {
         static juce::Image cached;
@@ -193,6 +229,29 @@ namespace
         const auto lcdM = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (lcdR, 4.0f); }, 1);
         const auto floorSh = maskOf (iw, ih, k, [] (Graphics& g) { g.fillEllipse (130, 902, 360, 30); }, 14);
         const auto bodySh = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (bodyR.translated (6, 10), 36.0f); g.fillRoundedRectangle (headR.translated (6, 10), 46.0f); }, 16);
+        // rayones (lineas finas al azar, casi todas en la misma direccion, como de uso) y golpes (abolladuras)
+        const auto scratchM = maskOf (iw, ih, k, [] (Graphics& g)
+        {
+            juce::Random r (4242);
+            for (int n = 0; n < 420; ++n)
+            {
+                const float x = 60.0f + 500.0f * r.nextFloat(), y = 60.0f + 840.0f * r.nextFloat();
+                const float ang = (r.nextFloat() < 0.75f ? -0.35f : 1.2f) + 0.5f * (r.nextFloat() - 0.5f), len = 4.0f + 30.0f * r.nextFloat() * r.nextFloat();
+                g.setOpacity (0.35f + 0.65f * r.nextFloat());
+                g.drawLine (x, y, x + len * std::cos (ang), y + len * std::sin (ang), 0.35f + 0.5f * r.nextFloat());
+            }
+        }, 0);
+        const auto dentM = maskOf (iw, ih, k, [] (Graphics& g)
+        {
+            juce::Random r (777);
+            const Pt spots[] { { 172, 120 }, { 470, 290 }, { 128, 520 }, { 496, 700 }, { 300, 352 }, { 140, 760 }, { 488, 470 }, { 230, 318 }, { 410, 80 }, { 72, 640 }, { 548, 600 }, { 200, 900 } };
+            for (Pt c : spots)
+            {
+                const float w = 8.0f + 14.0f * r.nextFloat(), hh = 5.0f + 9.0f * r.nextFloat();
+                g.setOpacity (0.5f + 0.5f * r.nextFloat());
+                g.fillEllipse (c.x - w * 0.5f, c.y - hh * 0.5f, w, hh);
+            }
+        }, 5);
         const float cx = (float) iw * 0.5f, cy = (float) ih * 0.5f;
         auto fn = [&] (float rx, float ry)
         {
@@ -207,28 +266,35 @@ namespace
                 const float v = 1.0f - 0.5f * juce::jlimit (0.0f, 1.0f, Y / (float) Content::H);
                 const float glowB = std::exp (-std::pow ((X - 310.0f) / 260.0f, 2.0f)) * (0.5f + 0.5f * v);
                 s.m = r3d::srgb (0.045f + 0.02f * glowB, 0.055f + 0.035f * glowB, 0.066f + 0.045f * glowB, 0, 0.2f);
+                if (Y > 896.0f)
+                {
+                    // piso de cemento del taller
+                    const float c1 = r3d::fbm (px * 0.03f, py * 0.09f, 321, 4), sp = r3d::hash (ix, iy, 323);
+                    const float t = 0.75f + 0.30f * c1 + (sp > 0.97f ? 0.12f : 0.0f);
+                    s.m = r3d::srgb (0.085f * t, 0.088f * t, 0.092f * t, 0, 0.25f);
+                }
                 const float sh = std::max (floorSh[i] * 0.75f, bodySh[i] * 0.45f);
                 s.m.r *= 1.0f - sh; s.m.g *= 1.0f - sh; s.m.b *= 1.0f - sh;
             }
             float h = 0;
             auto put = [&] (const r3d::Mat& m, float a, float hh) { if (a <= 0.0f) return; s.m = t3p::mixM (s.m, m, a); h = h * (1.0f - a) + hh * a; };
             // antena
-            { float t; const float d = segDist (P, { 310, 70 }, { 310, 32 }, t); if (d < 3.2f) put (t3p::chrome (0.86f, 0.80f), r3d::clamp01 ((3.2f - d) * k), 8.0f + 3.0f * std::sqrt (std::max (0.0f, 1.0f - (d / 3.2f) * (d / 3.2f)))); }
-            { const float d = P.getDistanceFrom ({ 310, 70 }); if (d < 12.0f && Y < 74) put (t3p::chrome (0.8f, 0.7f), r3d::clamp01 ((12.0f - d) * k), 9.0f + 2.0f * r3d::fillet (12.0f - d, 4.0f)); }
+            { float t; const float d = segDist (P, { 310, 70 }, { 310, 32 }, t); if (d < 3.2f) put (oldChrome (px, py, 0.78f), r3d::clamp01 ((3.2f - d) * k), 8.0f + 3.0f * std::sqrt (std::max (0.0f, 1.0f - (d / 3.2f) * (d / 3.2f)))); }
+            { const float d = P.getDistanceFrom ({ 310, 70 }); if (d < 12.0f && Y < 74) put (oldChrome (px, py, 0.66f), r3d::clamp01 ((12.0f - d) * k), 9.0f + 2.0f * r3d::fillet (12.0f - d, 4.0f)); }
             // piernas y pies
             for (float lx : { 225.0f, 395.0f })
             {
                 const float d = std::abs (X - lx);
-                if (Y > 850 && Y < 892 && d < 14.0f) { r3d::Mat m = t3p::chrome (0.75f, 0.70f); const float rib = 0.5f + 0.5f * std::cos ((Y - 850.0f) * 0.9f); m.r *= 0.8f + 0.2f * rib; m.g *= 0.8f + 0.2f * rib; m.b *= 0.8f + 0.2f * rib; put (m, r3d::clamp01 ((14.0f - d) * k), 10.0f * std::sqrt (std::max (0.0f, 1.0f - (d / 14.0f) * (d / 14.0f)))); }
+                if (Y > 850 && Y < 892 && d < 14.0f) { r3d::Mat m = oldChrome (px, py, 0.66f); const float rib = 0.5f + 0.5f * std::cos ((Y - 850.0f) * 0.9f); m.r *= 0.8f + 0.2f * rib; m.g *= 0.8f + 0.2f * rib; m.b *= 0.8f + 0.2f * rib; put (m, r3d::clamp01 ((14.0f - d) * k), 10.0f * std::sqrt (std::max (0.0f, 1.0f - (d / 14.0f) * (d / 14.0f)))); }
             }
             for (auto& f : { footL, footR })
             {
                 const float d = roundRectDist (P, f, 14.0f);
                 if (d > -1.0f)
                 {
-                    r3d::Mat m = graphite (px, py, 0.0f); m.r *= 0.55f; m.g *= 0.55f; m.b *= 0.55f;
-                    if (Y > f.getBottom() - 9.0f) m = r3d::srgb (0.03f, 0.03f, 0.032f, 0, 0.30f);   // suela de goma
-                    put (m, r3d::clamp01 ((d + 0.5f) * k), 12.0f * r3d::fillet (d, 8.0f));
+                    float dh; r3d::Mat m = agedPaint (px, py, d, scratchM[i], dentM[i], dh, 5); m.r *= 0.7f; m.g *= 0.7f; m.b *= 0.7f;
+                    if (Y > f.getBottom() - 9.0f) { m = r3d::srgb (0.03f, 0.03f, 0.032f, 0, 0.22f); const float dust = r3d::fbm (px * 0.05f, py * 0.05f, 325, 2); m.r += 0.03f * dust; m.g += 0.03f * dust; m.b += 0.03f * dust; }   // suela de goma gastada
+                    put (m, r3d::clamp01 ((d + 0.5f) * k), 12.0f * r3d::fillet (d, 8.0f) + dh);
                 }
             }
             // brazos (tubos con hombro, codo y mano)
@@ -241,21 +307,22 @@ namespace
                     if (d < armR)
                     {
                         const float z = std::sqrt (std::max (0.0f, 1.0f - (d / armR) * (d / armR)));
-                        put (graphite (px, py, 0.1f), r3d::clamp01 ((armR - d) * k), 14.0f + 9.0f * z);
+                        float dh; const r3d::Mat m = agedPaint (px, py, armR - d, scratchM[i], dentM[i], dh, 7);
+                        put (m, r3d::clamp01 ((armR - d) * k), 14.0f + 9.0f * z + dh);
                     }
                 }
                 for (auto [c, R] : { std::pair<Pt, float> { sh, 17.0f }, std::pair<Pt, float> { el, 15.0f } })
                 {
                     const float d = P.getDistanceFrom (c);
-                    if (d < R) put (t3p::chrome (0.82f, 0.74f), r3d::clamp01 ((R - d) * k), 18.0f + 12.0f * std::sqrt (std::max (0.0f, 1.0f - (d / R) * (d / R))));
+                    if (d < R) put (oldChrome (px, py, 0.70f), r3d::clamp01 ((R - d) * k), 18.0f + 12.0f * std::sqrt (std::max (0.0f, 1.0f - (d / R) * (d / R))));
                 }
                 {
                     // mano: disco con una ranura (pinza simple)
                     const float d = P.getDistanceFrom (ha);
                     if (d < handR)
                     {
-                        r3d::Mat m = graphite (px, py, 0.05f);
-                        float hh = 16.0f + 10.0f * r3d::fillet (handR - d, 7.0f);
+                        float dh; r3d::Mat m = agedPaint (px, py, handR - d, scratchM[i], dentM[i], dh, 9);
+                        float hh = 16.0f + 10.0f * r3d::fillet (handR - d, 7.0f) + dh;
                         if (std::abs (X - ha.x) < 3.0f && Y > ha.y) { m.r *= 0.3f; m.g *= 0.3f; m.b *= 0.3f; hh -= 8.0f; }
                         put (m, r3d::clamp01 ((handR - d) * k), hh);
                     }
@@ -266,8 +333,13 @@ namespace
                 const float d = roundRectDist (P, bodyR, 36.0f);
                 if (d > -1.0f)
                 {
-                    const float wear = std::exp (-std::max (0.0f, d) / 3.0f) * 0.6f * r3d::clamp01 ((r3d::fbm (px * 0.05f, py * 0.05f, 211, 2) - 0.4f) * 3.0f);
-                    put (graphite (px, py, wear), r3d::clamp01 ((d + 0.5f) * k), 20.0f + 10.0f * r3d::fillet (d, 14.0f));
+                    float dh; const r3d::Mat m = agedPaint (px, py, d, scratchM[i], dentM[i], dh, 1);
+                    float hh = 20.0f + 10.0f * r3d::fillet (d, 14.0f) + dh;
+                    // remaches a los lados del cuerpo
+                    for (float rx : { bodyR.getX() + 12.0f, bodyR.getRight() - 12.0f })
+                        for (float ry = bodyR.getY() + 40.0f; ry < bodyR.getBottom() - 30.0f; ry += 34.0f)
+                        { const float rr = P.getDistanceFrom ({ rx, ry }); if (rr < 3.4f) hh += 1.6f * std::sqrt (std::max (0.0f, 1.0f - (rr / 3.4f) * (rr / 3.4f))); }
+                    put (m, r3d::clamp01 ((d + 0.5f) * k), hh);
                 }
                 const float dc = roundRectDist (P, chestR, 20.0f);
                 if (dc > -1.0f)
@@ -276,23 +348,33 @@ namespace
                     const float br = r3d::vnoise (px * 0.004f, py * 1.4f, 221), fine = r3d::vnoise (px * 0.03f, py * 2.6f, 223);
                     const float t = 0.86f + 0.08f * br + 0.05f * (fine - 0.5f);
                     r3d::Mat m = r3d::srgb (0.28f * t, 0.29f * t, 0.31f * t, 1, 0.50f + 0.08f * br);
+                    // uso: rayones, sucio en las orillas y huellas alrededor de las perillas
+                    if (scratchM[i] > 0) { m.r *= 1.0f + 0.5f * scratchM[i]; m.g *= 1.0f + 0.5f * scratchM[i]; m.b *= 1.0f + 0.5f * scratchM[i]; }
+                    const float edgeC = std::exp (-std::max (0.0f, dc) / 6.0f), gN = r3d::fbm (px * 0.02f, py * 0.02f, 331, 4);
+                    const float grime = r3d::clamp01 ((gN - 0.32f) * 2.0f) * (0.20f + 0.60f * edgeC);
+                    m.r *= 1.0f - 0.45f * grime; m.g *= 1.0f - 0.43f * grime; m.b *= 1.0f - 0.40f * grime; m.gloss -= 0.2f * grime;
+                    const float smudge = r3d::clamp01 ((r3d::fbm (px * 0.012f, py * 0.012f, 333, 3) - 0.58f) * 4.0f);
+                    m.gloss -= 0.18f * smudge;
                     const float a = r3d::clamp01 ((dc + 0.5f) * k);
                     s.m = t3p::mixM (s.m, m, a);
-                    h = h - 4.0f * r3d::fillet (dc, 3.0f) + 0.08f * fine;
-                    if (silk[i] > 0) { s.m = t3p::mixM (s.m, t3p::ink(), silk[i]); h += 0.3f * silk[i]; }
+                    h = h - 4.0f * r3d::fillet (dc, 3.0f) + 0.08f * fine - 1.2f * dentM[i];
+                    // letras gastadas: se borran un poco donde mas se toca
+                    const float worn = 0.50f * r3d::clamp01 ((r3d::fbm (px * 0.06f, py * 0.06f, 335, 3) - 0.48f) * 3.0f);
+                    const float sk = silk[i] * (1.0f - worn) * (1.0f - 0.8f * scratchM[i]);
+                    if (sk > 0) { r3d::Mat inkOld = t3p::ink(); inkOld.r *= 0.86f; inkOld.g *= 0.86f; inkOld.b *= 0.82f; s.m = t3p::mixM (s.m, inkOld, sk); h += 0.3f * sk; }
                     if (lcdM[i] > 0) { auto gm = r3d::srgb (0.010f, 0.012f, 0.014f, 0, 0.95f); gm.f0 = 0.06f; s.m = t3p::mixM (s.m, gm, lcdM[i]); h -= 2.5f * lcdM[i]; }
                 }
             }
             // cuello (fuelle cromado)
-            if (neckR.contains (P)) { const float rib = 0.5f + 0.5f * std::cos ((Y - neckR.getY()) * 0.75f); r3d::Mat m = t3p::chrome (0.8f, 0.72f); put (m, 1.0f, 16.0f + 3.0f * rib + 4.0f * std::sqrt (std::max (0.0f, 1.0f - std::pow ((X - 310.0f) / 38.0f, 2.0f)))); }
+            if (neckR.contains (P)) { const float rib = 0.5f + 0.5f * std::cos ((Y - neckR.getY()) * 0.75f); r3d::Mat m = oldChrome (px, py, 0.52f); m.r *= 0.75f + 0.25f * rib; m.g *= 0.75f + 0.25f * rib; m.b *= 0.75f + 0.25f * rib; put (m, 1.0f, 16.0f + 3.0f * rib + 4.0f * std::sqrt (std::max (0.0f, 1.0f - std::pow ((X - 310.0f) / 38.0f, 2.0f)))); }
             // orejas (cilindros con rejilla)
             for (auto& e : { earL, earR })
             {
                 const float d = roundRectDist (P, e, 10.0f);
                 if (d > -1.0f)
                 {
-                    r3d::Mat m = graphite (px, py, 0.1f);
-                    float hh = 18.0f + 6.0f * r3d::fillet (d, 6.0f);
+                    float dh; r3d::Mat m = agedPaint (px, py, d, scratchM[i], dentM[i], dh, 3);
+                    float hh = 18.0f + 6.0f * r3d::fillet (d, 6.0f) + dh;
                     if (d > 5.0f && std::fmod (Y - e.getY(), 9.0f) < 3.0f) { m.r *= 0.35f; m.g *= 0.35f; m.b *= 0.35f; hh -= 2.0f; }
                     put (m, r3d::clamp01 ((d + 0.5f) * k), hh);
                 }
@@ -300,14 +382,15 @@ namespace
             // cabeza y pantalla
             {
                 const float d = roundRectDist (P, headR, 46.0f);
-                if (d > -1.0f) put (graphite (px, py, 0.0f), r3d::clamp01 ((d + 0.5f) * k), 24.0f + 12.0f * r3d::fillet (d, 18.0f));
+                if (d > -1.0f) { float dh; const r3d::Mat m = agedPaint (px, py, d, scratchM[i], dentM[i], dh, 11); put (m, r3d::clamp01 ((d + 0.5f) * k), 24.0f + 12.0f * r3d::fillet (d, 18.0f) + dh); }
                 const float ds = roundRectDist (P, screenR, 26.0f);
-                if (ds > -3.0f && ds < 0.0f) { s.m = t3p::mixM (s.m, t3p::chrome (0.86f, 0.78f), r3d::clamp01 ((ds + 3.0f) * k * 0.6f)); h += 1.5f; }   // marco cromado
+                if (ds > -3.0f && ds < 0.0f) { s.m = t3p::mixM (s.m, oldChrome (px, py, 0.72f), r3d::clamp01 ((ds + 3.0f) * k * 0.6f)); h += 1.5f; }   // marco cromado
                 if (ds > 0.0f)
                 {
                     // pantalla de vidrio oscuro retroiluminada en cian (mas luz en el centro)
                     const float gx = (X - screenR.getCentreX()) / (screenR.getWidth() * 0.5f), gy = (Y - screenR.getCentreY()) / (screenR.getHeight() * 0.5f);
-                    const float lit = juce::jmax (0.0f, 1.0f - 0.55f * gx * gx - 0.45f * gy * gy) * r3d::smooth (ds / 14.0f);
+                    const float uneven = 0.78f + 0.30f * r3d::fbm (px * 0.012f, py * 0.012f, 341, 3) - 0.10f * std::exp (-std::pow ((Y - 214.0f) / 5.0f, 2.0f));
+                    const float lit = juce::jmax (0.0f, 1.0f - 0.55f * gx * gx - 0.45f * gy * gy) * r3d::smooth (ds / 14.0f) * uneven;
                     r3d::Mat m = r3d::srgb (0.012f, 0.020f, 0.026f, 0, 0.92f); m.f0 = 0.05f;
                     m.er = 0.010f * lit; m.eg = 0.045f * lit; m.eb = 0.060f * lit;
                     // rejilla de pixeles muy fina
@@ -355,8 +438,26 @@ namespace
                 a += 0.05f * r3d::smooth ((X - 268.0f) / 10.0f) * r3d::smooth ((Y - 120.0f) / 30.0f) * r3d::smooth ((300.0f - X) / 6.0f);
                 a += 0.10f * (1.0f - r3d::smooth (d / 2.5f));
                 if (r3d::hash (x / 3, y / 3, 231) > 0.998f) a += 0.08f * r3d::hash (x, y, 232);
+                // vidrio viejo: manchas de dedos y polvo
+                a += 0.05f * r3d::clamp01 ((r3d::fbm (X * 0.03f, Y * 0.03f, 233, 4) - 0.55f) * 4.0f);
+                if (r3d::hash (x / 2, y / 2, 235) > 0.9975f) a += 0.10f;
                 bd.setPixelColour (x, y, Colours::white.withAlpha (juce::jlimit (0.0f, 0.5f, a)));
             }
+        {
+            // rayones finos sobre el vidrio
+            Graphics g (img);
+            g.addTransform (juce::AffineTransform::scale (k));
+            Path clip; clip.addRoundedRectangle (0, 0, screenR.getWidth(), screenR.getHeight(), 26.0f);
+            g.reduceClipRegion (clip);
+            juce::Random r (99);
+            for (int n = 0; n < 70; ++n)
+            {
+                const float x = screenR.getWidth() * r.nextFloat(), y = screenR.getHeight() * r.nextFloat();
+                const float ang = -0.25f + 0.5f * r.nextFloat() + (r.nextFloat() < 0.3f ? 1.4f : 0.0f), len = 6.0f + 40.0f * r.nextFloat() * r.nextFloat();
+                g.setColour (Colours::white.withAlpha (0.05f + 0.10f * r.nextFloat()));
+                g.drawLine (x, y, x + len * std::cos (ang), y + len * std::sin (ang), 0.4f + 0.4f * r.nextFloat());
+            }
+        }
         cached = img;
         return cached;
     }
