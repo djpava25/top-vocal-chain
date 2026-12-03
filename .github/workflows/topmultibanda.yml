@@ -1,0 +1,20 @@
+# Top Multibanda: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Multibanda
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopMultibanda/**'
+      - 'tests/TopMultibandaTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - '.github/workflows/topmultibanda.yml'
+  workflow_dispatch:
+
+jobs:
+  topmultibanda:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopMultibanda
+      product: Top Multibanda
