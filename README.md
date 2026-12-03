@@ -323,7 +323,7 @@ Channel strip vocal de 4 módulos (DINÁMICA, TONO, ESPACIO y EFECTOS), con rute
 
 ## Top Multibanda
 
-**Compresor multibanda de 2, 3 o 4 bandas** con los controles del clásico multibanda de estudio, como el McDSP MC2000 (no está afiliado a McDSP). Tiene panel propio de AnalogHM: pintura negra gastada (se ve la base clara donde más se tocó), gabinete gris azulado viejo, perillas de baquelita y medidores de aguja color crema amarillento.
+**Compresor multibanda de 2, 3 o 4 bandas** con los controles del clásico multibanda de estudio, como el McDSP MC2000 (no está afiliado a McDSP). Tiene panel propio de AnalogHM: pintura azul marino muy vieja (desteñida, con la base gris donde más se tocó, saltaduras al aluminio y rayones), letras amarillas, perillas de baquelita y medidores de luces: por cada banda una fila amarilla de reducción (0 a 20 dB) y una fila azul de nivel, más dos columnas de salida L/R.
 
 **Controles por banda**:
 
