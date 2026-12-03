@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **veintinueve plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia** y **Top Taller**.
+Este repositorio contiene **treinta plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller** y **Top Bus Bot**.
 
 ---
 
@@ -286,6 +286,36 @@ Medido con `tests/TopTallerTest.cpp` (36 pruebas, todas OK):
 | Respuesta 20 Hz - 20 kHz (NÍQUEL) | -0.55 .. 0 dB |
 
 17 presets (voz pop, rap con cuerpo, R&B cálida, voz grabando, bombo, caja, batería aplastada en paralelo, 808, guitarras, piano, bus, solo válvula, solo trafo de hierro, lo-fi y master suave).
+
+## Top Bus Bot
+
+**Compresor VCA de bus estéreo** (el "pegamento" de la mezcla) con el comportamiento del clásico compresor de bus de las consolas de los 80, como el SSL G-Series Bus Compressor (no está afiliado a Solid State Logic). **Robot propio de AnalogHM**: su cara es una pantalla con dos ojos cian que se entrecierran cuando el compresor trabaja duro, la aguja de reducción cuelga de la "nariz" sobre una escala en forma de sonrisa y la antena se prende con la compresión. En el pecho están todos los controles.
+
+**Controles**: **UMBRAL** (-20 a +20; 0 = -10 dBFS de pico), **GANANCIA** (-5 a +15 dB), **ATAQUE** (0.1, 0.3, 1, 3, 10 y 30 ms), **SOLTADO** (0.1, 0.2, 0.4, 0.8 y 1.6 s, **AUTO** y **AUTO 2**), **RELACIÓN** (1.5, 2, 3, 4, 5 y 10:1), **FILTRO** del detector (OFF, 30, 60, 105, 125 y 185 Hz), **MEZCLA** (paralelo sin desfase), **VCA** (MODERNA / VINTAGE) y **EN LÍNEA**.
+
+**Cómo trabaja (igual que el circuito publicado)**:
+
+- **Un solo detector** para los dos lados: L y R se suman antes del detector. Lo que está paneado a un lado comprime menos, y los dos lados bajan siempre lo mismo (la imagen estéreo no se mueve).
+- **Realimentado**: el detector escucha una VCA "fantasma" que copia la reducción, o sea, mira la salida. Por eso la rodilla es suave y se cierra en relaciones altas, y un escalón fuerte no hace pasarse a la reducción.
+- **Rectificador de pico** con capacitor: el ATAQUE carga y el SOLTADO descarga siempre. Con ataque lento y soltado rápido pasa el golpe del bombo y la caja (más punch), y el soltado rápido ensucia un poco los graves, como el equipo.
+- **AUTO** con dos capacitores apilados: después de un golpe suelto suelta en ~0.1 s, y después de comprimir seguido suelta en segundos. **AUTO 2** es el doble de rápido.
+
+Motor a 2x en doble precisión.
+
+Medido con `tests/TopBusBotTest.cpp` (25 pruebas, todas OK):
+
+| Medición | Top Bus Bot |
+|---|---|
+| Relación medida (6-16 dB sobre el umbral) | 1.5 → 1.46, 2 → 1.87, 4 → 3.45, 10 → 7.6 (rodilla suave, realimentado) |
+| Soltado fijo 0.1 / 0.4 / 1.6 s | 0.100 / 0.400 / 1.600 s |
+| AUTO: golpe suelto / compresión sostenida | 126 ms / 2.35 s (AUTO 2: 70 ms / 1.17 s) |
+| Golpe de 2 ms con ataque 0.1 → 30 ms | 14.3 → 2.4 dB de reducción |
+| Factor de cresta de batería, ataque 0.1 → 30 ms | 12.0 → 18.8 dB |
+| Paneado a un lado vs al centro | 1.5 dB vs 5.3 dB de reducción |
+| FILTRO 185 Hz con 40 Hz fuerte | 6.1 → 0.0 dB de reducción |
+| THD con ~6 dB de reducción, VCA MODERNA / VINTAGE | 0.026 % / 0.128 % |
+
+15 presets (pegamento clásico 4:1, master suave 2:1 y transparente 1.5:1, mezcla pop, rap/reguetón, bus de batería, batería aplastada en paralelo, voces, guitarras, sintes, bombeo EDM, vintage caliente, acústico/jazz y limitador de picos).
 
 ## Top Spectra EQ
 
