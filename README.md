@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y tres plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda** y **Top Vox Prime**.
+Este repositorio contiene **treinta y cuatro plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
 
 ---
 
@@ -368,6 +368,53 @@ Medido con `tests/TopMultibandaTest.cpp` (24 pruebas, todas OK):
 | TECHO -6 dBFS con ruido +12 dB | -6.00 dBFS |
 
 15 presets (master suave, pop, urbano, voz principal, rap, de-esser multibanda, batería, 808, acústica, piano, locución, solo graves, aire y aplastar en paralelo).
+
+## Top Mix Check
+
+**Medidor para saber si tu mezcla está bien.** Va al final del master, después del limitador. El audio pasa sin ningún cambio (probado bit a bit). Diseño propio de AnalogHM: frente de aluminio cepillado con laterales de nogal y pantallas de vidrio. No copia el nombre ni el aspecto de otros medidores.
+
+- **Sonoridad** (motor del Top Meter, ITU-R BS.1770-4 / EBU R128):
+  - LUFS S grande con estado ✓ EN LA META / ▼ BAJO / ▲ ALTO;
+  - integrada, momentánea, LRA, PSR, PLR y máximo S;
+  - regla con la zona de la meta (± tolerancia);
+  - **historia de los últimos 60 s**.
+- **Picos**:
+  - pico de muestra y **true peak** (4x);
+  - límite de TP con aviso;
+  - **clips** (cada vez que toca 0 dBFS);
+  - barras L/R con retención.
+- **Estéreo**:
+  - vectorscopio, anchura (mono = 0 %), balance L/R y correlación;
+  - **anchura y correlación por banda**: avisa si los graves se abren o se desfasan y se perderían en mono.
+- **Balance tonal**: graves (20-120 Hz), medios (120 Hz-2 kHz), medios altos (2-7.5 kHz) y brillo (7.5-20 kHz).
+  - Cada banda se mide contra el resto de la mezcla y se compara con una referencia.
+  - Perfiles: urbano / reggaetón, trap / hip-hop, pop, rock, electrónica, acústico y voz / podcast.
+  - **CAPTURAR REF.**: pones una canción que te guste, le das play y su balance queda como tu meta (se guarda con el proyecto). Su volumen también se puede usar como meta.
+  - El botón **REVISAR** dice qué hacer con la banda que más se sale.
+- **Espectro y referencia** (vista PRECISIÓN):
+  - espectro en 1/6 de octava, ahora y promedio, con el rango de la referencia (±3 dB);
+  - vista L+R o M/S;
+  - lectura de frecuencia y nivel al pasar el mouse.
+- **Avisos con el minuto de la canción**: true peak, clip, sonoridad alta o muy baja, PSR bajo (demasiado comprimido), fase, graves anchos, balance L/R y bandas fuera de rango. Incluye HISTORIAL y DESCARTAR.
+- **Otras funciones**:
+  - 3 vistas: MÍNIMA (una franja), ESTÁNDAR y PRECISIÓN;
+  - **español / inglés**;
+  - 10 metas listas: streaming -14, Apple Music -16, reggaetón -7, trap -8, pop -9, club -6, rock -9, acústico -12, podcast -16 y cine/TV -23;
+  - REINICIAR;
+  - se pausa solo cuando el DAW está parado.
+
+Medido con `tests/TopMixCheckTest.cpp` (25 pruebas, todas OK):
+
+| Prueba | Resultado |
+|---|---|
+| Seno 1 kHz a -23 dBFS (EBU Tech 3341) | -22.99 LUFS en I, S y M |
+| Seno a fs/4 con fase 45° | pico -3.01 dBFS y true peak -0.08 dBTP, con aviso |
+| 6 toques a 0 dBFS | 6 clips |
+| Ruido rosa | cada banda queda a ±0.12 dB de la teoría |
+| L y R sin relación | 97 % de anchura y correlación 0.03 |
+| Fase invertida, graves desfasados, balance -3.1 dB, sonoridad alta, PSR bajo y bandas fuera de rango | cada uno da su aviso |
+| Captura de referencia | desvío máximo 0.15 dB |
+| CPU | unas 170 veces tiempo real |
 
 ## Top Vox Prime
 

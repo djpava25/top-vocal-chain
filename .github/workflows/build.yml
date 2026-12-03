@@ -32,6 +32,9 @@ on:
       - 'TopVoxPrime/**'
       - 'tests/TopVoxPrimeTest.cpp'
       - '.github/workflows/topvoxprime.yml'
+      - 'TopMixCheck/**'
+      - 'tests/TopMixCheckTest.cpp'
+      - '.github/workflows/topmixcheck.yml'
       - '.github/workflows/top76.yml'
       - 'Top73/**'
       - 'tests/Top73Test.cpp'
@@ -114,6 +117,7 @@ jobs:
           Copy-Item -Recurse "build/TopMultibanda_artefacts/Release/VST3/Top Multibanda.vst3" dist/
           Copy-Item -Recurse "build/TopSpectra_artefacts/Release/VST3/Top Spectra EQ.vst3" dist/
           Copy-Item -Recurse "build/TopVoxPrime_artefacts/Release/VST3/Top Vox Prime.vst3" dist/
+          Copy-Item -Recurse "build/TopMixCheck_artefacts/Release/VST3/Top Mix Check.vst3" dist/
           # un zip por plugin (para la pagina web: descargar solo el que quieras)
           New-Item -ItemType Directory -Force -Path per | Out-Null
           Get-ChildItem dist -Filter *.vst3 -Directory | ForEach-Object {
@@ -195,6 +199,8 @@ jobs:
           cp -R "build/TopSpectra_artefacts/Release/AU/Top Spectra EQ.component" dist/
           cp -R "build/TopVoxPrime_artefacts/Release/VST3/Top Vox Prime.vst3" dist/
           cp -R "build/TopVoxPrime_artefacts/Release/AU/Top Vox Prime.component" dist/
+          cp -R "build/TopMixCheck_artefacts/Release/VST3/Top Mix Check.vst3" dist/
+          cp -R "build/TopMixCheck_artefacts/Release/AU/Top Mix Check.component" dist/
           # Firma ad-hoc (necesaria en Apple Silicon)
           for b in dist/*.vst3 dist/*.component; do codesign --force --deep --sign - "$b"; done
           # un zip por plugin (VST3 + AU) para la pagina web

@@ -926,6 +926,37 @@ target_link_libraries(TopMultibanda
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Mix Check: medidor para saber si la mezcla esta bien (sonoridad, picos, estereo, balance tonal, espectro, avisos)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopMixCheck
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.topmixcheck"
+    PRODUCT_NAME                "Top Mix Check"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tmc1
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Analyzer
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopMixCheck PRIVATE
+    TopMixCheck/Source/TopMixCheckProcessor.cpp
+    TopMixCheck/Source/TopMixCheckEditor.cpp
+)
+target_include_directories(TopMixCheck PRIVATE Source TopMixCheck/Source TopMeter/Source Top3A/Source)
+target_compile_definitions(TopMixCheck PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopMixCheck
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Top Vox Prime: cadena vocal completa (limpieza, grafica + pre, de-esser, pasiva, optico, doblador, limitador)
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopVoxPrime
@@ -1211,6 +1242,12 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopMultibandaTest PRIVATE Source TopMultibanda/Source Top3A/Source)
     target_compile_definitions(TopMultibandaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Multibanda")
     target_link_libraries(TopMultibandaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+
+    juce_add_console_app(TopMixCheckTest PRODUCT_NAME "TopMixCheckTest")
+    target_sources(TopMixCheckTest PRIVATE tests/TopMixCheckTest.cpp TopMixCheck/Source/TopMixCheckProcessor.cpp TopMixCheck/Source/TopMixCheckEditor.cpp)
+    target_include_directories(TopMixCheckTest PRIVATE Source TopMixCheck/Source TopMeter/Source Top3A/Source)
+    target_compile_definitions(TopMixCheckTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Mix Check")
+    target_link_libraries(TopMixCheckTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 
     juce_add_console_app(TopVoxPrimeTest PRODUCT_NAME "TopVoxPrimeTest")
     target_sources(TopVoxPrimeTest PRIVATE tests/TopVoxPrimeTest.cpp TopVoxPrime/Source/TopVoxPrimeProcessor.cpp TopVoxPrime/Source/TopVoxPrimeEditor.cpp)
