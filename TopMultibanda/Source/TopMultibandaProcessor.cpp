@@ -173,6 +173,9 @@ void TopMultibandaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     float outPk = 0;
     for (int c = 0; c < chs; ++c) outPk = std::max (outPk, buffer.getMagnitude (c, 0, n));
     const float decay = std::exp (-(float) n / (0.25f * (float) getSampleRate() + 1.0f));
+    for (int k = 0; k < tmb::maxBands; ++k) { lvHold[(size_t) k] = std::max ((float) eng.takeBandPeak (k), lvHold[(size_t) k] * decay); bandLv[(size_t) k].store (lvHold[(size_t) k]); }
+    lHold = std::max (buffer.getMagnitude (0, 0, n), lHold * decay); outL.store (lHold);
+    rHold = std::max (buffer.getMagnitude (chs > 1 ? 1 : 0, 0, n), rHold * decay); outR.store (rHold);
     for (int k = 0; k < tmb::maxBands; ++k) { grHold[(size_t) k] = std::max (grMax[(size_t) k], grHold[(size_t) k] * decay); bandGr[(size_t) k].store (grHold[(size_t) k]); }
     limHold = std::max (limMax, limHold * decay); limGr.store (limHold);
     inHold = std::max (inPk, inHold * decay); inPeak.store (inHold);

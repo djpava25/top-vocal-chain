@@ -2,9 +2,10 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopMultibandaProcessor.h"
 
-// Top Multibanda (diseno propio AnalogHM): panel de pintura negra gastada (se ve la base clara donde mas se toco)
-// montado en un gabinete gris azulado viejo, perillas de baquelita negra, medidores de aguja color crema amarillento,
-// pantalla de bandas con los cruces que se arrastran y pantalla de la curva de la banda elegida.
+// Top Multibanda (diseno propio AnalogHM): panel azul marino muy viejo (pintura desteñida, gastada alrededor de las
+// perillas, saltada en las orillas, rayones, sucio y polvo) montado en un gabinete gris azulado, letras amarillas,
+// perillas de baquelita, pantalla de bandas con los cruces que se arrastran, curva de la banda elegida, medidores de
+// reduccion por segmentos amarillos (y el nivel de cada banda en azul) y medidor de salida estereo.
 namespace tmbui
 {
 using APVTS = juce::AudioProcessorValueTreeState;
@@ -28,7 +29,6 @@ private:
     std::unique_ptr<APVTS::SliderAttachment> att;
 };
 
-// tecla con texto que se prende en ambar
 class Key : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -60,6 +60,7 @@ private:
     void presetMenu();
     void paintDisplay (juce::Graphics&);
     void paintTransfer (juce::Graphics&);
+    void paintMeters (juce::Graphics&);
     void updateEnabled();
     int numBands() const;
     TopMultibandaProcessor& proc;
@@ -67,10 +68,12 @@ private:
     Knob input, output, mix, ceiling, lookahead, stereo, bandsSel;
     juce::OwnedArray<Key> bandKeys;            // 4 bandas x 3 (EN, SOLO, MUDO)
     Key limiterKey, deltaKey, prevKey, nextKey;
-    juce::Image plate, meterGlass;
-    std::array<float, tmb::maxBands> needle {}, needleVel {};
+    juce::Image plate;
+    std::array<float, tmb::maxBands> grShow {}, lvShow {}, grPeak {};
+    std::array<float, 2> outShow {}, outPeakHold {};
     float limLamp = 0;
     int dragX = -1, lastBits = -1, lastBands = -1;
+    float lastSig = 0;
     double lastT = 0;
 };
 } // namespace tmbui

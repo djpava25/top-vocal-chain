@@ -14,8 +14,8 @@ namespace
     void setParam (TopMultibandaProcessor& p, const juce::String& id, float v)
     { if (auto* q = p.apvts.getParameter (id)) { q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (v)); q->endChangeGesture(); } }
     Pt polar (Pt c, float r, float a) { return { c.x + r * std::sin (a), c.y - r * std::cos (a) }; }
-    const Colour amber (0xffffb347), cream (0xffe9dcb8);
-    const Colour bandCol[4] { Colour (0xffd9a441), Colour (0xff8fb08a), Colour (0xffc7765a), Colour (0xff86a7c4) };
+    const Colour amber (0xfff2c230), cream (0xffe8e2c8), ledBlue (0xff4aa8e8);   // amarillo (luces y barras) / azul (nivel)
+    const Colour bandCol[4] { Colour (0xffeec04a), Colour (0xff58b2e8), Colour (0xfff6e08a), Colour (0xff7a8ff0) };
 
     // ------------------------------------------------------------------ tipografia
     juce::String pickFont (std::initializer_list<const char*> names, const juce::String& fallback)
@@ -56,27 +56,29 @@ namespace
 
     // ------------------------------------------------------------------ geometria (1400 x 700)
     const Rectangle<float> panelR { 24, 20, 1352, 620 };
-    const Rectangle<float> dispR { 266, 34, 634, 204 }, xferR { 914, 34, 196, 204 };
+    const Rectangle<float> dispR { 266, 34, 606, 204 }, xferR { 886, 34, 178, 204 }, outMeterR { 1078, 34, 38, 204 };
     const Rectangle<float> lcdR { 48, 122, 196, 32 }, keyPrevR { 48, 158, 40, 26 }, keyNextR { 204, 158, 40, 26 };
     const Pt cBands { 162, 224 };
-    const Pt cIn { 1170, 86 }, cOut { 1248, 86 }, cMix { 1326, 86 }, cCeil { 1170, 178 }, cLook { 1248, 178 }, cStereo { 1326, 178 };
-    const Rectangle<float> limKeyR { 1140, 216, 86, 24 }, deltaKeyR { 1268, 216, 86, 24 };
-    const Pt limLampC { 1232, 228 };
+    const Pt cIn { 1174, 86 }, cOut { 1252, 86 }, cMix { 1330, 86 }, cCeil { 1174, 178 }, cLook { 1252, 178 }, cStereo { 1330, 178 };
+    const Rectangle<float> limKeyR { 1144, 216, 86, 24 }, deltaKeyR { 1272, 216, 86, 24 };
+    const Pt limLampC { 1236, 228 };
     float rowY (int k) { return 296.0f + 90.0f * (float) k; }
     float knobX (int i) { return 196.0f + 86.0f * (float) i; }
     constexpr float tcX = 884.0f;
-    Rectangle<float> meterR (int k) { return { 940.0f, rowY (k) - 36.0f, 228.0f, 72.0f }; }
+    Rectangle<float> meterR (int k) { return { 936.0f, rowY (k) - 34.0f, 236.0f, 68.0f }; }
+    // medidores de segmentos: fila de reduccion (amarilla, 0..20 dB) y fila de nivel de la banda (azul, -48..0 dBFS)
+    constexpr int grSegs = 20, lvSegs = 24, outSegs = 30;
+    Rectangle<float> grRow (int k) { const auto r = meterR (k); return { r.getX() + 34.0f, r.getY() + 17.0f, r.getWidth() - 44.0f, 13.0f }; }
+    Rectangle<float> lvRow (int k) { const auto r = meterR (k); return { r.getX() + 34.0f, r.getY() + 40.0f, r.getWidth() - 44.0f, 8.0f }; }
+    Rectangle<float> segRect (const Rectangle<float>& row, int i, int n) { const float w = row.getWidth() / (float) n; return { row.getX() + w * (float) i + 0.8f, row.getY(), w - 1.6f, row.getHeight() }; }
+    Rectangle<float> outCol (int c) { return { outMeterR.getX() + 4.0f + 11.0f * (float) c, outMeterR.getY() + 10.0f, 8.0f, outMeterR.getHeight() - 34.0f }; }
     Rectangle<float> keyR (int k, int j) { return { 1186.0f + 58.0f * (float) j, rowY (k) - 15.0f, 52.0f, 30.0f }; }
     Rectangle<float> numR (int k) { return { 36.0f, rowY (k) - 40.0f, 124.0f, 80.0f }; }
     constexpr float bR = 17.0f, bHalf = 26.0f, mR = 20.0f, mHalf = 29.0f, sR = 14.0f, sHalf = 22.0f;
     const char* bandIds[9] { "g", "t", "r", "k", "b", "a", "l", "s", "c" };
     // escala de las perillas
     constexpr float A0 = -135.0f, A1 = 135.0f;
-    // medidor crema: aguja con eje abajo, afuera de la ventana; 0 dB a la derecha
-    Pt meterPivot (const Rectangle<float>& r) { return { r.getCentreX(), r.getY() + 6.0f + 60.0f + 92.0f }; }
-    constexpr float meterArc = 142.0f, meterSwing = 34.0f, grFull = 20.0f;
-    float grPos (float gr) { return 1.0f - std::sqrt (juce::jlimit (0.0f, 1.1f * grFull, gr) / grFull); }
-    float grAngle (float gr) { return (-meterSwing + 2.0f * meterSwing * grPos (gr)) * deg; }
+    constexpr float grFull = 20.0f;
     // pantalla de bandas
     Rectangle<float> graphR() { return { dispR.getX() + 34.0f, dispR.getY() + 14.0f, dispR.getWidth() - 46.0f, dispR.getHeight() - 36.0f }; }
     float fToX (float f) { const auto g = graphR(); return g.getX() + g.getWidth() * (std::log10 (juce::jlimit (20.0f, 20000.0f, f)) - std::log10 (20.0f)) / 3.0f; }
@@ -104,6 +106,7 @@ namespace
             T (lo, a.x - 4.0f, a.y + 2.0f, 5.6f, false); T (hi, b.x + 4.0f, b.y + 2.0f, 5.6f, false);
             T (lab, c.x, c.y - 42.0f, 7.0f, true, 0.12f);
         };
+        T ("SALIDA", outMeterR.getCentreX(), outMeterR.getBottom() + 8.0f, 5.4f, true, 0.1f);
         master (cIn, "ENTRADA", "-24", "+24");
         master (cOut, "SALIDA", "-24", "+24");
         master (cMix, "MEZCLA", "0", "100");
@@ -130,26 +133,34 @@ namespace
         }
         g.fillRect (36.0f, 250.0f, 1328.0f, 0.8f);
     }
-    // escala de cada medidor crema (tinta negra)
+    // numeros y nombres impresos en el vidrio de los medidores
     void drawMeterInk (Graphics& g)
     {
         g.setColour (Colours::white);
         for (int k = 0; k < 4; ++k)
         {
-            const auto r = meterR (k);
-            const Pt pv = meterPivot (r);
-            Path arc; arc.addCentredArc (pv.x, pv.y, meterArc, meterArc, 0, grAngle (grFull), grAngle (0) + 0.002f, true);
-            g.strokePath (arc, juce::PathStrokeType (1.1f));
-            for (float db : { 0.0f, 1.0f, 2.0f, 3.0f, 5.0f, 7.0f, 10.0f, 15.0f, 20.0f })
+            const auto r = meterR (k), gr = grRow (k), lv = lvRow (k);
+            textAt (g, "RED", r.getX() + 17.0f, gr.getCentreY(), sans (5.0f, true), 1.0f, 0.1f);
+            textAt (g, "NIV", r.getX() + 17.0f, lv.getCentreY(), sans (5.0f, true), 1.0f, 0.1f);
+            for (int db : { 0, 2, 4, 6, 8, 10, 12, 15, 20 })
             {
-                const float a = grAngle (db);
-                g.drawLine ({ polar (pv, meterArc, a), polar (pv, meterArc - 7.0f, a) }, 1.2f);
-                const Pt q = polar (pv, meterArc - 15.0f, a);
-                textAt (g, juce::String ((int) db), q.x, q.y, sans (5.6f, true));
+                const float x = gr.getX() + gr.getWidth() * (float) db / grFull;
+                textAt (g, juce::String (db), juce::jlimit (gr.getX() + 3.0f, gr.getRight() - 4.0f, x), gr.getY() - 6.0f, sans (4.6f, true));
             }
-            for (float db : { 0.5f, 1.5f, 2.5f, 4.0f, 6.0f, 8.5f, 12.5f, 17.5f }) { const float a = grAngle (db); g.drawLine ({ polar (pv, meterArc, a), polar (pv, meterArc - 4.0f, a) }, 0.9f); }
-            textAt (g, U ("REDUCCIÓN  dB"), r.getCentreX(), r.getBottom() - 14.0f, sans (4.8f, true), 1.0f, 0.12f);
+            for (int db : { -48, -36, -24, -12, -6, 0 })
+            {
+                const float x = lv.getX() + lv.getWidth() * (float) (db + 48) / 48.0f;
+                textAt (g, juce::String (db), juce::jlimit (lv.getX() + 5.0f, lv.getRight() - 4.0f, x), lv.getBottom() + 7.0f, sans (4.4f, true));
+            }
         }
+        for (int db : { 0, -6, -12, -24, -36, -48 })
+        {
+            const auto c = outCol (0);
+            const float y = c.getBottom() - c.getHeight() * (float) (db + 48) / 48.0f;
+            textAt (g, juce::String (db), outMeterR.getX() + 31.0f, y, sans (3.8f, true));
+        }
+        textAt (g, "L", outCol (0).getCentreX(), outMeterR.getBottom() - 12.0f, sans (5.0f, true));
+        textAt (g, "R", outCol (1).getCentreX(), outMeterR.getBottom() - 12.0f, sans (5.0f, true));
     }
     // reticula de las pantallas (tinta crema palida)
     void drawGrid (Graphics& g)
@@ -206,11 +217,30 @@ namespace
         const auto panel = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (panelR, 3.0f); }, 1);
         const auto panelSh = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (panelR.translated (2, 4), 3.0f); }, 6);
         const auto silk = maskOf (iw, ih, k, [] (Graphics& g) { drawSilk (g); }, 0);
-        const auto glassM = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (dispR, 6.0f); g.fillRoundedRectangle (xferR, 6.0f); g.fillRoundedRectangle (lcdR, 4.0f); }, 1);
+        const auto glassM = maskOf (iw, ih, k, [] (Graphics& g)
+        {
+            g.fillRoundedRectangle (dispR, 6.0f); g.fillRoundedRectangle (xferR, 6.0f); g.fillRoundedRectangle (lcdR, 4.0f);
+            g.fillRoundedRectangle (outMeterR, 4.0f); for (int b = 0; b < 4; ++b) g.fillRoundedRectangle (meterR (b), 4.0f);
+        }, 1);
         const auto grid = maskOf (iw, ih, k, [] (Graphics& g) { drawGrid (g); }, 0);
-        const auto bezel = maskOf (iw, ih, k, [] (Graphics& g) { for (int b = 0; b < 4; ++b) g.fillRoundedRectangle (meterR (b).expanded (5.0f), 7.0f); g.fillRoundedRectangle (dispR.expanded (6.0f), 9.0f); g.fillRoundedRectangle (xferR.expanded (6.0f), 9.0f); }, 2);
-        const auto face = maskOf (iw, ih, k, [] (Graphics& g) { for (int b = 0; b < 4; ++b) g.fillRoundedRectangle (meterR (b).reduced (1.0f), 4.0f); }, 1);
+        const auto bezel = maskOf (iw, ih, k, [] (Graphics& g)
+        {
+            for (int b = 0; b < 4; ++b) g.fillRoundedRectangle (meterR (b).expanded (5.0f), 7.0f);
+            g.fillRoundedRectangle (dispR.expanded (6.0f), 9.0f); g.fillRoundedRectangle (xferR.expanded (6.0f), 9.0f); g.fillRoundedRectangle (outMeterR.expanded (5.0f), 7.0f);
+        }, 2);
         const auto ink = maskOf (iw, ih, k, [] (Graphics& g) { drawMeterInk (g); }, 0);
+        // rayones finos (la mayoria casi horizontales, de uso) y saltaduras en las orillas
+        const auto scratchM = maskOf (iw, ih, k, [] (Graphics& g)
+        {
+            juce::Random r (2026);
+            for (int n = 0; n < 900; ++n)
+            {
+                const float x = 30.0f + 1340.0f * r.nextFloat(), y = 24.0f + 612.0f * r.nextFloat();
+                const float ang = (r.nextFloat() < 0.7f ? 0.0f : 1.4f) + 0.5f * (r.nextFloat() - 0.5f), len = 3.0f + 34.0f * r.nextFloat() * r.nextFloat();
+                g.setOpacity (0.25f + 0.75f * r.nextFloat());
+                g.drawLine (x, y, x + len * std::cos (ang), y + len * std::sin (ang), 0.3f + 0.5f * r.nextFloat());
+            }
+        }, 0);
         const Pt screws[] { { 40, 34 }, { 1360, 34 }, { 40, 626 }, { 1360, 626 } };
         const float cx = (float) iw * 0.5f, cy = (float) ih * 0.5f;
         auto fn = [&] (float rx, float ry)
@@ -237,38 +267,44 @@ namespace
             }
             if (panel[i] > 0)
             {
-                // panel negro: esmalte viejo con zonas frotadas donde se ve la base clara (rayas casi verticales)
+                // panel azul marino muy viejo:
+                //  1. la pintura se destiñe en nubes (mas clara y sin brillo)
+                //  2. alrededor de las perillas y en las orillas se adelgaza y deja ver la base gris
+                //  3. en las orillas y donde se golpeo salta y deja ver el aluminio
+                //  4. rayones finos, sucio en las orillas y polvo
                 const float d = std::min ({ X - panelR.getX(), panelR.getRight() - X, Y - panelR.getY(), panelR.getBottom() - Y });
-                const float edge = std::exp (-std::max (0.0f, d) / 5.0f);
-                const float rub = r3d::fbm (px * 0.0045f, py * 0.0045f, 511, 4);
-                const float streak = r3d::vnoise (px * 0.020f, py * 0.0032f, 513);
-                const float fine = r3d::fbm (px * 0.08f, py * 0.08f, 515, 3);
-                // los dedos gastan la pintura alrededor de las perillas que mas se tocan
+                const float edge = std::exp (-std::max (0.0f, d) / 7.0f);
                 float rubK = 0.0f;
                 for (int b = 0; b < 4; ++b)
-                    for (int j = 0; j < 3; ++j)
+                    for (int j = 0; j < 9; ++j)
                     {
-                        const float kx = knobX (j == 0 ? 1 : j == 1 ? 2 : 6), ky = rowY (b) + 6.0f, dd = std::hypot (X - kx, Y - ky);
-                        rubK = std::max (rubK, std::exp (-std::pow ((dd - 26.0f) / 9.0f, 2.0f)));
+                        const float kx = j == 8 ? tcX : knobX (j), ky = rowY (b) + 6.0f, dd = std::hypot (X - kx, Y - ky);
+                        rubK = std::max (rubK, (j == 1 || j == 2 || j == 0 ? 1.0f : 0.55f) * std::exp (-std::pow ((dd - 23.0f) / 7.0f, 2.0f)));
                     }
-                for (Pt c : { cIn, cOut }) rubK = std::max (rubK, std::exp (-std::pow ((std::hypot (X - c.x, Y - c.y) - 30.0f) / 10.0f, 2.0f)));
-                const float worn = r3d::smooth ((rub * 0.60f + streak * 0.40f + 0.22f * edge + 0.10f * fine + 0.10f * rubK - 0.745f) / 0.022f);
-                const float thin = r3d::clamp01 ((rub * 0.60f + streak * 0.40f + 0.10f * fine - 0.66f) * 6.0f) * (1.0f - worn);   // pintura gastada fina (gris)
-                r3d::Mat m = r3d::srgb (0.034f, 0.034f, 0.036f, 0, 0.48f); m.f0 = 0.045f;
-                m.r += 0.05f * thin; m.g += 0.05f * thin; m.b += 0.048f * thin; m.gloss -= 0.2f * thin;
-                const float pt = 0.85f + 0.2f * r3d::vnoise (px * 0.1f, py * 0.1f, 517);
-                r3d::Mat primer = r3d::srgb (0.74f * pt, 0.72f * pt, 0.64f * pt, 0, 0.30f);
-                m = t3p::mixM (m, primer, worn);
-                // mugre y grasa (cambia el brillo)
-                const float grease = r3d::clamp01 ((r3d::fbm (px * 0.012f, py * 0.012f, 519, 3) - 0.5f) * 3.0f);
-                m.gloss += 0.15f * grease;
-                if (r3d::hash (ix, iy, 521) > 0.996f) { m.r += 0.06f; m.g += 0.06f; m.b += 0.055f; }
+                for (Pt c : { cIn, cOut, cMix, cCeil, cLook }) rubK = std::max (rubK, std::exp (-std::pow ((std::hypot (X - c.x, Y - c.y) - 28.0f) / 9.0f, 2.0f)));
+                const float fadeN = r3d::fbm (px * 0.0035f, py * 0.0035f, 541, 4), rubN = r3d::fbm (px * 0.012f, py * 0.012f, 543, 4);
+                const float chipN = r3d::fbm (px * 0.055f, py * 0.055f, 545, 4), fine = r3d::fbm (px * 0.09f, py * 0.09f, 547, 3);
+                const float streak = r3d::vnoise (px * 0.03f, py * 0.0045f, 549);
+                r3d::Mat m = r3d::srgb (0.062f, 0.090f, 0.165f, 0, 0.44f); m.f0 = 0.045f;
+                const float fade = r3d::clamp01 ((fadeN - 0.42f) * 2.2f) * 0.55f;
+                m.r += (0.165f - 0.062f) * fade; m.g += (0.200f - 0.090f) * fade; m.b += (0.280f - 0.165f) * fade; m.gloss -= 0.20f * fade;
+                const float thin = r3d::smooth ((rubN * 0.60f + streak * 0.25f + 0.30f * rubK + 0.25f * edge + 0.08f * fine - 0.76f) / 0.06f);
+                r3d::Mat primer = r3d::srgb (0.40f, 0.42f, 0.43f, 0, 0.32f);
+                m = t3p::mixM (m, primer, 0.85f * thin);
+                const float chip = r3d::smooth ((chipN + 0.40f * edge + 0.10f * rubK + 0.06f * thin - 0.80f) / 0.012f);
+                const float at = 0.85f + 0.2f * r3d::vnoise (px * 0.3f, py * 0.3f, 551);
+                r3d::Mat alu = r3d::srgb (0.62f * at, 0.63f * at, 0.64f * at, 1, 0.45f);
+                m = t3p::mixM (m, alu, chip);
+                if (scratchM[i] > 0) m = t3p::mixM (m, alu, 0.55f * scratchM[i]);
+                const float grime = r3d::clamp01 ((r3d::fbm (px * 0.02f, py * 0.02f, 553, 4) - 0.30f) * 2.0f) * (0.15f + 0.75f * edge + 0.35f * rubK * (1.0f - thin));
+                m.r *= 1.0f - 0.40f * grime; m.g *= 1.0f - 0.44f * grime; m.b *= 1.0f - 0.52f * grime; m.gloss -= 0.2f * grime;
+                if (r3d::hash (ix, iy, 555) > 0.9955f) { m.r += 0.07f; m.g += 0.07f; m.b += 0.065f; m.gloss = 0.2f; }   // polvo
                 s.m = t3p::mixM (s.m, m, panel[i]);
-                h = h * (1.0f - panel[i]) + (3.0f - 0.25f * worn + 0.05f * fine) * panel[i];
+                h = h * (1.0f - panel[i]) + (3.0f - 0.35f * chip - 0.12f * thin - 0.15f * scratchM[i] + 0.05f * fine) * panel[i];
                 if (d < 2.5f) h -= 0.8f * (1.0f - d / 2.5f) * panel[i];
-                // pintura blanca de las letras: tambien gastada
-                const float sw = silk[i] * (1.0f - 0.45f * r3d::clamp01 ((r3d::fbm (px * 0.07f, py * 0.07f, 523, 3) - 0.48f) * 3.0f)) * (1.0f - 0.35f * worn);
-                if (sw > 0) { r3d::Mat w = worn > 0.5f ? r3d::srgb (0.10f, 0.10f, 0.10f, 0, 0.35f) : r3d::srgb (0.86f, 0.85f, 0.80f, 0, 0.35f); s.m = t3p::mixM (s.m, w, sw); h += 0.2f * sw; }
+                // letras de pintura amarilla, tambien gastadas
+                const float sw = silk[i] * (1.0f - 0.40f * r3d::clamp01 ((r3d::fbm (px * 0.07f, py * 0.07f, 557, 3) - 0.48f) * 3.0f)) * (1.0f - 0.85f * chip) * (1.0f - 0.45f * thin);
+                if (sw > 0) { r3d::Mat w = r3d::srgb (0.90f, 0.76f, 0.34f, 0, 0.35f); s.m = t3p::mixM (s.m, w, sw); h += 0.2f * sw; }
             }
             // marcos de baquelita de los medidores y pantallas
             if (bezel[i] > 0)
@@ -279,23 +315,14 @@ namespace
                 s.m = t3p::mixM (s.m, b, bezel[i]);
                 h += 5.0f * bezel[i];
             }
-            // cara de los medidores: crema amarillenta con manchas y orilla mas oscura
-            if (face[i] > 0)
-            {
-                const float spots = r3d::clamp01 ((r3d::fbm (px * 0.04f, py * 0.04f, 527, 4) - 0.55f) * 3.5f);
-                const float paper = 0.94f + 0.06f * r3d::vnoise (px * 0.4f, py * 0.4f, 529);
-                r3d::Mat fc = r3d::srgb (0.86f * paper, 0.80f * paper, 0.62f * paper, 0, 0.22f); fc.f0 = 0.03f;
-                fc.r *= 1.0f - 0.18f * spots; fc.g *= 1.0f - 0.20f * spots; fc.b *= 1.0f - 0.28f * spots;
-                fc.er = 0.10f; fc.eg = 0.085f; fc.eb = 0.05f;
-                if (ink[i] > 0) { r3d::Mat in = r3d::srgb (0.06f, 0.055f, 0.05f, 0, 0.3f); fc = t3p::mixM (fc, in, ink[i]); }
-                s.m = t3p::mixM (s.m, fc, face[i]);
-                h = h * (1.0f - face[i]) + 1.0f * face[i];
-            }
             // vidrio de las pantallas: negro con la reticula crema palida
             if (glassM[i] > 0)
             {
-                r3d::Mat gm = r3d::srgb (0.012f, 0.012f, 0.011f, 0, 0.94f); gm.f0 = 0.055f;
-                if (grid[i] > 0) { r3d::Mat gl = r3d::srgb (0.30f, 0.27f, 0.20f, 0, 0.5f); gl.er = 0.10f; gl.eg = 0.085f; gl.eb = 0.055f; gm = t3p::mixM (gm, gl, grid[i] * 0.85f); }
+                r3d::Mat gm = r3d::srgb (0.010f, 0.014f, 0.026f, 0, 0.94f); gm.f0 = 0.055f;
+                const float smudge = r3d::clamp01 ((r3d::fbm (px * 0.03f, py * 0.03f, 559, 3) - 0.55f) * 3.0f);
+                gm.gloss -= 0.25f * smudge;
+                if (grid[i] > 0) { r3d::Mat gl = r3d::srgb (0.20f, 0.26f, 0.34f, 0, 0.5f); gl.er = 0.05f; gl.eg = 0.08f; gl.eb = 0.12f; gm = t3p::mixM (gm, gl, grid[i] * 0.85f); }
+                if (ink[i] > 0) { r3d::Mat in = r3d::srgb (0.55f, 0.60f, 0.66f, 0, 0.5f); in.er = 0.18f; in.eg = 0.20f; in.eb = 0.24f; gm = t3p::mixM (gm, in, ink[i]); }
                 s.m = t3p::mixM (s.m, gm, glassM[i]);
                 h = h * (1.0f - glassM[i]) + 2.0f * glassM[i];
             }
@@ -318,26 +345,6 @@ namespace
         cached = r3d::render (iw, ih, fn);
         return cached;
     }
-    // vidrio de los medidores crema (polvo, reflejo)
-    juce::Image renderMeterGlass()
-    {
-        constexpr float k = 2.0f;
-        const auto r = meterR (0);
-        const int w = (int) (r.getWidth() * k), hh = (int) (r.getHeight() * k);
-        juce::Image img (juce::Image::ARGB, w, hh, true);
-        juce::Image::BitmapData bd (img, juce::Image::BitmapData::writeOnly);
-        for (int y = 0; y < hh; ++y)
-            for (int x = 0; x < w; ++x)
-            {
-                const float X = (float) x / k, Y = (float) y / k;
-                float a = 0.10f * r3d::smooth ((18.0f - Y + 0.08f * X) / 8.0f) * r3d::smooth ((X - 6.0f) / 20.0f);
-                a += 0.06f * r3d::clamp01 ((r3d::fbm (X * 0.05f, Y * 0.05f, 531, 4) - 0.5f) * 3.0f);
-                if (r3d::hash (x / 2, y / 2, 533) > 0.996f) a += 0.10f;
-                bd.setPixelColour (x, y, Colour (0xfff2ead2).withAlpha (juce::jlimit (0.0f, 0.4f, a)));
-            }
-        return img;
-    }
-
     // ------------------------------------------------------------------ piezas (cache)
     std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
     void knobDims (int kind, float& half, float& R)
@@ -406,7 +413,7 @@ Look::Look()
 {
     setColour (juce::PopupMenu::backgroundColourId, Colour (0xff161616));
     setColour (juce::PopupMenu::textColourId, Colour (0xffe9dcb8));
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, Colour (0xff5a4a2a));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, Colour (0xff1d3a66));
     setColour (juce::PopupMenu::headerTextColourId, Colour (0xffb5a888));
     setColour (juce::TooltipWindow::backgroundColourId, Colour (0xff161616));
     setColour (juce::TooltipWindow::textColourId, Colour (0xffe9dcb8));
@@ -479,7 +486,6 @@ Content::Content (TopMultibandaProcessor& p)
       stereo (p.apvts, "stereo", 2, -60.0f, 60.0f), bandsSel (p.apvts, "bands", 2, -60.0f, 60.0f)
 {
     plate = renderPlate();
-    meterGlass = renderMeterGlass();
     const char* tips[9] {
         "GANANCIA de la banda (-24 a +24 dB)",
         "UMBRAL: desde dónde comprime la banda (0 a -45 dB)",
@@ -584,17 +590,8 @@ void Content::paint (Graphics& g)
             g.drawText (ft (lo) + " - " + ft (hi) + " Hz", Rectangle<float> (72.0f, y + 12.0f, 90.0f, 18.0f), juce::Justification::centredLeft);
         }
         if (k == sel) { g.setColour (amber.withAlpha (0.55f)); g.drawRoundedRectangle (numR (k), 5.0f, 1.4f); }
-        // medidor crema: aguja negra
-        const auto r = meterR (k);
-        Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (r.toNearestInt());
-        const Pt pv = meterPivot (r);
-        const float a = grAngle (needle[(size_t) k] * grFull);
-        const Pt tip = polar (pv, meterArc + 4.0f, a), base = polar (pv, meterArc - 60.0f, a);
-        g.setColour (Colour (0x30000000)); g.drawLine ({ base.translated (1.5f, 2.5f), tip.translated (1.5f, 2.5f) }, 2.2f);
-        g.setColour (Colour (0xff141210)); g.drawLine ({ base, tip }, 1.3f);
-        g.drawImage (meterGlass, r);
     }
+    paintMeters (g);
     // luz del limitador
     {
         const float on = limLamp;
@@ -604,6 +601,45 @@ void Content::paint (Graphics& g)
     g.setColour (amber.withAlpha (0.9f));
     g.setFont (sans (8.0f, true));
     g.drawFittedText (proc.getProgramName (proc.getCurrentProgram()), lcdR.reduced (6, 4).toNearestInt(), juce::Justification::centred, 2, 0.85f);
+}
+
+// medidores de segmentos: los apagados se ven tenues y los prendidos brillan (con un poco de resplandor)
+void Content::paintMeters (Graphics& g)
+{
+    auto seg = [&g] (const Rectangle<float>& r, Colour c, bool on, float glowAmt)
+    {
+        if (on)
+        {
+            g.setColour (c.withAlpha (0.18f * glowAmt)); g.fillRoundedRectangle (r.expanded (1.8f), 2.0f);
+            g.setColour (c); g.fillRoundedRectangle (r, 1.2f);
+            g.setColour (Colours::white.withAlpha (0.28f)); g.fillRect (r.withHeight (r.getHeight() * 0.35f).reduced (0.6f, 0.0f));
+        }
+        else { g.setColour (c.withMultipliedBrightness (0.16f).withAlpha (0.9f)); g.fillRoundedRectangle (r, 1.2f); }
+    };
+    const int nb = numBands();
+    for (int k = 0; k < tmb::maxBands; ++k)
+    {
+        const auto gr = grRow (k), lv = lvRow (k);
+        const float grDb = k < nb ? grShow[(size_t) k] : 0.0f, pk = k < nb ? grPeak[(size_t) k] : 0.0f;
+        const int litGr = (int) std::ceil (juce::jlimit (0.0f, grFull, grDb) / grFull * (float) grSegs - 0.15f);
+        const int pkSeg = (int) std::ceil (juce::jlimit (0.0f, grFull, pk) / grFull * (float) grSegs - 0.15f) - 1;
+        for (int i = 0; i < grSegs; ++i) seg (segRect (gr, i, grSegs), i >= 15 ? Colour (0xffff8a3a) : amber, i < litGr || i == pkSeg, 1.0f);
+        const float lvDb = k < nb ? 20.0f * std::log10 (lvShow[(size_t) k] + 1.0e-6f) : -100.0f;
+        const int litLv = (int) std::floor ((lvDb + 48.0f) / 48.0f * (float) lvSegs + 0.5f);
+        for (int i = 0; i < lvSegs; ++i) seg (segRect (lv, i, lvSegs), i >= lvSegs - 2 ? amber : ledBlue, i < litLv, 0.8f);
+    }
+    for (int c = 0; c < 2; ++c)
+    {
+        const auto col = outCol (c);
+        const float db = 20.0f * std::log10 (outShow[(size_t) c] + 1.0e-6f), pdb = 20.0f * std::log10 (outPeakHold[(size_t) c] + 1.0e-6f);
+        const int lit = (int) std::floor ((db + 48.0f) / 48.0f * (float) outSegs + 0.5f), pk = (int) std::floor ((pdb + 48.0f) / 48.0f * (float) outSegs + 0.5f) - 1;
+        const float h = col.getHeight() / (float) outSegs;
+        for (int i = 0; i < outSegs; ++i)
+        {
+            const Rectangle<float> r (col.getX(), col.getBottom() - h * (float) (i + 1) + 0.7f, col.getWidth(), h - 1.4f);
+            seg (r, i >= outSegs - 2 ? Colour (0xffff6a3a) : i >= outSegs - 6 ? amber : ledBlue, i < lit || i == pk, 0.8f);
+        }
+    }
 }
 
 void Content::paintOverChildren (Graphics& g)
@@ -759,19 +795,21 @@ void Content::tick()
     bool moved = false;
     for (int k = 0; k < tmb::maxBands; ++k)
     {
-        const float tgt = juce::jlimit (0.0f, 1.05f, proc.bandGr[(size_t) k].load() / grFull);
-        float& n = needle[(size_t) k]; float& v = needleVel[(size_t) k];
-        const float prev = n;
-        const int sub = juce::jlimit (2, 16, (int) std::ceil (dt / 0.002f));
-        for (int i = 0; i < sub; ++i)
-        {
-            const float h = dt / (float) sub, wn = 18.0f, z = 0.7f;
-            const float acc = wn * wn * (tgt - n) - 2.0f * z * wn * v;
-            v += acc * h; n += v * h;
-            if (n < -0.03f) { n = -0.03f; v = 0; }
-            if (n > 1.05f) { n = 1.05f; v = 0; }
-        }
-        if (std::abs (prev - n) > 0.0004f) { moved = true; repaint (meterR (k).toNearestInt().expanded (2)); }
+        // reduccion: sube rapido y baja suave (300 ms); nivel: como un medidor de picos; marca de pico 1.5 s
+        const float gr = proc.bandGr[(size_t) k].load(), lv = proc.bandLv[(size_t) k].load();
+        const float pg = grShow[(size_t) k], pl = lvShow[(size_t) k], pp = grPeak[(size_t) k];
+        grShow[(size_t) k] = gr > grShow[(size_t) k] ? gr : grShow[(size_t) k] + (gr - grShow[(size_t) k]) * (1.0f - std::exp (-dt / 0.3f));
+        lvShow[(size_t) k] = lv > lvShow[(size_t) k] ? lv : lvShow[(size_t) k] * std::exp (-dt / 0.35f);
+        grPeak[(size_t) k] = gr >= grPeak[(size_t) k] ? gr : std::max (0.0f, grPeak[(size_t) k] - dt * 4.0f);
+        if (std::abs (pg - grShow[(size_t) k]) > 0.02f || std::abs (pl - lvShow[(size_t) k]) > 0.001f || std::abs (pp - grPeak[(size_t) k]) > 0.02f)
+        { moved = true; repaint (meterR (k).toNearestInt().expanded (3)); }
+    }
+    for (int c = 0; c < 2; ++c)
+    {
+        const float v = (c == 0 ? proc.outL : proc.outR).load(), prev = outShow[(size_t) c];
+        outShow[(size_t) c] = v > outShow[(size_t) c] ? v : outShow[(size_t) c] * std::exp (-dt / 0.35f);
+        outPeakHold[(size_t) c] = v >= outPeakHold[(size_t) c] ? v : outPeakHold[(size_t) c] * std::exp (-dt / 1.5f);
+        if (std::abs (prev - outShow[(size_t) c]) > 0.0005f) repaint (outMeterR.toNearestInt().expanded (3));
     }
     const float lampT = juce::jlimit (0.0f, 1.0f, proc.limGr.load() / 1.5f);
     const float lp = limLamp;
@@ -781,7 +819,6 @@ void Content::tick()
     int bits = proc.getCurrentProgram() * 64 + proc.selectedBand.load() * 16;
     for (const char* id : { "limiter", "delta" }) bits = bits * 2 + (param (proc, id) > 0.5f ? 1 : 0);
     for (int k = 0; k < tmb::maxBands; ++k) for (const char* b : { "in", "so", "mu" }) bits = bits * 2 + (param (proc, TopMultibandaProcessor::bid (b, k)) > 0.5f ? 1 : 0);
-    static float lastSig = 0.0f;
     float sig = 0.0f;
     for (const char* id : { "x1", "x2", "x3" }) sig += param (proc, id);
     for (int k = 0; k < tmb::maxBands; ++k) for (const char* b : { "g", "t", "r", "k" }) sig += param (proc, TopMultibandaProcessor::bid (b, k)) * (float) (k + 3);

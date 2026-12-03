@@ -262,6 +262,7 @@ public:
             for (int c = 0; c < nch; ++c)
             {
                 const double y = laBuf[(size_t) (k * 2 + c)][(size_t) r];
+                bandPk[(size_t) k] = std::max (bandPk[(size_t) k], std::abs (y * gk[c]));
                 if (audible) out[c] += y * gk[c];
             }
         }
@@ -304,6 +305,8 @@ public:
     }
     double bandGr (int k) const { return k < s.bands ? bands[(size_t) k].grDb() : 0.0; }
     double limiterGr() const { return limGrNow; }
+    // pico de salida de cada banda desde la ultima lectura (para el medidor de nivel de la banda)
+    double takeBandPeak (int k) { const double v = bandPk[(size_t) k]; bandPk[(size_t) k] = 0; return v; }
 
 private:
     double kSmScale() const { return 1.0; }
@@ -336,5 +339,6 @@ private:
     std::array<Band, maxBands> bands;
     std::array<std::vector<double>, maxBands * 2> laBuf;
     std::array<std::vector<double>, 2> limBuf, dryBuf;
+    std::array<double, maxBands> bandPk {};
 };
 } // namespace tmb

@@ -32,8 +32,8 @@ public:
     static juce::String bid (const char* base, int band) { return juce::String (base) + juce::String (band + 1); }
     tmb::Settings settings() const;
     juce::AudioProcessorValueTreeState apvts;
-    std::array<std::atomic<float>, tmb::maxBands> bandGr {};
-    std::atomic<float> limGr { 0.0f }, inPeak { 0.0f }, outPeak { 0.0f };
+    std::array<std::atomic<float>, tmb::maxBands> bandGr {}, bandLv {};
+    std::atomic<float> limGr { 0.0f }, inPeak { 0.0f }, outPeak { 0.0f }, outL { 0.0f }, outR { 0.0f };
     std::atomic<int> selectedBand { 0 };
     tmb::Engine& engine() { return eng; }
 private:
@@ -41,8 +41,8 @@ private:
     tmb::Engine eng;
     int maxBlock = 0;
     bool prepared = false;
-    std::array<float, tmb::maxBands> grHold {};
-    float limHold = 0, inHold = 0, outHold = 0;
+    std::array<float, tmb::maxBands> grHold {}, lvHold {};
+    float limHold = 0, inHold = 0, outHold = 0, lHold = 0, rHold = 0;
     int currentProgram = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopMultibandaProcessor)
 };
