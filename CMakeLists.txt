@@ -895,6 +895,37 @@ target_link_libraries(TopVoxBot
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Multibanda: compresor de 2/3/4 bandas (panel viejo propio de AnalogHM)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopMultibanda
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.topmultibanda"
+    PRODUCT_NAME                "Top Multibanda"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tmb4
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Dynamics
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopMultibanda PRIVATE
+    TopMultibanda/Source/TopMultibandaProcessor.cpp
+    TopMultibanda/Source/TopMultibandaEditor.cpp
+)
+target_include_directories(TopMultibanda PRIVATE Source TopMultibanda/Source Top3A/Source)
+target_compile_definitions(TopMultibanda PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopMultibanda
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Top Spectra EQ: EQ parametrico de 24 bandas con dinamica, dinamica espectral, fase lineal y caracter
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopSpectra
@@ -1144,6 +1175,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopVoxBotTest PRIVATE TopVoxBot/Source TopVoxBot/Source/DSP)
     target_compile_definitions(TopVoxBotTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Vox Bot")
     target_link_libraries(TopVoxBotTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopMultibandaTest PRODUCT_NAME "TopMultibandaTest")
+    target_sources(TopMultibandaTest PRIVATE tests/TopMultibandaTest.cpp TopMultibanda/Source/TopMultibandaProcessor.cpp TopMultibanda/Source/TopMultibandaEditor.cpp)
+    target_include_directories(TopMultibandaTest PRIVATE Source TopMultibanda/Source Top3A/Source)
+    target_compile_definitions(TopMultibandaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Multibanda")
+    target_link_libraries(TopMultibandaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 
     juce_add_console_app(Top76Test PRODUCT_NAME "Top76Test")
     target_sources(Top76Test PRIVATE tests/Top76Test.cpp Top76/Source/Top76Processor.cpp Top76/Source/Top76Editor.cpp)

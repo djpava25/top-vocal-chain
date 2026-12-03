@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y un plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot** y **Top Vox Bot**.
+Este repositorio contiene **treinta y dos plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot** y **Top Multibanda**.
 
 ---
 
@@ -320,6 +320,54 @@ Medido con `tests/TopBusBotTest.cpp` (25 pruebas, todas OK):
 ## Top Vox Bot
 
 Channel strip vocal de 4 módulos (DINÁMICA, TONO, ESPACIO y EFECTOS), con ruteo creativo, SOLO y ON por módulo. Es un proyecto de Dj Pava Hm Music, corregido y con nombre propio de AnalogHM. Se puede compilar también solo, desde su carpeta. Los detalles y la lista de arreglos están en `TopVoxBot/README.md`; las pruebas, en `tests/TopVoxBotTest.cpp` (17 pruebas, todas OK).
+
+## Top Multibanda
+
+**Compresor multibanda de 2, 3 o 4 bandas** con los controles del clásico multibanda de estudio, como el McDSP MC2000 (no está afiliado a McDSP). Tiene panel propio de AnalogHM: pintura negra gastada (se ve la base clara donde más se tocó), gabinete gris azulado viejo, perillas de baquelita y medidores de aguja color crema amarillento.
+
+**Controles por banda**:
+
+- **GANANCIA** (±24 dB), **UMBRAL** (0 a -45 dB) y **RELACIÓN** (1:1 a 10:1).
+- **RODILLA** (-10 a +15):
+  - negativa: suave;
+  - 0: dura;
+  - 0 a 10: la curva sube un poco después del umbral (más golpe);
+  - 10 a 15: además aprieta cada vez más arriba (cola).
+- **MORDIDA** (1 a 50): deja pasar el golpe aunque el ataque sea rápido, y suelta más rápido cuando el sonido cae.
+- **ATAQUE** (0.03 a 250 ms), **SOLTADO** (5 ms a 2.5 s) y **SOLTADO 2** (5 ms a 5 s).
+- **CIRCUITO**:
+  - TIPO 1: pico puro;
+  - TIPO 2: el soltado se adapta;
+  - AUTO.
+- **EN**, **SOLO** y **MUDO**.
+
+En la pantalla de bandas se arrastran los cruces, y al lado se ve la curva de la banda elegida.
+
+**Mejoras sobre el original**:
+
+- Los cruces Linkwitz-Riley de 24 dB/oct tienen compensación de fase: sin comprimir, la suma es plana (±0.001 dB).
+- Motor a 2x en doble precisión.
+- **ANTICIPO** de 0 a 5 ms, con latencia fija bien informada al programa.
+- Estéreo **ENLAZADO / SEPARADO / MEDIO-LADOS** (M/S).
+- **MEZCLA** en paralelo en fase (sin cancelaciones en los cruces).
+- **TECHO**: limitador final que se vuelve a asegurar a la frecuencia del programa.
+- **DELTA**: escuchar solo lo que quita.
+
+Medido con `tests/TopMultibandaTest.cpp` (24 pruebas, todas OK):
+
+| Medición | Top Multibanda |
+|---|---|
+| Suma de 2, 3 y 4 bandas sin comprimir (20 Hz - 20 kHz) | -0.001 .. 0.000 dB |
+| MEZCLA 50 % con +6 dB en todas las bandas (en los cruces) | +3.51 dB (esperado +3.52) |
+| Relación 4:1 medida | 3.99:1 |
+| Aplastar los graves: cambio a 4 kHz | 0.000 dB |
+| M/S: lados con el centro fuerte (ENLAZADO → M/S) | -19.9 → -0.1 dB |
+| ANTICIPO 0 → 5 ms (pico del primer golpe) | +4.83 → +0.22 dB |
+| MORDIDA 1 → 50 (cresta de batería, ataque 0.03 ms) | 12.7 → 15.2 dB |
+| TIPO 2: golpe suelto / compresión sostenida | 164 ms / 1.14 s |
+| TECHO -6 dBFS con ruido +12 dB | -6.00 dBFS |
+
+15 presets (master suave, pop, urbano, voz principal, rap, de-esser multibanda, batería, 808, acústica, piano, locución, solo graves, aire y aplastar en paralelo).
 
 ## Top Spectra EQ
 
