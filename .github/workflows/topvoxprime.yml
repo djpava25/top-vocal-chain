@@ -1,0 +1,23 @@
+# Top Vox Prime: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Vox Prime
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopVoxPrime/**'
+      - 'tests/TopVoxPrimeTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Source/DSP/Biquad.h'
+      - 'Top3A/Source/T3AParts.h'
+      - 'Top3A/Source/L3aDsp.h'
+      - 'TopEQ/Source/EqDsp.h'
+      - '.github/workflows/topvoxprime.yml'
+  workflow_dispatch:
+
+jobs:
+  topvoxprime:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopVoxPrime
+      product: Top Vox Prime
