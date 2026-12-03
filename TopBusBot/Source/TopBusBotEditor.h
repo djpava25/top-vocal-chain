@@ -2,7 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopBusBotProcessor.h"
 
-// Top Bus Bot (robot propio de AnalogHM): un robot grafito de pie. Su cabeza es una pantalla: dos ojos cian que se
+// Top Bus Bot (robot propio de AnalogHM): un robot viejo verde militar de pie. Su cabeza es una pantalla: dos ojos cian que se
 // entrecierran cuando el compresor trabaja duro y la aguja de reduccion cuelga de la "nariz" y recorre una escala con
 // forma de sonrisa. La antena se prende con la compresion. En el pecho estan los controles: UMBRAL, GANANCIA, ATAQUE,
 // SOLTADO, RELACION y FILTRO; en el centro MEZCLA, el boton EN LINEA (el corazon) y la palanca de VCA.

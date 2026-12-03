@@ -179,7 +179,7 @@ namespace
     {
         const float n = r3d::fbm (px * 0.02f, py * 0.02f, 201, 3), f = r3d::vnoise (px * 0.3f, py * 0.3f, 203);
         const float t = 0.90f + 0.08f * n + 0.03f * (f - 0.5f) + 0.10f * wear;
-        r3d::Mat m = r3d::srgb (0.165f * t, 0.178f * t, 0.198f * t, 0, 0.56f - 0.12f * wear); m.f0 = 0.06f;
+        r3d::Mat m = r3d::srgb (0.235f * t, 0.262f * t, 0.158f * t, 0, 0.40f - 0.12f * wear); m.f0 = 0.05f;   // verde militar mate
         return m;
     }
     // pintura vieja: se desconcha en las orillas y deja ver el acero, rayones, golpes, sucio en las esquinas y polvo
