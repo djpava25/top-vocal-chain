@@ -436,7 +436,7 @@ Medido con `tests/TopMixCheckTest.cpp` (25 pruebas, todas OK):
 - **Comparación A/B** (y COPIAR de un lado al otro), botón EN con fundido en cada módulo (sin clics; un módulo apagado no gasta CPU), ventana que se agranda o achica.
 - Todo a **4x** (2x desde 88.2 kHz) y en doble precisión. 14 presets: cadena clásica, rap, reggaetón, pop, trap, balada, R&B, coros estéreo, ad-libs, locución, voz grave, voz aguda, solo limpiar y todo apagado.
 
-Medido con `tests/TopVoxPrimeTest.cpp` (33 pruebas, todas OK): todo apagado = plano ±0.001 dB y latencia exacta. Paso alto de 30 dB/oct: -3.0 dB en el corte y -30.1 dB una octava abajo. Caja -6.00 dB. Gráfica ±6.00 dB hasta 16 kHz. PRE VÁLVULA: 2º armónico -19.5 dB y 3º -41.8 dB. De-esser sin actuar: suma plana; actuando: -9.3 dB en la banda y 0.0 dB en 1 kHz. Pasiva igual al circuito del Top EQ-1A (truco de graves -5.31 dB). Óptico: 10.4 dB de reducción, suelta más de la mitad en 150 ms y deja una cola lenta. Limitador: -6.000 dBFS exacto. CPU con todo encendido a 4x: unas 9 veces tiempo real.
+Medido con `tests/TopVoxPrimeTest.cpp` (33 pruebas, todas OK): todo apagado = plano ±0.001 dB y latencia exacta. Paso alto de 30 dB/oct: -3.0 dB en el corte y -30.1 dB una octava abajo. Caja -6.00 dB. Gráfica ±6.00 dB hasta 16 kHz. PRE VÁLVULA: 2º armónico -19.5 dB y 3º -41.8 dB. De-esser sin actuar: suma plana; actuando: -9.3 dB en la banda y 0.0 dB en 1 kHz. Pasiva igual al circuito del Top EQ-1A (truco de graves -4.79 dB, ajustado a la referencia medida). Óptico: 10.4 dB de reducción, suelta más de la mitad en 150 ms y deja una cola lenta. Limitador: -6.000 dBFS exacto. CPU con todo encendido a 4x: unas 9 veces tiempo real.
 
 ## Top Spectra EQ
 
@@ -836,25 +836,29 @@ Colección virtual de 12 micrófonos (versión 2.0) con preamp y sala integrados
 
 Ecualizador pasivo a válvulas con el panel distribuido como el original de los años 50 (placa azul pizarra pintada, perillas de baquelita con falda y estrella, perillas de barra para CPS y KCS, selector de pico para ATTEN SEL, palanca **IN** que saca solo el EQ, lámpara piloto de joya y perilla **OFF/ON**). El texto de marca es propio ("TOP / PROGRAM EQUALIZER / EQ-1A").
 
-**No es una copia de curvas: es una simulación del circuito.** La red pasiva completa (resistencias, condensadores, bobina con tomas y potenciómetros) se resuelve por análisis nodal con reglas trapezoidales a 8x, así que las secciones interactúan igual que en el aparato. La topología sigue el análisis publicado del circuito original (Barrera, Lizarraga-Seijas y Font, SMC 2024) y los valores se calibraron contra el manual y las mediciones de Sound On Sound (2019):
+**No es una copia de curvas: es una simulación del circuito.** La red pasiva completa (resistencias, condensadores, bobina con tomas y potenciómetros) se resuelve por análisis nodal con reglas trapezoidales a 8x, así que las secciones interactúan igual que en el aparato. La topología sigue el análisis publicado del circuito original (Barrera, Lizarraga-Seijas y Font, SMC 2024).
 
-| Medida | Original | Top EQ-1A |
+**Versión 2: ajustada a una referencia medida.** Se midieron 8 renders de un archivo de prueba (barrido + ruido rosa + tonos), uno con todo en 0 y los demás con una perilla movida cada vez. Con eso se ajustaron los valores de las piezas y la curva de cada perilla del mismo circuito (la resistencia serie del condensador de graves y una bobina con Q fijo en todas las tomas hacen que las posiciones no medidas se comporten igual que las medidas):
+
+| Medida | Referencia | Top EQ-1A |
 |---|---|---|
-| LOW BOOST máximo | 13.5 dB | 13.0-13.3 dB |
-| LOW ATTEN máximo | 17.5 dB | 17.0-17.5 dB |
-| HIGH BOOST máximo (SHARP) | 18 dB | 17.8-18.3 dB |
-| SHARP vs BROAD | ~9 dB | 8.8 dB |
-| HIGH ATTEN máximo | 16 dB | 16.4 dB |
-| Truco 2.5/2.5 a 60 Hz | +3 / -2 dB | +2.7 / -1.4 dB |
-| Truco 10/10 a 60 Hz | hueco ~6 dB cerca de 600 Hz | -5.3 dB en 549 Hz |
-| THD a +10 dBm | 0.15% | 0.148% (domina el 2º armónico) |
-| Salida máxima | +21 dBm | +20.5 dBu a 1% THD |
-| Respuesta | 20 Hz-20 kHz +0/-1 dB | -1.1 dB a 20 Hz, -0.4 dB a 20 kHz |
+| Todo en 0 | +0.79 dB parejo, -0.25 dB en 20 Hz, plano hasta 22 kHz | igual (±0.02 dB) |
+| Subir graves 5 (100 Hz) | curva medida | error máx 0.21 dB |
+| Bajar graves 5 (100 Hz) | curva medida | error máx 0.60 dB |
+| Graves +10 / -5 (60 Hz) | curva medida | error máx 0.26 dB |
+| Agudos +5 (10 kHz, ancho 5) | curva medida | error máx 0.21 dB |
+| Agudos +10 SHARP (10 kHz) | +20.5 dB | error máx 0.36 dB |
+| Bajar agudos 5 (10 kHz) | curva medida | error máx 0.05 dB |
+| Ajuste combinado del usuario | curva medida | error máx 0.24 dB (antes 1.3 dB) |
+| Armónicos a -12 dBFS (DRIVE 0) | H2 -91.5, H3 -84.6 dB | H2 -91.5, H3 -84.6 dB |
+| Armónicos con graves +8 dB | H2 -83.1, H3 -68.0 dB | H2 -83.1, H3 -68.0 dB |
 
-- Amplificador 12AX7 → 12AU7 en contrafase con transformadores que saturan por flujo (los graves fuertes ganan peso). Calibración: 0 dBFS = +18 dBu. A nivel normal queda limpio (0.04%).
-- **DRIVE** (±12 dB, volumen compensado) para empujar las válvulas y **OUTPUT** ±12 dB, en la barra superior junto a los presets.
+- Máximos: LOW BOOST ~14 dB y LOW ATTEN ~15.4 dB en las 4 CPS, HIGH BOOST SHARP 20-23 dB (BROAD ~13), HIGH ATTEN ~13.6 dB. Truco 10/10 a 60 Hz: hueco de -4.8 dB en 582 Hz.
+- **DRIVE en 0 = limpio como la referencia**: casi sin distorsión, la misma en graves y agudos (el 3º crece 2 dB por cada dB de nivel). **Subiendo el DRIVE hasta +12 dB** entra el color de válvula (12AX7 → 12AU7 en contrafase, 0.47% THD) y el transformador que satura por flujo en el grave (1.2% en 40 Hz). El volumen no cambia con el DRIVE.
+- **OUTPUT** ±12 dB, en la barra superior junto a los presets. Con todo en 0 sale +0.79 dB, igual que la referencia.
 - Las perillas se mueven sin clicks: el circuito guarda la carga real de cada condensador y bobina.
 - 12 presets (voz, rap, bombo, 808, guitarra, overheads, master, lofi). Sobremuestreo 8x con filtros de -110 dB (sin aliasing al saturar).
+- Medido con `tests/TopEqTest.cpp` (26 pruebas, todas OK). `TopEqTest --render entrada.f32 salida.f32 [ajustes]` pasa un archivo por el EQ para comparar.
 
 ## Top 73
 

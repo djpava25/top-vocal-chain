@@ -39,6 +39,9 @@ on:
       - 'Top73/**'
       - 'tests/Top73Test.cpp'
       - '.github/workflows/top73.yml'
+      - 'TopEQ/**'
+      - 'tests/TopEqTest.cpp'
+      - '.github/workflows/topeq.yml'
       - '.github/workflows/plugin-build.yml'
       - 'docs/**'
   pull_request:
