@@ -189,7 +189,7 @@ Content::Content (TopEqProcessor& p)
     highFreq.setTooltip (U ("KCS: frecuencia del realce de agudos (3 a 16 kHz)"));
     highAtten.setTooltip (U ("HIGH ATTEN: baja los agudos en estante suave (hasta -16 dB)"));
     attFreq.setTooltip (U ("ATTEN SEL: frecuencia del corte de agudos (5, 10 o 20 kHz)"));
-    drive.setTooltip (U ("DRIVE: cuánto empujas las válvulas y los transformadores (el volumen se compensa)"));
+    drive.setTooltip (U ("DRIVE: en 0 suena limpio; súbelo hasta +12 dB para el color de válvula y transformador (el volumen se compensa)"));
     out.setTooltip (U ("OUTPUT: volumen de salida (-12 a +12 dB)"));
     eqIn.setTooltip (U ("IN: mete o saca la ecualización sin cambiar el volumen (las válvulas siguen sonando)"));
     power.setTooltip (U ("OFF / ON: apaga todo el aparato (señal original)"));

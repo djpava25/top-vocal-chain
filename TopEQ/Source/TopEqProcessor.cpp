@@ -85,7 +85,7 @@ void TopEqProcessor::prepareToPlay (double sr, int block)
     dry.setSize (2, block);
     for (auto& d : delay) d.assign ((size_t) std::max (1, latency), 0.0f);
     delayPos = 0;
-    outSm.reset (sr, 0.05); outSm.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("out")->load()));
+    outSm.reset (sr, 0.05); outSm.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("out")->load() + teq::refGainDb));
     driveSm.reset (sr * 8.0, 0.05); driveSm.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("drive")->load()));
     onSm.reset (sr, 0.03); onSm.setCurrentAndTargetValue (apvts.getRawParameterValue ("power")->load() > 0.5f ? 1.0f : 0.0f);
 }
@@ -141,7 +141,7 @@ void TopEqProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
         os.processSamplesDown (blk);
     }
-    outSm.setTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("out")->load()));
+    outSm.setTargetValue (juce::Decibels::decibelsToGain (apvts.getRawParameterValue ("out")->load() + teq::refGainDb));   // nivel de la referencia
     onSm.setTargetValue (apvts.getRawParameterValue ("power")->load() > 0.5f ? 1.0f : 0.0f);
     for (int i = 0; i < n; ++i)
     {

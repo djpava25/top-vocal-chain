@@ -15,10 +15,14 @@
 // Como todo es un solo circuito, las secciones interactuan igual que en el hardware
 // (el "truco" de subir y bajar graves sale solo de la red, no esta programado aparte).
 //
-// Valores calibrados contra el manual original y las mediciones publicadas (Sound On Sound 2019):
-//   LOW BOOST 13.2-13.4 dB (manual 13.5), LOW ATTEN 16.9-17.4 dB (manual 17.5), HIGH BOOST 18 dB SHARP
-//   (manual 18) y 8.6 dB menos en BROAD (SoS: 9 dB), perdida pasiva ~21 dB (SoS: ~20), 10/10 a 60 Hz
-//   deja un hueco de ~5 dB cerca de 550 Hz.
+// Valores AJUSTADOS a la referencia de software que eligio el usuario: 8 renders del archivo de
+// prueba (barrido + ruido rosa) con una perilla movida cada vez, medidos por funcion de transferencia.
+// Se ajustaron los valores de las piezas y las curvas de las perillas del MISMO circuito (no se
+// copiaron curvas): error medio 0.02-0.27 dB y maximo 0.6 dB en los 7 ajustes medidos.
+//   LOW BOOST max ~14 dB, LOW ATTEN max ~15.4 dB, HIGH BOOST SHARP ~20.5 dB (BROAD ~13),
+//   HIGH ATTEN max ~13.6 dB, 10/10 a 60 Hz deja un hueco de ~5 dB cerca de 590 Hz.
+// El condensador del LOW BOOST lleva su resistencia serie (18 ohm) y la bobina tiene Q 3.36 en todas
+// las tomas, asi las posiciones que no se midieron se comportan igual que las medidas.
 //
 // Se simula con el metodo nodal (MNA) y reglas trapezoidales: cada condensador e inductor guarda su
 // tension y corriente reales, asi que mover perillas o cambiar llaves se comporta como el aparato.
@@ -28,21 +32,24 @@ inline const float* lowFreqs()  { static const float f[] { 20, 30, 60, 100 }; re
 inline const float* highFreqs() { static const float f[] { 3000, 4000, 5000, 8000, 10000, 12000, 16000 }; return f; }
 inline const float* attFreqs()  { static const float f[] { 5000, 10000, 20000 }; return f; }
 
-// valores de los componentes
+// valores de los componentes (ajustados a la referencia, ver arriba)
 namespace part
 {
-    constexpr double Rs = 450.0;                  // fuente (trafo de entrada 600 ohm)
-    constexpr double potHB = 10e3, potBW = 3.3e3, potLA = 100e3, potLB = 10e3, potHA = 1e3;
-    constexpr double R2 = 140.0, R3 = 12e3, Rgrid = 1e6, RLperH = 500.0;   // R del bobinado: 0.5 ohm/mH
-    inline double lowBoostC (int i) { static const double c[] { 1.5e-6, 1.0e-6, 0.47e-6, 0.28e-6 }; return c[juce::jlimit (0, 3, i)]; }
-    inline double lowAttenC (int i) { static const double c[] { 56e-9, 36e-9, 20e-9, 10e-9 }; return c[juce::jlimit (0, 3, i)]; }
-    inline double hfTap (int i)     { static const double l[] { 0.175, 0.100, 0.100, 0.050, 0.050, 0.025, 0.025 }; return l[juce::jlimit (0, 6, i)]; }   // bobina con tomas
-    inline double hfCap (int i)     { const double f = highFreqs()[juce::jlimit (0, 6, i)], l = hfTap (i); return 1.0 / ((2.0 * juce::MathConstants<double>::pi * f) * (2.0 * juce::MathConstants<double>::pi * f) * l); }
-    inline double hfAttenC (int i)  { static const double c[] { 150e-9, 68e-9, 33e-9 }; return c[juce::jlimit (0, 2, i)]; }
+    constexpr double Rs = 111.2;                  // fuente
+    constexpr double potHB = 49.49e3, potBW = 9.123e3, potLA = 83.41e3, potLB = 10e3, potHA = 1.463e3;
+    constexpr double R2 = 233.4, R3 = 13.87e3, Rgrid = 1e6, esrLB = 18.32, Qcoil = 3.357;
+    constexpr double kLB = 2.294, kLA = 2.301, kHB = -0.8145, kHA = 0.7236;      // curvas de las perillas
+    inline double lowBoostC (int i) { static const double c[] { 1.5e-6, 1.0e-6, 0.47e-6, 0.28e-6 }; return 0.6877 * c[juce::jlimit (0, 3, i)]; }
+    inline double lowAttenC (int i) { static const double c[] { 56e-9, 36e-9, 20e-9, 10e-9 }; return 0.8037 * c[juce::jlimit (0, 3, i)]; }
+    inline double hfTap (int i)     { static const double l[] { 0.175, 0.100, 0.100, 0.050, 0.050, 0.025, 0.025 }; return 3.867 * l[juce::jlimit (0, 6, i)]; }   // bobina con tomas
+    inline double hfOmega (int i)   { return 2.0 * juce::MathConstants<double>::pi * highFreqs()[juce::jlimit (0, 6, i)]; }
+    inline double hfCap (int i)     { const double w = hfOmega (i); return 1.0 / (w * w * hfTap (i)); }
+    inline double hfR (int i)       { return hfOmega (i) * hfTap (i) / Qcoil; }                                  // perdidas de la bobina (Q fijo)
+    inline double hfAttenC (int i)  { static const double c[] { 150e-9, 68e-9, 33e-9 }; return 1.059 * c[juce::jlimit (0, 2, i)]; }
 }
 
 // curvas de los potenciometros (perilla 0..10 -> fraccion de resistencia)
-inline double taperLog (double x, double k) { return (std::exp (k * x) - 1.0) / (std::exp (k) - 1.0); }
+inline double taperLog (double x, double k) { return std::abs (k) < 1e-6 ? x : (std::exp (k * x) - 1.0) / (std::exp (k) - 1.0); }
 inline double taperRev (double x, double k) { return 1.0 - taperLog (1.0 - x, k); }
 
 struct Settings
@@ -58,25 +65,26 @@ struct Settings
 
 // ---------------------------------------------------------------------------------------------
 // la red como lista de componentes
-// nodos: 0 a (entrada), 1 w (cursor HF BOOST), 2 m1, 3 m2, 4 n4 (centro), 5 x (cursor HF ATTEN), 6 m3, 7 n7, 8 out
+// nodos: 0 a (entrada), 1 w (cursor HF BOOST), 2 m1, 3 m2, 4 n4 (centro), 5 x (cursor HF ATTEN), 6 m3, 7 n7, 8 out,
+//        9 c (entre la resistencia serie y el condensador del LOW BOOST)
 // ---------------------------------------------------------------------------------------------
 struct Netlist
 {
-    static constexpr int N = 9, OUT = 8, A = 0;
+    static constexpr int N = 10, OUT = 8, A = 0;
     struct R { int a, b; double r; };
-    std::array<R, 11> res;
-    // reactivos: 0 C HF boost (w-m1), 1 L HF boost (m1-m2, con R serie), 2 C low atten (n4-out), 3 C HF atten (x-m3), 4 C low boost (n7-gnd)
-    std::array<int, 5> pa { 1, 2, 4, 5, 7 }, pb { 2, 3, 8, 6, -1 };
+    std::array<R, 12> res;
+    // reactivos: 0 C HF boost (w-m1), 1 L HF boost (m1-m2, con R serie), 2 C low atten (n4-out), 3 C HF atten (x-m3), 4 C low boost (c-gnd)
+    std::array<int, 5> pa { 1, 2, 4, 5, 9 }, pb { 2, 3, 8, 6, -1 };
     double cHB = 0, lHB = 0, rL = 0, cLA = 0, cHA = 0, cLB = 0;
 
     static Netlist make (const Settings& s)
     {
         using namespace part;
         Netlist n;
-        const double hb = taperRev (juce::jlimit (0.0f, 10.0f, s.highBoost) / 10.0, 1.5);
-        const double ha = taperRev (juce::jlimit (0.0f, 10.0f, s.highAtten) / 10.0, 1.5);
-        const double lb = taperLog (juce::jlimit (0.0f, 10.0f, s.lowBoost) / 10.0, 2.5);
-        const double la = taperLog (juce::jlimit (0.0f, 10.0f, s.lowAtten) / 10.0, 2.5);
+        const double hb = taperRev (juce::jlimit (0.0f, 10.0f, s.highBoost) / 10.0, kHB);
+        const double ha = taperRev (juce::jlimit (0.0f, 10.0f, s.highAtten) / 10.0, kHA);
+        const double lb = taperLog (juce::jlimit (0.0f, 10.0f, s.lowBoost) / 10.0, kLB);
+        const double la = taperLog (juce::jlimit (0.0f, 10.0f, s.lowAtten) / 10.0, kLA);
         const double bw = juce::jlimit (0.0f, 10.0f, s.bandwidth) / 10.0;
         auto r = [] (double v) { return std::max (v, 0.01); };
         n.res = { R { 0, 1, r ((1.0 - hb) * potHB) },  R { 1, 4, r (hb * potHB) },      // pot HF BOOST
@@ -85,8 +93,8 @@ struct Netlist
                   R { 4, 5, r ((1.0 - ha) * potHA) }, R { 5, 7, r (ha * potHA) },       // pot HF ATTEN
                   R { 6, 7, R2 }, R { 7, 8, R3 },
                   R { 7, -1, r (lb * potLB) },                                          // LOW BOOST
-                  R { 8, -1, Rgrid }, R { 0, -1, 1e9 } };
-        n.lHB = hfTap (s.highFreq); n.cHB = hfCap (s.highFreq); n.rL = RLperH * n.lHB;
+                  R { 8, -1, Rgrid }, R { 0, -1, 1e9 }, R { 7, 9, esrLB } };
+        n.lHB = hfTap (s.highFreq); n.cHB = hfCap (s.highFreq); n.rL = hfR (s.highFreq);
         n.cLA = lowAttenC (s.lowFreq); n.cHA = hfAttenC (s.attFreq); n.cLB = lowBoostC (s.lowFreq);
         return n;
     }
@@ -155,7 +163,7 @@ public:
         auto vrow = [&] (int a, int b, int col) { return node (a, col) - node (b, col); };
         // columnas: inyeccion de corriente +1 en p, -1 en q
         auto inj = [&] (int a, int b, int p, int q) { return (p >= 0 ? vrow (a, b, p) : 0.0) - (q >= 0 ? vrow (a, b, q) : 0.0); };
-        const int ra[6] { Netlist::OUT, 1, 2, 4, 5, 7 }, rb[6] { -1, 2, 3, 8, 6, -1 };
+        const int ra[6] { Netlist::OUT, 1, 2, 4, 5, 9 }, rb[6] { -1, 2, 3, 8, 6, -1 };
         for (int r = 0; r < 6; ++r)
         {
             M[r][0] = vrow (ra[r], rb[r], 0) * gs;                                      // entrada (fuente Norton)
@@ -185,10 +193,9 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------
-// amplificador de recuperacion: 12AX7 -> 12AU7 en contrafase, realimentacion desde el trafo de salida.
-// Calibrado a la especificacion: 0 dBFS = +18 dBu. THD 0.15 % a +10 dBm, salida maxima +21 dBm,
-// respuesta 20 Hz-20 kHz +0/-1 dB (SoS: ~1 dB de perdida en el grave). Segun SoS el 2do armonico
-// sube con el nivel: domina el par. Trafos con saturacion por flujo (graves fuertes = mas color).
+// amplificador de recuperacion. Con DRIVE en 0 dB es la etapa limpia medida (abajo). Con DRIVE arriba
+// entra el color de valvula: 12AX7 -> 12AU7 en contrafase con realimentacion (0 dBFS = +18 dBu,
+// THD 0.15 % a +10 dBm, salida maxima +21 dBm) y trafo de salida que satura por flujo en el grave.
 // ---------------------------------------------------------------------------------------------
 constexpr float dbuRef = 18.0f;
 constexpr float ampScale = 0.70794578f;      // 10^((18-21)/20): v = 1 dentro del modelo = +21 dBu
@@ -215,37 +222,48 @@ private:
     float n = 1, a1 = 0, x1 = 0, y1 = 0;
 };
 
+// Etapa de salida medida contra la referencia de software que el usuario eligio (render de prueba
+// "todo en 0", 48 kHz): casi lineal. A -11.2 dBFS de salida: H2 -91.5 dB, H3 -84.6 dB, igual en
+// 100 Hz y en 1 kHz, y ambos crecen con el nivel de SALIDA (2do 1 dB/dB, 3ro 2 dB/dB): es un
+// polinomio despues de la red, sin trafos que saturen en el grave. Respuesta: un paso alto de
+// 1er orden en 5 Hz (-0.25 dB y +14 grados en 20 Hz) y agudos planos hasta 22 kHz.
+constexpr float cleanK2 = 2.12e-4f, cleanK3 = 3.74e-3f;      // en dBFS (1.0 = 0 dBFS), antes de la ganancia de +0.785 dB
+constexpr float refGainDb = 0.785f;                         // la referencia sale +0.785 dB con todo en 0
+constexpr float driveFull = 3.98107f;                       // DRIVE +12 dB = color de valvula completo
+
 class Channel
 {
 public:
     void prepare (double rate)
     {
         sr = rate; net.prepare (rate);
-        inT.prepare (rate, 20.0f, 0.4f); outT.prepare (rate, 20.0f, 0.9f);
-        cap.prepare (rate, 3.0);
-        // ancho de banda del aparato completo: graves -1 dB en 20 Hz (trafos), agudos anchos
-        lo1.prepare (rate, 7.0); lo2.prepare (rate, 7.0);
-        hi.setLowPass (rate, 45000.0, 0.65); hi.reset();
+        outT.prepare (rate, 20.0f, 1.3f);
+        hp.prepare (rate, 5.0);
         makeup = 1.0 / flatGain();
     }
     void set (const Settings& s) { net.set (s); }
-    // drive: nivel hacia la valvula (dB), se compensa a la salida
+    // drive: ganancia hacia la etapa de salida (se compensa al final). En 0 dB (o menos) suena limpio
+    // como la referencia; de 0 a +12 dB entra el color de valvula y trafo (12AX7 + 12AU7, flujo en el grave).
     inline float process (float x, float drive) noexcept
     {
-        float u = inT.process (x * ampScale * drive);
-        u = (float) (net.process ((double) u) * makeup);
-        u = u + 0.0099f * u * u - 0.025f * u * u * u;                     // 12AX7 + 12AU7 con realimentacion
-        u = u >= 0.0f ? softClip (u, 0.80f, 1.12f) : softClip (u, 0.77f, 1.09f);
-        u = cap.process (u);
-        u = outT.process (u);
-        u = hi.process (lo2.process (lo1.process (u)));
-        return u / (ampScale * drive);
+        const float v = (float) (net.process ((double) x) * makeup);
+        const float vg = juce::jlimit (-9.0f, 9.0f, v * drive);               // el polinomio es monotono hasta |9|
+        float y = (vg + cleanK2 * vg * vg - cleanK3 * vg * vg * vg) / drive;
+        const float t = (drive - 1.0f) * (1.0f / (driveFull - 1.0f));
+        if (t > 0.0f)
+        {
+            float u = v * drive * ampScale;
+            u = u + 0.0099f * u * u - 0.025f * u * u * u;
+            u = u >= 0.0f ? softClip (u, 0.80f, 1.12f) : softClip (u, 0.77f, 1.09f);
+            u = outT.process (u);
+            y += std::min (t, 1.0f) * (u / (ampScale * drive) - y);
+        }
+        return hp.process (y);
     }
 private:
     double sr = 192000.0, makeup = 1.0;
     PassiveNetwork net;
-    Transformer inT, outT;
-    CapHP cap, lo1, lo2;
-    tvc::Biquad hi;
+    Transformer outT;
+    CapHP hp;
 };
 } // namespace teq

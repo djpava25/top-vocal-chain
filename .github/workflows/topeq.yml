@@ -1,0 +1,19 @@
+# Top EQ-1A: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top EQ-1A
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopEQ/**'
+      - 'tests/TopEqTest.cpp'
+      - 'Source/DSP/Biquad.h'
+      - '.github/workflows/topeq.yml'
+  workflow_dispatch:
+
+jobs:
+  topeq:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopEQ
+      product: Top EQ-1A
