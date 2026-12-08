@@ -790,10 +790,10 @@ Content::Content (TopStrip3Processor& p)
     preGain.setTooltip (U ("PREAMP GAIN: cuánto se empuja la válvula (escala LINE: -28 a +9 dB). Más ganancia = más color"));
     input.setTooltip (U ("INPUT: LINE (limpio, escala de -28 a +9), INSTRUMENT (Hi-Z) o MIC (escala exterior de 2 a 45: mucha más ganancia y más 2do armónico)"));
     hpf.setTooltip (U ("HIGH PASS: filtro de graves de 6 dB/oct, 30 a 140 Hz (se activa con FILTER IN)"));
-    thr.setTooltip (U ("THRESHOLD del compresor óptico: -30 a +20 dB respecto a 0 VU (-18 dBFS)"));
-    ratio.setTooltip (U ("COMPRESSION (RATIO): de 1:1 a 20:1"));
+    thr.setTooltip (U ("THRESHOLD del compresor óptico (-30 a +20): en 0 con RATIO 4 empieza a comprimir cerca de -20 dBFS; cada número baja el punto 1 dB"));
+    ratio.setTooltip (U ("COMPRESSION (RATIO): 1 no comprime, 2 casi nada, 4 normal; al máximo empieza antes, baja hasta ~16 dB, agarra más rápido y suelta más lento"));
     attack.setTooltip (U ("ATTACK: de 2 ms (FAST) a 200 ms (SLOW)"));
-    release.setTooltip (U ("RELEASE: de 100 ms (FAST) a 5 s (SLOW). La celda óptica recuerda: tras frases largas suelta más despacio"));
+    release.setTooltip (U ("RELEASE: de FAST a SLOW. Suelta igual tras un golpe corto o una frase larga"));
     bass.setTooltip (U ("BASS: shelf pasivo ±24 dB")); bassF.setTooltip (U ("Frecuencia del BASS: 15, 30, 60 o 150 Hz"));
     lm.setTooltip (U ("LOW MID: campana ±16 dB")); lmF.setTooltip (U ("Frecuencia del LOW MID: 35-450 Hz (x10 = 350 Hz - 4.5 kHz)"));
     hm.setTooltip (U ("HIGH MID: campana ±16 dB")); hmF.setTooltip (U ("Frecuencia del HIGH MID: 220 Hz - 2.8 kHz (x10 = 2.2 - 28 kHz)"));

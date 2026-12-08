@@ -201,6 +201,13 @@ inline double preShape (const PreCurve& c, double uModel) noexcept
     const double u2 = u * u;
     return inScale * (u + c.b2 * u2 + c.b3 * u2 * u + c.b5 * u2 * u2 * u);
 }
+// etapa del compresor: casi limpia (con el compresor dentro y sin reduccion la referencia da 1 dB MENOS de 2do armonico
+// que el preamp solo: esta etapa lo compensa un poco, con el signo contrario al de LINE)
+inline double compShape (double uModel) noexcept
+{
+    const double u = softClip (uModel / inScale, 8.5, 9.5);
+    return inScale * (u + 0.00026 * u * u);
+}
 inline double outShape (double yModel) noexcept
 {
     const double y = yModel / inScale;
@@ -275,70 +282,78 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------
-// compresor optico: el sidechain enciende un LED, la LDR (fotorresistencia) atenua de forma pasiva.
-//   - deteccion mezcla RMS / pico, umbral relativo a 0 VU (+4 dBu)
-//   - codo suave que se estrecha con la ratio (opto suave a 2:1, firme a 20:1)
-//   - ataque segun ATTACK y mas rapido cuanto mas fuerte es el transitorio (el LED brilla mas)
-//   - release en dos etapas: una rapida y una lenta cuya duracion crece con la compresion sostenida
-//     (memoria de la celda): frases largas y comprimidas se recuperan mas despacio, golpes cortos rapido.
+// V3.2: compresor optico ajustado a la referencia que eligio el usuario (renders con tonos en escalera de -40 a 0 dBFS,
+// rafagas corta y larga y tonos de 60 Hz / 1 kHz / 8 kHz, una perilla cada vez). Modelo de la celda:
+//   - el sidechain pasa por un paso alto de 1er orden (los graves comprimen menos) y enciende el LED;
+//   - el LED tiene umbral (por debajo no da luz) y su brillo sigue a la senal con el ATTACK al subir;
+//   - la LDR conduce mas con mas luz y se satura (la reduccion se queda en ~10 dB como maximo);
+//   - la conduccion sube en escala logaritmica (por eso el ataque "espera" y luego cae rapido) y baja
+//     segun RELEASE, sin memoria (una rafaga corta y una larga sueltan igual, como en la referencia).
+// Las perillas se interpolan (en escala log) entre las tres posiciones medidas: minimo, centro y maximo.
+struct OptoFit
+{
+    // valores ajustados a la referencia (7 renders medidos, ver tests/TopStrip3Test.cpp)
+    static constexpr double fhp = 71.69, tlr = 0.00103, vled = -12.363, gam = 1.259, gmax = 1.839, tC = 0.00485;
+    static constexpr double T0 = -10.99, Tslope = 1.0255;                                  // dB de luz por dB de perilla THRESHOLD
+    // ATTACK (luz y celda) y RELEASE en las 3 posiciones medidas: minimo, centro, maximo (segundos)
+    static constexpr double tla[3] { 0.00005, 0.00084, 0.00246 }, tA[3] { 0.00488, 0.05175, 0.09469 };
+    static constexpr double tR[3] { 0.03149, 0.22762, 0.33135 };
+    // RATIO: cuanta luz llega al LED (dB), cuanto pesa la celda, y cuanto mas rapido agarra / mas lento suelta.
+    // Medido en 4 y al maximo (20); en 2 no comprime con THRESHOLD 0 (se pone +20 dB menos luz); en 1 no comprime.
+    static constexpr double rR[4] { 1.0, 2.0, 4.0, 20.0 }, rS[4] { 30.0, 20.0, 0.0, -4.43 }, rM[4] { 0.0, 1.0, 1.0, 1.739 };
+    static constexpr double rA[4] { 1.0, 1.0, 1.0, 3.505 }, rRel[4] { 1.0, 1.0, 1.0, 1.733 };
+};
+inline double knob3 (const double* v, double t)         // t 0..1 (min, centro 0.5, max), interpolacion log
+{
+    t = std::clamp (t, 0.0, 1.0);
+    const double u = t < 0.5 ? t * 2.0 : (t - 0.5) * 2.0;
+    const double a = t < 0.5 ? v[0] : v[1], b = t < 0.5 ? v[1] : v[2];
+    return a * std::pow (b / a, u);
+}
+inline double ratioMap (const double* v, double r)
+{
+    using F = OptoFit;
+    r = std::clamp (r, 1.0, 20.0);
+    for (int i = 1; i < 4; ++i)
+        if (r <= F::rR[i]) { const double t = std::log (r / F::rR[i - 1]) / std::log (F::rR[i] / F::rR[i - 1]); return v[i - 1] + (v[i] - v[i - 1]) * t; }
+    return v[3];
+}
 class Opto
 {
 public:
-    void prepare (double rate) { fs = rate; reset(); }
-    void reset() { env = fast = slow = mem = rms = peak = cell = 0; }
-    void set (double thrDb, double ratio, double attMs, double relMs)
+    void prepare (double rate) { fs = rate; reset(); set (0, 4, 20, 500); }
+    void reset() { x1 = y1 = e = gs = 0; G = 1e-12; lnG = std::log (G); }
+    // thr: perilla (-30..+20), ratio 1..20, attMs 2..200 (perilla log), relMs 100..5000 (perilla log)
+    void set (double thr, double ratio, double attMs, double relMs)
     {
-        thr = thrDb + 4.0;                              // dBu
-        r = std::max (1.0, ratio);
-        knee = 10.0 - 6.0 * (r - 1.0) / 19.0;
-        tAtt = std::max (0.5, attMs) * 0.001 / 1.5;
-        const double rel = std::max (0.05, relMs * 0.001);
-        aRelFast = std::exp (-1.0 / (fs * rel * 0.15));
-        relSlow = rel * 0.35;
-        aRms = std::exp (-1.0 / (fs * 0.005));
-        aPk = std::exp (-1.0 / (fs * 0.030));
-        aMemUp = std::exp (-1.0 / (fs * 2.5));
-        aMemDn = std::exp (-1.0 / (fs * 6.0));
-        aCell = std::exp (-1.0 / (fs * 0.0008));
+        using F = OptoFit;
+        auto k1 = [this] (double t) { return 1.0 - std::exp (-1.0 / (t * fs)); };
+        const double k = std::tan (pi * F::fhp / fs); hn = 1.0 / (1.0 + k); ha = (k - 1.0) / (1.0 + k);
+        const double ta = std::log (std::max (attMs, 2.0) / 2.0) / std::log (100.0), tr = std::log (std::max (relMs, 100.0) / 100.0) / std::log (50.0);
+        kla = k1 (knob3 (F::tla, ta)); klr = k1 (F::tlr);
+        kA = k1 (knob3 (F::tA, ta) / ratioMap (F::rA, ratio)); kR = k1 (knob3 (F::tR, tr) * ratioMap (F::rRel, ratio));
+        kC = k1 (F::tC);
+        const double T = std::pow (10.0, (F::T0 + F::Tslope * thr + ratioMap (F::rS, ratio)) / 20.0);
+        invT = 1.0 / T; vt = T * std::pow (10.0, F::vled / 20.0);
+        m = ratioMap (F::rM, ratio);
     }
-    // sc en unidades del modelo (v = 1 = +30 dBu); devuelve la reduccion en dB (positiva)
-    inline double process (double sc) noexcept
+    // sc en unidades del modelo; devuelve la reduccion en dB (positiva)
+    inline double process (double scModel) noexcept
     {
-        rms = aRms * rms + (1 - aRms) * sc * sc;
-        const double a = std::abs (sc);
-        peak = a > peak ? a : aPk * peak + (1 - aPk) * a;
-        const double det = 0.75 * std::sqrt (2.0 * rms) + 0.25 * peak;
-        const double lv = 20.0 * std::log10 (det + 1.0e-9) + 30.0;          // dBu
-        const double o = lv - thr;
-        double gr = 0;
-        if (o > knee * 0.5) gr = (1 - 1 / r) * o;
-        else if (o > -knee * 0.5) { const double k = o + knee * 0.5; gr = (1 - 1 / r) * k * k / (2 * knee); }
-        gr = std::min (gr, 40.0);
-
-        if (gr > env)
-        {
-            const double t = tAtt / (1.0 + 0.08 * std::max (0.0, gr - env));
-            const double aA = std::exp (-1.0 / (fs * t));
-            env = aA * env + (1 - aA) * gr;
-            fast = slow = env;
-        }
-        else
-        {
-            const double m = std::min (1.0, mem / 8.0), w = 0.3 + 0.5 * m;
-            const double aS = std::exp (-1.0 / (fs * relSlow * (1.0 + 3.0 * m)));
-            fast = aRelFast * fast + (1 - aRelFast) * gr;
-            slow = aS * slow + (1 - aS) * gr;
-            env = std::max (fast, w * slow + (1 - w) * gr);
-        }
-        const double aM = env > mem ? aMemUp : aMemDn;
-        mem = aM * mem + (1 - aM) * env;
-        cell = aCell * cell + (1 - aCell) * env;                             // inercia de la LDR
-        return cell;
+        const double x = scModel / inScale;
+        const double s = hn * (x - x1) - ha * y1; x1 = x; y1 = s;
+        const double a = std::abs (s);
+        e += (a - e) * (a > e ? kla : klr);
+        const double L = e - vt;
+        const double Gt = L > 0.0 ? [this, L] { const double u = std::exp (OptoFit::gam * std::log (L * invT)); return OptoFit::gmax * u / (1.0 + u); }() : 0.0;
+        if (Gt > G) { lnG += (std::log (Gt) - lnG) * kA; G = std::exp (lnG); }
+        else if (G > 1.0e-12) { G += (Gt - G) * kR; if (G < 1.0e-12) G = 1.0e-12; lnG = std::log (G); }
+        gs += (20.0 * std::log10 (1.0 + G) * m - gs) * kC;
+        return gs;
     }
-    double reduction() const { return cell; }
+    double reduction() const { return gs; }
 private:
-    double fs = 384000.0, thr = 4, r = 3, knee = 8, tAtt = 0.01, aRelFast = 0.99, relSlow = 0.2;
-    double aRms = 0, aPk = 0, aMemUp = 0, aMemDn = 0, aCell = 0;
-    double env = 0, fast = 0, slow = 0, mem = 0, rms = 0, peak = 0, cell = 0;
+    double fs = 384000.0, hn = 1, ha = 0, kla = 1, klr = 1, kA = 1, kR = 1, kC = 1, invT = 1, vt = 0, m = 1;
+    double x1 = 0, y1 = 0, e = 0, G = 1e-12, lnG = -27.6, gs = 0;
 };
 } // namespace s737c

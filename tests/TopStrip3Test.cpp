@@ -259,43 +259,78 @@ int main (int argc, char** argv)
         report ("EQUALIZER fuera = sin efecto", std::abs (off) < 0.05, juce::String::formatted ("%+.3f dB", off));
     }
 
-    std::printf ("== COMPRESOR OPTICO ==\n");
+    std::printf ("== COMPRESOR OPTICO V3.2: IGUAL A LA REFERENCIA MEDIDA ==\n");
     {
-        const Params c { { "comp_on", 1 }, { "thr", 0 }, { "ratio", 4 }, { "att", 10 }, { "rel", 300 } };
-        const double loud = gainAt (c, 1000, dbuToAmp (16), 1.5), soft = gainAt (c, 1000, dbuToAmp (-12), 1.5);
-        auto c20 = c; c20[2].second = 20;
-        const double lim = gainAt (c20, 1000, dbuToAmp (16), 1.5);
-        report ("Umbral 0 VU, 4:1 y 20:1 (12 dB encima)", std::abs (loud + 9) < 1.0 && std::abs (soft) < 0.2 && std::abs (lim + 11.4) < 1.0,
-                juce::String::formatted ("4:1 %+.2f dB  20:1 %+.2f dB  bajo umbral %+.2f dB", loud, lim, soft));
-    }
-    {
-        // ataque 2 ms vs 200 ms: reduccion despues de 10 ms
-        auto grAfter = [] (float att)
+        // reduccion estable (tono de 1 kHz, 2.5 s) contra la referencia: { thr, ratio, nivel dBFS, GR medida }
+        struct S { float thr, ratio, lv, gr; };
+        const S ref[] { { 0, 4, -20, 0.13f }, { 0, 4, -12, 2.95f }, { 0, 4, -4, 6.15f }, { 0, 4, 0, 7.23f },
+                        { 0, 20, -20, 3.00f }, { 0, 20, -12, 8.52f }, { 0, 20, 0, 16.11f },
+                        { -10, 4, -24, 2.33f }, { -10, 4, -12, 6.91f }, { -10, 4, 0, 8.72f } };
+        double worst = 0; juce::String at;
+        for (auto& r : ref)
         {
-            TopStrip3Processor p;
-            const int on = (int) (SR * 0.3);
-            auto o = run (p, { { "comp_on", 1 }, { "thr", 0 }, { "ratio", 10 }, { "att", att }, { "rel", 300 } },
-                          [on] (int i) { return (float) ((i < on ? dbuToAmp (-12) : dbuToAmp (18)) * std::sin (TWO_PI * 1000 * i / SR)); },
-                          [on] (int i) { return (float) ((i < on ? dbuToAmp (-12) : dbuToAmp (18)) * std::sin (TWO_PI * 1000 * i / SR)); }, 0.5);
-            const int L = p.getLatencySamples(), a = on + L + (int) (SR * 0.010);
-            return db (tone (o.getReadPointer (0) + a, (int) (SR * 0.004), 1000)) - db (dbuToAmp (18));
-        };
-        const double f = grAfter (2), s = grAfter (200);
-        report ("ATTACK 2 ms vs 200 ms (a los 10 ms)", f < -8 && s > -3, juce::String::formatted ("rapido %+.1f dB, lento %+.1f dB", f, s));
+            const double g = -(gainAt ({ { "comp_on", 1 }, { "thr", r.thr }, { "ratio", r.ratio }, { "att", 20 }, { "rel", 707.1f } }, 1000, std::pow (10.0, r.lv / 20.0), 2.5)
+                              - s737c::preGainDb (0, 0.0, false, false));
+            if (std::abs (g - r.gr) > worst) { worst = std::abs (g - r.gr); at = juce::String::formatted ("(thr %+.0f ratio %.0f, %+.0f dBFS: %.2f vs %.2f)", r.thr, r.ratio, r.lv, g, r.gr); }
+        }
+        report ("Reduccion estable = referencia (10 puntos)", worst < 2.1, juce::String::formatted ("error max %.2f dB ", worst) + at);
+        const double r2 = -(gainAt ({ { "comp_on", 1 }, { "ratio", 2 }, { "att", 20 }, { "rel", 707.1f } }, 1000, 1.0, 2.5) - s737c::preGainDb (0, 0.0, false, false));
+        report ("RATIO 2 con THRESHOLD 0 no comprime (ref)", r2 < 0.3, juce::String::formatted ("GR %.2f dB a 0 dBFS", r2));
     }
     {
-        // release dependiente del programa (memoria de la celda optica)
+        // golpe de -30 a -6 dBFS y vuelta a -30: reduccion en el tiempo contra la referencia
+        auto trace = [] (Params prm, std::vector<double> at, bool release)
+        {
+            TopStrip3Processor p; prm.insert (prm.begin(), { "ratio", 4 }); prm.push_back ({ "comp_on", 1 });   // RATIO 4 salvo que el caso diga otra cosa
+            const int up = (int) (SR * 2.0), dn = (int) (SR * 7.0);
+            // el archivo de prueba sube y baja en una rampa de 20 ms centrada en el cambio: igual aqui
+            auto g = [up, dn] (int i) { const double lo = std::pow (10.0, -30.0 / 20.0), hi = std::pow (10.0, -6.0 / 20.0), w = SR * 0.020;
+                                        const double r = std::clamp ((i - (up - w * 0.5)) / w, 0.0, 1.0) * (1.0 - std::clamp ((i - (dn - w * 0.5)) / w, 0.0, 1.0));
+                                        return (float) ((lo + (hi - lo) * r) * std::sin (TWO_PI * 1000 * i / SR)); };
+            auto o = run (p, prm, g, g, 9.5);
+            const int L = p.getLatencySamples(); std::vector<double> gr;
+            for (double t : at)
+            {
+                const int a = (release ? dn : up) + L + (int) (SR * t) - 96;
+                const double lv = release ? -30.0 : -6.0;
+                gr.push_back (-(db (tone (o.getReadPointer (0) + a, 192, 1000)) - lv - s737c::preGainDb (0, 0.0, false, false)));
+            }
+            return gr;
+        };
+        struct T { const char* name; Params prm; bool rel; std::vector<double> t, ref; };
+        const std::vector<T> cases {
+            { "ATTACK centro: espera y luego agarra", { { "att", 20 }, { "rel", 707.1f } }, false, { 0.08, 0.14, 0.20, 0.30, 0.50 }, { 0.02, 2.26, 3.86, 5.04, 5.44 } },
+            { "ATTACK al minimo",                    { { "att", 2 }, { "rel", 707.1f } },  false, { 0.02, 0.03, 0.1 },               { 5.67, 7.05, 6.81 } },
+            { "ATTACK al maximo",                    { { "att", 200 }, { "rel", 707.1f } }, false, { 0.15, 0.25, 0.4, 0.7 },          { 0.02, 1.56, 3.16, 4.18 } },
+            { "RATIO al maximo: agarra mas rapido",  { { "ratio", 20 }, { "att", 20 }, { "rel", 707.1f } }, false, { 0.03, 0.05, 0.1, 0.3 }, { 2.40, 7.91, 11.48, 12.29 } },
+            { "RELEASE centro",                      { { "att", 20 }, { "rel", 707.1f } }, true,  { 0.05, 0.1, 0.3, 0.7 },           { 4.64, 3.89, 1.69, 0.26 } },
+            { "RELEASE al minimo",                   { { "att", 20 }, { "rel", 100 } },    true,  { 0.02, 0.05, 0.1 },               { 3.85, 1.38, 0.29 } },
+            { "RELEASE al maximo",                   { { "att", 20 }, { "rel", 5000 } },   true,  { 0.1, 0.3, 0.7, 1.0 },            { 4.51, 2.97, 1.09, 0.49 } } };
+        for (auto& c : cases)
+        {
+            const auto gr = trace (c.prm, c.t, c.rel); double worst = 0; juce::String info;
+            for (size_t i = 0; i < gr.size(); ++i) { worst = std::max (worst, std::abs (gr[i] - c.ref[i])); info << juce::String (c.t[i] * 1000, 0) << " ms " << juce::String (gr[i], 1) << "/" << juce::String (c.ref[i], 1) << "  "; }
+            report (c.name, worst < 2.0, info);
+        }
+    }
+    {
+        // sin memoria: un golpe corto y uno largo sueltan igual (como la referencia)
         auto residual = [] (double burst)
         {
             TopStrip3Processor p;
-            const int e = (int) (SR * (0.2 + burst));
-            auto g = [e] (int i) { return (float) ((i > (int) (SR * 0.2) && i < e ? dbuToAmp (16) : dbuToAmp (-14)) * std::sin (TWO_PI * 1000 * i / SR)); };
-            auto o = run (p, { { "comp_on", 1 }, { "thr", 0 }, { "ratio", 4 }, { "att", 10 }, { "rel", 500 } }, g, g, 0.2 + burst + 1.0);
-            const int a = e + p.getLatencySamples() + (int) (SR * 0.35);
-            return db (tone (o.getReadPointer (0) + a, (int) (SR * 0.05), 1000)) - db (dbuToAmp (-14));
+            const int e = (int) (SR * (1.0 + burst));
+            auto g = [e] (int i) { return (float) ((i > (int) (SR * 1.0) && i < e ? 0.5 : 0.0316) * std::sin (TWO_PI * 1000 * i / SR)); };
+            auto o = run (p, { { "comp_on", 1 }, { "ratio", 4 }, { "att", 20 }, { "rel", 707.1f } }, g, g, 1.0 + burst + 1.0);
+            const int a = e + p.getLatencySamples() + (int) (SR * 0.2);
+            return db (tone (o.getReadPointer (0) + a, (int) (SR * 0.02), 1000)) - db (0.0316);
         };
-        const double sh = residual (0.15), lg = residual (2.5);
-        report ("RELEASE con memoria (frase corta vs larga)", lg < sh - 1.0 && sh > -6, juce::String::formatted ("350 ms despues: corta %+.1f dB, larga %+.1f dB", sh, lg));
+        const double sh = residual (0.5), lg = residual (5.0);
+        report ("RELEASE igual tras golpe corto y largo (ref)", std::abs (sh - lg) < 0.5, juce::String::formatted ("200 ms despues: corto %+.2f, largo %+.2f dB", sh, lg));
+        // el sidechain comprime menos los graves (ref a -12 dBFS: 60 Hz 1.46, 1 kHz 2.95 dB)
+        const Params c { { "comp_on", 1 }, { "ratio", 4 }, { "att", 20 }, { "rel", 707.1f } };
+        const double g60 = -gainAt (c, 60, 0.25, 2.5), g1k = -gainAt (c, 1000, 0.25, 2.5);
+        report ("Graves comprimen menos (ref 60 Hz 1.5, 1 kHz 3.0)", std::abs (g60 - 1.46 - 0.17) < 0.8 && std::abs (g1k - 2.95 - 0.17) < 0.8,
+                juce::String::formatted ("60 Hz %.2f  1 kHz %.2f dB", g60 - 0.17, g1k - 0.17));
     }
     {
         // SC > MIDS: los medios solo en el sidechain = de-esser
@@ -304,7 +339,7 @@ int main (int argc, char** argv)
         const double s6k = gainAt (d, 5500, dbuToAmp (2)), s200 = gainAt (d, 200, dbuToAmp (2));
         auto lin = d; lin[0].second = 0;
         const double path = gainAt (lin, 5500, dbuToAmp (-20)) - s737c::preGainDb (0, 0.0, false, false);
-        report ("SC > MIDS: de-esser, medios fuera del audio", s6k < s200 - 6 && std::abs (path) < 0.1,
+        report ("SC > MIDS: de-esser, medios fuera del audio", s6k < s200 - 4 && std::abs (path) < 0.1,
                 juce::String::formatted ("5.5 kHz %+.1f dB, 200 Hz %+.1f dB, camino de audio %+.2f dB", s6k, s200, path));
     }
     {
@@ -319,7 +354,7 @@ int main (int argc, char** argv)
         TopStrip3Processor p;
         auto o = run (p, { { "comp_on", 1 }, { "thr", 0 }, { "ratio", 4 } }, sine (1000, dbuToAmp (16)), sine (700, dbuToAmp (-14)), 1.2);
         const double r = level (o, 700, 0.6, 1.1, 1) - db (dbuToAmp (-14));
-        report ("Enlace estereo (L fuerte baja tambien R)", r < -6, juce::String::formatted ("R %+.1f dB", r));
+        report ("Enlace estereo (L fuerte baja tambien R)", r < -4, juce::String::formatted ("R %+.1f dB", r));
     }
 
     std::printf ("== V3.2: EQ IGUAL A LA REFERENCIA MEDIDA ==\n");
@@ -479,8 +514,8 @@ int main (int argc, char** argv)
         for (int i = 0; i < p.getNumPrograms(); ++i)
         {
             p.setCurrentProgram (i);
-            auto o = run (p, {}, sine (220, 0.35), sine (220, 0.35), 0.6);
-            const float pk = o.getMagnitude (0, (int) (SR * 0.2), (int) (SR * 0.4));
+            auto o = run (p, {}, sine (220, 0.35), sine (220, 0.35), 1.0);         // V3.2: el opto espera antes de agarrar: se mide ya asentado
+            const float pk = o.getMagnitude (0, (int) (SR * 0.6), (int) (SR * 0.3));
             const double pkDb = db (pk);
             if (! std::isfinite (pkDb) || pkDb > -2.0 || pkDb < -16.0) ok = false;
             info << juce::String (pkDb, 1) << " ";

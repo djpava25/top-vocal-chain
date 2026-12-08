@@ -20,28 +20,29 @@ namespace
     struct Preset { const char* name; std::vector<std::pair<const char*, float>> v; };
     const std::vector<Preset>& stripPresets()
     {
-        // umbral relativo a 0 VU (-18 dBFS); ataque y release en ms, como en el panel
+        // umbral = numero de la perilla (V3.2: compresor de la referencia, con THRESHOLD 0 y RATIO 4 empieza en ~-20 dBFS);
+        // ataque y release en ms, como en el panel
         static const std::vector<Preset> p {
             { "Default", {} },
-            { "Voz Calida", { { "pre_gain", 4 }, { "comp_on", 1 }, { "thr", -2 }, { "ratio", 3 }, { "att", 20 }, { "rel", 600 }, { "eq_on", 1 },
+            { "Voz Calida", { { "pre_gain", 4 }, { "comp_on", 1 }, { "thr", -8 }, { "ratio", 3 }, { "att", 20 }, { "rel", 600 }, { "eq_on", 1 },
                               { "bass_gain", 3 }, { "bass_freq", 1 }, { "lm_gain", -2 }, { "lm_freq", 7 }, { "hm_gain", 2 }, { "hm_freq", 8 },
-                              { "tr_gain", 4 }, { "tr_freq", 1 }, { "out", 6 } } },
-            { "Voz Rap Presencia", { { "pre_gain", 6 }, { "comp_on", 1 }, { "thr", -3 }, { "ratio", 4 }, { "att", 8 }, { "rel", 350 }, { "out", 7 },
+                              { "tr_gain", 4 }, { "tr_freq", 1 }, { "out", 2 } } },
+            { "Voz Rap Presencia", { { "pre_gain", 6 }, { "comp_on", 1 }, { "thr", -6 }, { "ratio", 4 }, { "att", 8 }, { "rel", 350 }, { "out", 7 },
                                      { "eq_on", 1 }, { "hpf_on", 1 }, { "hpf", 100 }, { "lm_gain", -4 }, { "lm_freq", 8 },
                                      { "hm_gain", 4 }, { "hm_freq", 9 }, { "tr_gain", 5 }, { "tr_freq", 1 } } },
-            { "Voz Aire (Pop)", { { "comp_on", 1 }, { "thr", 0 }, { "ratio", 2.5f }, { "att", 25 }, { "rel", 800 }, { "eq_on", 1 },
+            { "Voz Aire (Pop)", { { "comp_on", 1 }, { "thr", -10 }, { "ratio", 2.5f }, { "att", 25 }, { "rel", 800 }, { "eq_on", 1 },
                                   { "hpf_on", 1 }, { "hpf", 80 }, { "tr_gain", 8 }, { "tr_freq", 3 }, { "hm_gain", 1.5f }, { "hm_freq", 7 }, { "out", 4 } } },
-            { "De-Esser (SC Mids)", { { "comp_on", 1 }, { "sc_link", 1 }, { "eq_on", 1 }, { "thr", 6 }, { "ratio", 6 }, { "att", 2 }, { "rel", 150 },
+            { "De-Esser (SC Mids)", { { "comp_on", 1 }, { "sc_link", 1 }, { "eq_on", 1 }, { "thr", 4 }, { "ratio", 6 }, { "att", 2 }, { "rel", 150 },
                                       { "hm_gain", 12 }, { "hm_freq", 3 }, { "hm_x10", 1 }, { "hm_hiq", 1 } } },
-            { "Bass DI", { { "input", 1 }, { "pre_gain", 6 }, { "comp_on", 1 }, { "thr", -4 }, { "ratio", 4 }, { "att", 15 }, { "rel", 500 }, { "out", 3 },
+            { "Bass DI", { { "input", 1 }, { "pre_gain", 6 }, { "comp_on", 1 }, { "thr", -8 }, { "ratio", 4 }, { "att", 15 }, { "rel", 500 }, { "out", -3 },
                            { "eq_on", 1 }, { "bass_gain", 6 }, { "bass_freq", 2 }, { "lm_gain", -3 }, { "lm_freq", 7 }, { "hm_gain", 3 }, { "hm_freq", 4 } } },
-            { "Guitarra Acustica", { { "hpf_on", 1 }, { "hpf", 80 }, { "comp_on", 1 }, { "thr", 2 }, { "ratio", 2 }, { "att", 30 }, { "rel", 700 },
+            { "Guitarra Acustica", { { "hpf_on", 1 }, { "hpf", 80 }, { "comp_on", 1 }, { "thr", -12 }, { "ratio", 2 }, { "att", 30 }, { "rel", 700 },
                                      { "eq_on", 1 }, { "lm_gain", -3 }, { "lm_freq", 8 }, { "tr_gain", 5 }, { "tr_freq", 1 }, { "out", 4 } } },
             // V3.2: MIC tiene la escala exterior (mucha mas ganancia): MIC +18 dB y salida -18 = mismo volumen, con el 2do armonico
             { "Color de Valvula", { { "input", 2 }, { "pre_gain", 3 }, { "out", -18 } } },
             { "Valvula Caliente (High Gain)", { { "input", 2 }, { "high_gain", 1 }, { "pre_gain", -18.5f }, { "out", -3 }, { "comp_on", 1 },
-                                                { "thr", 0 }, { "ratio", 3 }, { "att", 20 }, { "rel", 600 } } },
-            { "Bombo Peso Sub", { { "comp_on", 1 }, { "thr", -2 }, { "ratio", 4 }, { "att", 30 }, { "rel", 300 }, { "eq_on", 1 },
+                                                { "thr", -6 }, { "ratio", 3 }, { "att", 20 }, { "rel", 600 } } },
+            { "Bombo Peso Sub", { { "comp_on", 1 }, { "thr", -6 }, { "ratio", 4 }, { "att", 30 }, { "rel", 300 }, { "eq_on", 1 },
                                   { "bass_gain", 8 }, { "bass_freq", 0 }, { "lm_gain", -5 }, { "lm_freq", 9 }, { "hm_gain", 4 }, { "hm_freq", 4 }, { "out", 5 } } },
         };
         return p;
@@ -117,7 +118,7 @@ TopStrip3Processor::TopStrip3Processor()
     os.setUsingIntegerLatency (true);
     for (int m = 0; m < 3; ++m)
         for (int h = 0; h < 2; ++h) { const auto pc = s737c::preCurve (m, h == 1); preTab[m][h].build ([pc] (double u) { return s737c::preShape (pc, u); }); }
-    compTab.build (s737c::compChar()); outTab.build ([] (double u) { return s737c::outShape (u); });
+    compTab.build ([] (double u) { return s737c::compShape (u); }); outTab.build ([] (double u) { return s737c::outShape (u); });
 }
 
 bool TopStrip3Processor::isBusesLayoutSupported (const BusesLayout& l) const
