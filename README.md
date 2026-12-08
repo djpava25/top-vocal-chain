@@ -560,7 +560,27 @@ Plugin aparte (V1 y V2 se conservan). Mismo sonido que la V2 (respuesta calibrad
 **Novedades 3.1**
 
 - **Presets propios**: en el menú de presets, *Guardar como preset nuevo...* (con nombre), *Guardar cambios* y *Borrar*. Se guardan como archivos en `Documentos/AnalogHM/Top Strip 737 V3/Presets` (se pueden copiar a otra computadora o compartir) y aparecen en **MIS PRESETS**. Las flechas recorren los de fábrica y los tuyos. El proyecto recuerda qué preset propio estaba puesto.
-- **MIC con válvulas empujadas**: en el aparato el micrófono entra por un trafo elevador y las dos etapas de triodo trabajan con mucha más ganancia y casi sin realimentación. Ahora MIC suena distinto de LINE: 2do armónico que crece con el nivel (~1 % a 0 VU frente a 0.025 % en LINE, ~2.5 % a +20 dBu), la fuente cede un poco en los picos (~1 dB a +20 dBu, ataque 3 ms, 150 ms) y el trafo da más peso en graves a nivel alto. Por debajo de 0 VU la respuesta sigue igual a las capturas del aparato. LINE e INSTRUMENT no cambian.
+- **MIC con válvulas empujadas** (3.1, reemplazado en 3.2 por la versión medida de abajo).
+
+**Novedades 3.2: preamp ajustado a una referencia medida**
+
+Se midieron 5 renders de un archivo de prueba (tonos de 100 Hz y 1 kHz de -36 a 0 dBFS, barrido, ruido rosa, ráfagas e IMD) con el preamp solo (sin EQ ni compresor), y el preamp se ajustó para dar lo mismo:
+
+| Ajuste | Referencia | Top Strip 737 V3 |
+|---|---|---|
+| LINE -13 / 0 / +9 | -12.89 / -0.17 / +8.51 dB | igual (±0.01 dB) |
+| MIC en el centro / al máximo | +13.48 / +29.6 dB | +13.50 / +29.50 dB |
+| LINE + HIGH GAIN en el centro | +29.85 dB | +29.82 dB |
+| Respuesta LINE / MIC | plana / -0.45 dB en 10 kHz, -1.42 en 20 kHz | igual (±0.1 dB) |
+| 2º y 3º armónico, tonos de -36 a -6 dBFS antes del recorte | medidos | error máx 0.2 dB (2º) y 1.2 dB (3º) |
+| Recorte (LINE + HIGH GAIN a -12 dBFS) | +14.11 dBFS, 3º -13.5 dB | +14.13 dBFS, 3º -14.0 dB |
+
+- **LINE**: casi solo 2º armónico (2º = nivel de salida - 58.4 dB; en +9 con 0 dBFS: 0.32 % THD).
+- **MIC** usa la escala exterior del panel (2 a 45): mucha más ganancia que LINE y 2.9 veces más 2º armónico (2º = salida - 49.2 dB, el 3º crece 2 dB por dB). Paso bajo suave (31 kHz).
+- **HIGH GAIN**: +30 dB en LINE, con el color de MIC. En MIC e INSTRUMENT queda en +18 dB hasta medirlo.
+- **PAD -20** (nuevo, en el lugar del +48v decorativo): baja 20 dB la entrada de MIC para fuentes fuertes.
+- El color es igual en graves y agudos y no hay "fuente que cede": la distorsión depende solo del nivel de salida. Recorte de salida en +11.9 dBFS (duro arriba, suave abajo), sin aliasing (-90 dB con 20 dB de recorte, 8x + ADAA).
+- Los presets con MIC se reajustaron para mantener el volumen. Medido con `tests/TopStrip3Test.cpp` (todas OK); `TopStrip3Test --render` pasa un archivo por el plugin para comparar.
 
 > Top Strip 737 es una emulación con diseño y textos propios (marca "TOP STRIP" / "Dj Pava Hm Music"). No está afiliado a Avalon Design ni a Universal Audio; no se usan sus nombres, logotipos ni archivos.
 
