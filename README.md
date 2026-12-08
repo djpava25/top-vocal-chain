@@ -582,6 +582,16 @@ Se midieron 5 renders de un archivo de prueba (tonos de 100 Hz y 1 kHz de -36 a 
 - El color es igual en graves y agudos y no hay "fuente que cede": la distorsión depende solo del nivel de salida. Recorte de salida en +11.9 dBFS (duro arriba, suave abajo), sin aliasing (-90 dB con 20 dB de recorte, 8x + ADAA).
 - Los presets con MIC se reajustaron para mantener el volumen. Medido con `tests/TopStrip3Test.cpp` (todas OK); `TopStrip3Test --render` pasa un archivo por el plugin para comparar.
 
+**EQ ajustado a la misma referencia** (9 renders, una perilla cada vez):
+
+| Banda | Cómo es en la referencia | Error del Top |
+|---|---|---|
+| BASS | shelf muy ancho: en 60 Hz +12 sube +14.8 dB abajo y todavía +2.9 dB en 1 kHz; al máximo +20.3 dB; bajar -12 en 150 Hz da -11.35 dB | < 0.2 dB |
+| TREBLE | shelf muy ancho: en 15 kHz +12 empieza a subir desde ~1 kHz (+3.5 dB en 2 kHz, +14.1 dB en 20 kHz) | < 0.45 dB |
+| LOW / HIGH MID | campanas anchas (Q 0.245) y HI-Q (Q 0.50); +12 en la perilla da +13.3 dB | < 1.4 dB (la frecuencia de la referencia se puso a mano) |
+
+Subir y bajar los shelves no es simétrico, igual que en la referencia. LOW MID sin HI-Q usa la misma campana que HIGH MID hasta volver a medirlo.
+
 > Top Strip 737 es una emulación con diseño y textos propios (marca "TOP STRIP" / "Dj Pava Hm Music"). No está afiliado a Avalon Design ni a Universal Audio; no se usan sus nombres, logotipos ni archivos.
 
 ---
