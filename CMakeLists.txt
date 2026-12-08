@@ -681,6 +681,37 @@ target_link_libraries(Top73
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP 73 V2: el Top 73 ajustado a una referencia medida (ganancia como el equipo, limpio hasta el recorte, EQ medido).
+# Plugin aparte: el Top 73 original no cambia (los proyectos viejos suenan igual).
+# ---------------------------------------------------------------------------
+juce_add_plugin(Top73V2
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.top73v2"
+    PRODUCT_NAME                "Top 73 V2"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 T73b
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx EQ
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(Top73V2 PRIVATE
+    Top73V2/Source/Top73Processor.cpp
+    Top73V2/Source/Top73Editor.cpp
+)
+target_include_directories(Top73V2 PRIVATE Source Top73V2/Source)
+target_compile_definitions(Top73V2 PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(Top73V2
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Top VoxStrips (antes 6961P): canal de voz a valvulas (preamp + opto 3:1 + EQ pasivo + de-esser)
 # ---------------------------------------------------------------------------
 juce_add_plugin(P6961
@@ -1207,6 +1238,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(Top73Test PRIVATE Source Top73/Source)
     target_compile_definitions(Top73Test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top 73")
     target_link_libraries(Top73Test PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(Top73V2Test PRODUCT_NAME "Top73V2Test")
+    target_sources(Top73V2Test PRIVATE tests/Top73V2Test.cpp Top73V2/Source/Top73Processor.cpp Top73V2/Source/Top73Editor.cpp)
+    target_include_directories(Top73V2Test PRIVATE Source Top73V2/Source)
+    target_compile_definitions(Top73V2Test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top 73 V2")
+    target_link_libraries(Top73V2Test PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(VbxTest PRODUCT_NAME "VbxTest")
     target_sources(VbxTest PRIVATE tests/VbxTest.cpp P6961/Source/VbxProcessor.cpp P6961/Source/VbxEditor.cpp)
     target_include_directories(VbxTest PRIVATE Source P6961/Source)

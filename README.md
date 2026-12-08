@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y cuatro plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
+Este repositorio contiene **treinta y cinco plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
 
 ---
 
@@ -913,6 +913,18 @@ Preamp + EQ clase A con transformadores (estilo 1073). **Panel vertical de módu
 - **Transformador de salida con entrehierro (estilo LO1166)**: flujo magnético con histéresis tipo Rayleigh (da peso en graves también a nivel normal: 0.04% en 20 Hz a -18 dBFS), saturación cúbica y un término par por la corriente continua de la etapa clase A. 0.39% en 20 Hz a +20 dBu.
 - **Respuesta**: ±0.5 dB de 20 Hz a 20 kHz y -3 dB en 40 kHz (spec), leve rebote en graves por el transformador. A ganancia alta se mantiene lo medido por impulso en un 1073 vintage: resonancia en ~13 Hz y agudos que se abren (+5.6 dB en 20 kHz en MIC 80).
 - **Perilla roja**: MIC 20-80 y LINE -20 a +10, en pasos de 5 dB. **AUTO** compensa el volumen para que solo cambie el color. **LEVEL**, medidor de LEDs (I/P u O/P), **POWER**, teclas **PHASE** y **EQL**, 11 presets. Sin aliasing al saturar fuerte (-117 dB).
+
+## Top 73 V2
+
+El Top 73 ajustado a una **referencia de software que eligió el usuario**, medida con archivos de prueba (barridos, ruido rosa, escalones de nivel). Mismo panel que el Top 73 con el título "TOP 73 V2". **Es un plugin aparte**: el Top 73 original no cambia y los proyectos viejos suenan igual.
+
+- **Perilla roja como en la referencia**: LINE -10 da +9.9 dB, LINE +10 da -10.2 dB y MIC 30 da +26.9 dB (error < 0.1 dB). Arranca en LINE 0 (ganancia unitaria).
+- **Limpio hasta el recorte**: casi sin 2º armónico y un piso de impares constante (~-81 dBFS) como la referencia. Los transformadores agregan 3º en graves (100 Hz a 0 dBFS: -58.5 dB, ref -58.8).
+- **Recorte asimétrico** cerca de +10 dBFS, igual que la referencia (MIC 30 con -12 dBFS: +11.5 dBFS, ref +11.4). Con antiderivada (ADAA) a 8x: sin aliasing (-117 dB).
+- **EQ medido**: agudos ±12 dB con error < 0.1 dB, graves < 0.9 dB, medios < 1.1 dB, HPF 80/300 < 0.15 dB. Con EQL dentro y todo plano colorea igual que la referencia (+0.7 dB en 1 kHz, -3.3 dB en 20 kHz).
+- **Respuesta**: LINE -1.4 dB en 20 Hz; MIC -1.6 dB en 20 Hz y un poco de brillo arriba.
+- **AUTO** y **3D** quedan como extras, apagados por defecto. Presets reajustados para la nueva ganancia.
+- Medido con `tests/Top73V2Test.cpp` (23 pruebas, todas OK). `Top73V2Test --renderp entrada.f32 salida.f32 [id=valor]` pasa un archivo por el plugin para comparar.
 
 ## Top VoxStrips (antes 6961P)
 

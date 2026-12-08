@@ -39,6 +39,9 @@ on:
       - 'Top73/**'
       - 'tests/Top73Test.cpp'
       - '.github/workflows/top73.yml'
+      - 'Top73V2/**'
+      - 'tests/Top73V2Test.cpp'
+      - '.github/workflows/top73v2.yml'
       - 'TopEQ/**'
       - 'tests/TopEqTest.cpp'
       - '.github/workflows/topeq.yml'
@@ -110,6 +113,7 @@ jobs:
           Copy-Item -Recurse "build/TopLocker_artefacts/Release/VST3/Top Locker.vst3" dist/
           Copy-Item -Recurse "build/TopEQ_artefacts/Release/VST3/Top EQ-1A.vst3" dist/
           Copy-Item -Recurse "build/Top73_artefacts/Release/VST3/Top 73.vst3" dist/
+          Copy-Item -Recurse "build/Top73V2_artefacts/Release/VST3/Top 73 V2.vst3" dist/
           Copy-Item -Recurse "build/P6961_artefacts/Release/VST3/Top VoxStrips.vst3" dist/
           Copy-Item -Recurse "build/Top3A_artefacts/Release/VST3/Top 3A.vst3" dist/
           Copy-Item -Recurse "build/Top76_artefacts/Release/VST3/Top 76.vst3" dist/
@@ -182,6 +186,8 @@ jobs:
           cp -R "build/TopEQ_artefacts/Release/AU/Top EQ-1A.component" dist/
           cp -R "build/Top73_artefacts/Release/VST3/Top 73.vst3" dist/
           cp -R "build/Top73_artefacts/Release/AU/Top 73.component" dist/
+          cp -R "build/Top73V2_artefacts/Release/VST3/Top 73 V2.vst3" dist/
+          cp -R "build/Top73V2_artefacts/Release/AU/Top 73 V2.component" dist/
           cp -R "build/P6961_artefacts/Release/VST3/Top VoxStrips.vst3" dist/
           cp -R "build/P6961_artefacts/Release/AU/Top VoxStrips.component" dist/
           cp -R "build/Top3A_artefacts/Release/VST3/Top 3A.vst3" dist/
