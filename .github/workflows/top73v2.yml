@@ -1,0 +1,19 @@
+# Top 73 V2: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top 73 V2
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Top73V2/**'
+      - 'tests/Top73V2Test.cpp'
+      - 'Source/Render3D.h'
+      - '.github/workflows/top73v2.yml'
+  workflow_dispatch:
+
+jobs:
+  top73v2:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: Top73V2
+      product: Top 73 V2
