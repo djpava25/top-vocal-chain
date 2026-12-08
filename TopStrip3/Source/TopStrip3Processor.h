@@ -84,8 +84,6 @@ private:
 
     struct Channel
     {
-        s737c::Transformer inT;
-        s737c::MicColor micColor;                   // V3.1: valvulas empujadas en MIC
         s737c::Tube pre, comp, out;
         s737c::OnePole hpf, bass, treble;
         s737c::Bq lm, hm, scLm, scHm;

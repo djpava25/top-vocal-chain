@@ -81,6 +81,34 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
 
+    // --render entrada.f32 salida.f32 [id=valor ...]: estereo intercalado float32 a 48 kHz (para comparar con mediciones)
+    if (argc > 3 && juce::String (argv[1]) == "--render")
+    {
+        juce::MemoryBlock mb; if (! juce::File (argv[2]).loadFileAsData (mb)) { std::printf ("no se pudo leer %s\n", argv[2]); return 1; }
+        const int len = (int) (mb.getSize() / 8); auto* src = static_cast<const float*> (mb.getData());
+        TopStrip3Processor p; Params prm; std::vector<std::string> keep;
+        for (int a = 4; a < argc; ++a)
+        {
+            auto kv = juce::StringArray::fromTokens (argv[a], "=", "");
+            if (kv.size() == 2) { keep.push_back (kv[0].toStdString()); prm.push_back ({ nullptr, kv[1].getFloatValue() }); }
+        }
+        for (size_t i = 0; i < prm.size(); ++i) prm[i].first = keep[i].c_str();
+        p.setPlayConfigDetails (2, 2, SR, 512); setParams (p, prm); p.prepareToPlay (SR, 512);
+        const int L = p.getLatencySamples();
+        std::vector<float> out ((size_t) len * 2, 0.0f); juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
+        for (int pos = 0; pos < len + L; pos += 512)
+        {
+            b.clear();
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) if (pos + i < len) b.setSample (c, i, src[(size_t) (pos + i) * 2 + (size_t) c]);
+            p.processBlock (b, m);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) { const int o = pos + i - L; if (o >= 0 && o < len) out[(size_t) o * 2 + (size_t) c] = b.getSample (c, i); }
+        }
+        juce::File f (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); f.deleteFile();
+        f.replaceWithData (out.data(), out.size() * sizeof (float));
+        std::printf ("render -> %s (latencia %d)\n", f.getFullPathName().toRawUTF8(), L);
+        return 0;
+    }
+
     if (argc > 2 && juce::String (argv[1]) == "--snapshot")
     {
         TopStrip3Processor p;
@@ -144,70 +172,50 @@ int main (int argc, char** argv)
         return 0;
     }
 
-    std::printf ("== PREAMP (2 x 6922, clase A) ==\n");
+    std::printf ("== PREAMP V3.2: IGUAL A LA REFERENCIA MEDIDA ==\n");
     {
-        // 1. +4 dBu (0 VU): unidad y valvula limpia
-        const auto o = run1 ({}, sine (1000, dbuToAmp (4)));
-        const double g = level (o, 1000) - db (dbuToAmp (4)), t = thdPct (o, 1000);
-        report ("+4 dBu (0 VU): ganancia unidad, THD baja", std::abs (g) < 0.1 && t > 0.01 && t < 0.05,
-                juce::String::formatted ("%+.3f dB  THD %.3f %%", g, t));
+        // ganancia (1 kHz, -36 dBFS) medida en los renders de la referencia
+        const double l13 = gainAt ({ { "pre_gain", -13 } }, 1000, 0.016), l0 = gainAt ({}, 1000, 0.016), l9 = gainAt ({ { "pre_gain", 9 } }, 1000, 0.016);
+        report ("LINE -13 / 0 / +9 (ref -12.89 / -0.17 / +8.51)", std::abs (l13 + 12.89) < 0.1 && std::abs (l0 + 0.17) < 0.05 && std::abs (l9 - 8.51) < 0.05,
+                juce::String::formatted ("%+.2f / %+.2f / %+.2f dB", l13, l0, l9));
+        const double m0 = gainAt ({ { "input", 2 } }, 1000, 0.016), m9 = gainAt ({ { "input", 2 }, { "pre_gain", 9 } }, 1000, 0.003);
+        report ("MIC centro / maximo (ref +13.48 / +29.6)", std::abs (m0 - 13.48) < 0.1 && std::abs (m9 - 29.6) < 0.3, juce::String::formatted ("%+.2f / %+.2f dB", m0, m9));
+        const double h0 = gainAt ({ { "high_gain", 1 } }, 1000, 0.016);
+        report ("LINE + HIGH GAIN en el centro (ref +29.85)", std::abs (h0 - 29.85) < 0.1, juce::String::formatted ("%+.2f dB", h0));
+        const double pm = gainAt ({ { "input", 2 }, { "pad", 1 } }, 1000, 0.016) - m0, pl = gainAt ({ { "pad", 1 } }, 1000, 0.016) - l0;
+        report ("PAD: -20 dB en MIC, nada en LINE", std::abs (pm + 20) < 0.05 && std::abs (pl) < 0.01, juce::String::formatted ("MIC %+.2f  LINE %+.2f dB", pm, pl));
     }
     {
-        // 2. THD 0.5 % justo antes del recorte (+29 dBu dentro del preamp)
-        const auto o = run1 ({ { "pre_gain", 7 }, { "out", -7 } }, sine (1000, dbuToAmp (22)));
-        const double t = thdPct (o, 1000);
-        report ("THD a +29 dBu (spec 0.5 % nominal)", t > 0.35 && t < 0.7, juce::String::formatted ("%.3f %%", t));
-    }
-    {
-        // 3. 2do armonico dominante (caracter de triodo)
-        const auto o = run1 ({ { "pre_gain", 4 } }, sine (1000, dbuToAmp (18)));
-        const double h2 = level (o, 2000) - level (o, 1000), h3 = level (o, 3000) - level (o, 1000);
-        report ("2do armonico dominante a +22 dBu", h2 > h3 + 3, juce::String::formatted ("H2 %.1f dB  H3 %.1f dB", h2, h3));
-    }
-    {
-        // 4. salida maxima: punto de 1 % THD alrededor de +30 dBu
-        double at1 = -1;
-        for (double lv = 24; lv <= 36; lv += 0.25)
+        // armonicos contra la referencia: { input, high_gain, pre_gain, nivel de entrada dBFS, H2, H3 } (H3 solo si es medible)
+        struct H { float in, hg, g, lv, h2, h3; };
+        const H ref[] { { 0, 0, 0, -12, -70.6f, -117.1f }, { 0, 0, 0, 0, -58.6f, -92.9f }, { 0, 0, 9, -12, -61.9f, -99.8f }, { 0, 0, 9, 0, -49.9f, -73.0f },
+                        { 2, 0, 0, -24, -59.7f, -97.4f }, { 2, 0, 0, -12, -47.7f, -73.7f }, { 2, 0, 0, -6, -41.8f, -61.7f },
+                        { 0, 1, 0, -36, -55.4f, -88.6f }, { 0, 1, 0, -24, -43.4f, -65.0f }, { 0, 1, 0, -18, -37.5f, -53.0f } };
+        double worst = 0; juce::String at;
+        for (auto& r : ref)
         {
-            const auto o = run1 ({ { "pre_gain", 9 } }, sine (1000, dbuToAmp (lv - 9)), 0.6);
-            if (thdPct (o, 1000, 0.3, 0.55) > 1.0) { at1 = level (o, 1000, 0.3, 0.55) + 22; break; }
+            const auto o = run1 ({ { "input", r.in }, { "high_gain", r.hg }, { "pre_gain", r.g } }, sine (1000, std::pow (10.0, r.lv / 20.0)));
+            const double f1 = level (o, 1000), e2 = std::abs (level (o, 2000) - f1 - r.h2), e3 = r.h3 > -100 ? std::abs (level (o, 3000) - f1 - r.h3) : 0.0;
+            if (std::max (e2, e3) > worst) { worst = std::max (e2, e3); at = juce::String::formatted ("(in %d hg %d g %+.0f, %+.0f dBFS)", (int) r.in, (int) r.hg, r.g, r.lv); }
         }
-        report ("Salida maxima (1 % THD) ~ +30 dBu", at1 > 29 && at1 < 32, juce::String::formatted ("%+.1f dBu", at1));
+        report ("Armonicos = referencia (10 puntos, H2 y H3)", worst < 1.5, juce::String::formatted ("error max %.2f dB ", worst) + at);
+        // igual en graves y agudos (sin trafos): MIC a -12 dBFS
+        const auto a = run1 ({ { "input", 2 } }, sine (100, 0.25)), c = run1 ({ { "input", 2 } }, sine (1000, 0.25));
+        const double d = (level (a, 200) - level (a, 100)) - (level (c, 2000) - level (c, 1000));
+        report ("Mismo color en 100 Hz y 1 kHz (ref)", std::abs (d) < 0.5, juce::String::formatted ("H2 100 Hz - H2 1 kHz %+.2f dB", d));
+        // recorte de salida: LINE + HIGH GAIN a -12 dBFS (ref: fundamental +14.11 dBFS, H3 -13.5 dB)
+        const auto k = run1 ({ { "high_gain", 1 } }, sine (1000, 0.25));
+        const double kf = level (k, 1000), k3 = level (k, 3000) - kf;
+        report ("Recorte de salida (ref +14.11 dBFS, H3 -13.5)", std::abs (kf - 14.11) < 0.4 && std::abs (k3 + 13.5) < 2.0, juce::String::formatted ("%+.2f dBFS, H3 %.1f dB", kf, k3));
     }
     {
-        // 5. ganancia del preamp y HIGH GAIN (+8 LINE, +18 MIC / INSTRUMENT)
-        const double gmax = gainAt ({ { "pre_gain", 9 } }, 1000, 0.01), gmin = gainAt ({ { "pre_gain", -28 } }, 1000, 0.3);
-        const double hgl = gainAt ({ { "high_gain", 1 } }, 1000, 0.003), hgm = gainAt ({ { "high_gain", 1 }, { "input", 2 } }, 1000, 0.003);
-        const double hgi = gainAt ({ { "high_gain", 1 }, { "input", 1 } }, 1000, 0.003);
-        report ("PREAMP GAIN -28..+9 / HIGH GAIN 8 y 18 dB",
-                std::abs (gmax - 9) < 0.1 && std::abs (gmin + 28) < 0.1 && std::abs (hgl - 8) < 0.1 && std::abs (hgm - 18) < 0.1 && std::abs (hgi - 18) < 0.1,
-                juce::String::formatted ("%+.2f / %+.2f / LINE %+.2f  MIC %+.2f  INST %+.2f dB", gmax, gmin, hgl, hgm, hgi));
-    }
-    {
-        // 6. MIC = trafo de entrada (3er armonico en graves a nivel alto), mismo nivel a 1 kHz
-        auto h3 = [] (int mode) { const auto o = run1 ({ { "input", (float) mode } }, sine (30, dbuToAmp (20)), 1.6);
-                                  return level (o, 90, 0.6, 1.5) - level (o, 30, 0.6, 1.5); };
-        const double l = h3 (0), m = h3 (2);
-        const double g = gainAt ({ { "input", 2 } }, 1000, dbuToAmp (4));
-        report ("MIC: trafo satura graves, 1 kHz igual", m > l + 6 && std::abs (g) < 0.1,
-                juce::String::formatted ("H3 a 30 Hz %.1f -> %.1f dB, 1 kHz %+.2f dB", l, m, g));
-        // INSTRUMENT (Hi-Z): mas pares
-        auto h2 = [] (int mode) { const auto o = run1 ({ { "input", (float) mode } }, sine (1000, dbuToAmp (20)));
-                                  return level (o, 2000) - level (o, 1000); };
-        const double hl = h2 (0), hi = h2 (1), hh = [] { const auto o = run1 ({ { "high_gain", 1 }, { "pre_gain", -8 } }, sine (1000, dbuToAmp (20)));
-                                                         return level (o, 2000) - level (o, 1000); }();
-        report ("INSTRUMENT y HIGH GAIN: mas 2do armonico", hi > hl + 1.5 && hh > hl + 3,
-                juce::String::formatted ("H2 LINE %.1f  INST %.1f  HIGH GAIN %.1f dB", hl, hi, hh));
-    }
-    {
-        // 7. respuesta plana 10 Hz - 20 kHz (spec 10 Hz - 40 kHz +-0.2 dB)
-        double worst = 0; juce::String info;
-        for (double f : { 10.0, 20.0, 100.0, 1000.0, 10000.0, 20000.0 })
-        {
-            const double g = gainAt ({}, f, dbuToAmp (4), f < 50 ? 2.0 : 1.0);
-            worst = std::max (worst, std::abs (g)); info << juce::String (f, 0) << " Hz " << juce::String (g, 2) << "  ";
-        }
-        report ("Respuesta 10 Hz - 20 kHz +-0.2 dB", worst < 0.2, info);
+        // respuesta: LINE plana; MIC y LINE + HIGH GAIN con el paso bajo de la referencia (-0.45 en 10 kHz, -1.42 en 20 kHz)
+        double worst = 0;
+        for (double f : { 20.0, 100.0, 10000.0, 20000.0 }) worst = std::max (worst, std::abs (gainAt ({}, f, 0.016, f < 50 ? 2.0 : 1.0) - gainAt ({}, 1000, 0.016)));
+        const double m1 = gainAt ({ { "input", 2 } }, 1000, 0.016), m10 = gainAt ({ { "input", 2 } }, 10000, 0.016) - m1, m20 = gainAt ({ { "input", 2 } }, 20000, 0.016) - m1;
+        const double mlo = gainAt ({ { "input", 2 } }, 20, 0.016, 2.0) - m1;
+        report ("Respuesta LINE plana / MIC como la referencia", worst < 0.06 && std::abs (m10 + 0.45) < 0.1 && std::abs (m20 + 1.42) < 0.15 && std::abs (mlo + 0.17) < 0.1,
+                juce::String::formatted ("LINE +-%.2f | MIC 20 Hz %+.2f, 10k %+.2f, 20k %+.2f dB", worst, mlo, m10, m20));
     }
 
     std::printf ("== PASA ALTOS (6 dB/oct, 30-140 Hz) ==\n");
@@ -240,14 +248,14 @@ int main (int argc, char** argv)
         {
             TopStrip3Processor ref; auto prm = cs.prm; prm.push_back ({ "eq_on", 1 }); setParams (ref, prm);
             const double want = ref.eqResponseDb (cs.f);
-            const double got = gainAt (prm, cs.f, dbuToAmp (-12), cs.f < 50 ? 2.4 : 1.0);
+            const double got = gainAt (prm, cs.f, dbuToAmp (-12), cs.f < 50 ? 2.4 : 1.0) - s737c::preGainDb (0, 0.0, false, false);   // V3.2: LINE en 0 = -0.17 dB
             report (cs.name, std::abs (got - want) < 0.25, juce::String::formatted ("medido %+.2f dB, circuito %+.2f dB", got, want));
         }
         TopStrip3Processor a; setParams (a, { { "eq_on", 1 }, { "hm_gain", 12 }, { "hm_freq", 8 } });
         TopStrip3Processor b; setParams (b, { { "eq_on", 1 }, { "hm_gain", 12 }, { "hm_freq", 8 }, { "hm_hiq", 1 } });
         report ("HI-Q estrecha la campana (Q 0.2 -> 0.85)", a.eqResponseDb (500) > b.eqResponseDb (500) + 6,
                 juce::String::formatted ("a 500 Hz (centro 2 kHz): ancho %+.1f  HI-Q %+.1f dB", a.eqResponseDb (500), b.eqResponseDb (500)));
-        const double off = gainAt ({ { "bass_gain", 12 }, { "tr_gain", 12 } }, 60, 0.05);
+        const double off = gainAt ({ { "bass_gain", 12 }, { "tr_gain", 12 } }, 60, 0.05) - s737c::preGainDb (0, 0.0, false, false);
         report ("EQUALIZER fuera = sin efecto", std::abs (off) < 0.05, juce::String::formatted ("%+.3f dB", off));
     }
 
@@ -295,7 +303,7 @@ int main (int argc, char** argv)
                          { "hm_gain", 12 }, { "hm_freq", 3 }, { "hm_x10", 1 }, { "hm_hiq", 1 } };
         const double s6k = gainAt (d, 5500, dbuToAmp (2)), s200 = gainAt (d, 200, dbuToAmp (2));
         auto lin = d; lin[0].second = 0;
-        const double path = gainAt (lin, 5500, dbuToAmp (-20));
+        const double path = gainAt (lin, 5500, dbuToAmp (-20)) - s737c::preGainDb (0, 0.0, false, false);
         report ("SC > MIDS: de-esser, medios fuera del audio", s6k < s200 - 6 && std::abs (path) < 0.1,
                 juce::String::formatted ("5.5 kHz %+.1f dB, 200 Hz %+.1f dB, camino de audio %+.2f dB", s6k, s200, path));
     }
@@ -318,22 +326,17 @@ int main (int argc, char** argv)
     {
         // valores derivados de las capturas (dB relativos a 1 kHz, promedio de 1/6 de octava, divididos por la captura LINE plana)
         const double F[] { 20, 30, 50, 100, 200, 500, 2000, 5000, 10000, 15000, 18000 };
-        const double ir1[] { -8.98, -6.07, -3.17, -1.07, -0.31, -0.05, -0.01, -0.32, -1.29, -2.52, -3.27 };   // MIC (filtro ~52 Hz)
-        const double ir3[] { -8.68, -5.73, -2.82, -0.69, 0.08, 0.31, -2.11, -6.91, -11.35, -14.04, -15.09 }; // MIC + COMP + EQ
+        // (las capturas de MIC ya no aplican: en V3.2 MIC sigue a la referencia medida, ver arriba)
         const double ir5[] { -4.05, -3.71, -3.46, -3.23, -2.79, -1.54, 1.40, 2.69, 5.24, 6.63, 6.92 };     // LINE + EQ
         const double ir8[] { -0.08, -0.02, -0.01, 0.02, 0.01, 0.01, -0.03, -0.23, -0.87, -1.77, -2.38 };   // INSTRUMENT HIGH GAIN
         const double ir9[] { -13.07, -9.76, -6.62, -4.25, -3.04, -1.57, 1.40, 2.65, 5.05, 6.19, 6.29 };    // INSTRUMENT + EQ
         // ajustes del panel encontrados por busqueda sobre las capturas
         const Params eqA { { "eq_on", 1 }, { "bass_gain", -8.6f }, { "bass_freq", 0 }, { "tr_gain", 7.7f }, { "tr_freq", 0 },
                            { "lm_gain", -4.2f }, { "lm_freq", 4 }, { "hm_gain", -0.7f }, { "hm_freq", 3 }, { "hm_hiq", 1 } };
-        const Params eqB { { "eq_on", 1 }, { "comp_on", 1 }, { "thr", 20 }, { "bass_gain", -0.2f }, { "bass_freq", 0 }, { "tr_gain", -5.6f }, { "tr_freq", 0 },
-                           { "lm_gain", 0.5f }, { "lm_freq", 4 }, { "lm_x10", 1 }, { "lm_hiq", 1 }, { "hm_gain", -7.9f }, { "hm_freq", 7 }, { "hm_x10", 1 } };
         auto join = [] (Params a, const Params& b) { a.insert (a.end(), b.begin(), b.end()); return a; };
         const Params hpf52 { { "hpf_on", 1 }, { "hpf", 52.2f } };
         struct Cap { const char* name; Params prm; const double* t; };
         const std::vector<Cap> caps {
-            { "Impulso 1: MIC (filtro 52 Hz)", join ({ { "input", 2 } }, hpf52), ir1 },
-            { "Impulso 3: MIC + COMP + EQ", join (join ({ { "input", 2 } }, hpf52), eqB), ir3 },
             { "Impulso 5: LINE + EQ", eqA, ir5 },
             { "Impulso 8: INSTRUMENT HIGH GAIN", { { "input", 1 }, { "high_gain", 1 }, { "pre_gain", -18 } }, ir8 },
             { "Impulso 9: INSTRUMENT + EQ (filtro 52 Hz)", join (join ({ { "input", 1 } }, hpf52), eqA), ir9 },
@@ -364,24 +367,6 @@ int main (int argc, char** argv)
                 juce::String::formatted ("50%%: 18 kHz %+.3f dB | comp 100%% %+.1f, 50%% %+.1f, 0%% %+.2f dB", a, g100, g50, g0));
     }
 
-    std::printf ("== V3.1: MIC CON VALVULAS EMPUJADAS ==\n");
-    {
-        // a 0 VU (+4 dBu) MIC ya se oye: 2do armonico claro (LINE sigue limpio)
-        const auto ol = run1 ({}, sine (1000, dbuToAmp (4))), om = run1 ({ { "input", 2 } }, sine (1000, dbuToAmp (4)));
-        const double tl = thdPct (ol, 1000), tm = thdPct (om, 1000);
-        const double h2 = level (om, 2000) - level (om, 1000), h3 = level (om, 3000) - level (om, 1000);
-        report ("MIC a 0 VU: color de valvula (THD vs LINE)", tm > 0.5 && tm > 5.0 * tl && tm < 2.5,
-                juce::String::formatted ("LINE %.3f %%  MIC %.2f %%", tl, tm));
-        report ("MIC: manda el 2do armonico", h2 > h3 + 10, juce::String::formatted ("H2 %.1f dB  H3 %.1f dB", h2, h3));
-        // mientras mas fuerte, mas color y la fuente cede un poco en los picos
-        const auto om2 = run1 ({ { "input", 2 } }, sine (1000, dbuToAmp (20))), ol2 = run1 ({}, sine (1000, dbuToAmp (20)));
-        const double tm2 = thdPct (om2, 1000), sag = level (om2, 1000) - level (ol2, 1000);
-        report ("MIC a +20 dBu: mas color y compresion suave", tm2 > tm * 1.5 && tm2 < 6.0 && sag < -0.5 && sag > -3.0,
-                juce::String::formatted ("THD %.2f %%  nivel %+.2f dB vs LINE", tm2, sag));
-        // en voz baja la respuesta no cambia (sigue igual al aparato)
-        const double gl = gainAt ({}, 1000, dbuToAmp (-20)), gm = gainAt ({ { "input", 2 } }, 1000, dbuToAmp (-20));
-        report ("MIC en nivel bajo: misma ganancia que LINE", std::abs (gm - gl) < 0.05, juce::String::formatted ("%+.3f dB", gm - gl));
-    }
     std::printf ("== V3.1: PRESETS DEL USUARIO ==\n");
     {
         const juce::String name = "Prueba automatica 737";
@@ -441,11 +426,12 @@ int main (int argc, char** argv)
 
     std::printf ("== CALIDAD / SISTEMA ==\n");
     {
-        // aliasing con recorte fuerte (MIC + HIGH GAIN + GAIN al maximo), de 4 a 20 dB por encima del recorte
+        // aliasing con recorte fuerte (MIC + HIGH GAIN + GAIN al maximo), de 4 a 20 dB por encima del recorte de salida (+11.95 dBFS)
+        const double gMax = s737c::preGainDb (2, 9.0, true, false);
         double worst = -200;
         for (double over : { 4.0, 8.0, 13.0, 20.0 })
         {
-            const auto o = run1 ({ { "input", 2 }, { "high_gain", 1 }, { "pre_gain", 9 }, { "out", -30 } }, sine (7000, std::pow (10.0, (over - 19.0) / 20.0)));
+            const auto o = run1 ({ { "input", 2 }, { "high_gain", 1 }, { "pre_gain", 9 }, { "out", -30 } }, sine (7000, std::pow (10.0, (over + 11.95 - gMax) / 20.0)));
             const double f1 = level (o, 7000);
             for (double f = 300; f < 20000; f += 100)
             {

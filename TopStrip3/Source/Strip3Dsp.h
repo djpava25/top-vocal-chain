@@ -4,12 +4,14 @@
 #include <complex>
 #include <algorithm>
 #include <vector>
+#include <functional>
 
 // TOP STRIP 737: modelo del canal de valvulas clase A (preamp + compresor optico + EQ discreto)
 // calibrado con las especificaciones publicadas del hardware (hoja de datos y manual de operacion):
 //   - preamp: dos triodos 6922 en cascada con realimentacion minima, THD/IMD 0.5 % justo antes del recorte,
 //     salida maxima +30 dBu, respuesta 10 Hz - 40 kHz.  0 VU = +4 dBu.
-//   - HIGH GAIN: +8 dB en LINE, +18 dB en MIC / INSTRUMENT.  INPUT: LINE / INSTRUMENT (Hi-Z) / MIC (trafo).
+//   - INPUT: LINE / INSTRUMENT (Hi-Z) / MIC.  V3.2: ganancia, HIGH GAIN, PAD y color del preamp ajustados a la
+//     referencia de software que eligio el usuario (ver preGainDb, preCurve y outShape).
 //   - pasa altos variable 30-140 Hz, 6 dB/oct.
 //   - compresor optico pasivo (LED + LDR) con triodo de ganancia: umbral -30..+20, ratio 1:1..20:1,
 //     ataque 2-200 ms, release 100 ms - 5 s (dependiente del programa: la celda tiene memoria).
@@ -104,19 +106,39 @@ inline void setHpf (OnePole& p, double fs, double f) { p.setAnalog (1.0, 0.0, 1.
 inline void setLpf (OnePole& p, double fs, double f) { p.setAnalog (0.0, 2 * pi * f, 1.0, 2 * pi * f, fs, std::min (f, fs * 0.2)); }
 
 // ---------------------------------------------------------------------------------------------
-// V2: respuesta de cada entrada medida con los impulsos del aparato (9 capturas, 48 kHz), relativa a LINE.
-// Solo se guardan los numeros ajustados (polos de 1er orden, error rms 0.03 dB), nunca los archivos.
-//   MIC:        paso bajo 16.9 kHz (igual en ganancia alta y baja)
-//   INSTRUMENT: paso alto 3.2 Hz; paso bajo 21.1 kHz con HIGH GAIN, 46 kHz sin HIGH GAIN
-//   LINE:       plana (referencia)
-// Las capturas tambien confirman: pasa altos de 1er orden (6 dB/oct) y la forma del EQ (shelves de 1er orden con la
+// Respuesta de cada entrada.
+//   INSTRUMENT: medida con los impulsos del aparato (V2): paso alto 3.2 Hz; paso bajo 21.1 kHz con HIGH GAIN, 46 kHz sin el.
+//   V3.2: MIC y LINE + HIGH GAIN ajustados a la referencia de software que eligio el usuario (renders del archivo
+//   de prueba, medidos por funcion de transferencia): paso bajo de 1er orden en 31 kHz (-1.4 dB en 20 kHz) y paso
+//   alto en 3.9 Hz (-0.17 dB en 20 Hz). LINE: plana.
+// Las capturas del aparato tambien confirman: pasa altos de 1er orden (6 dB/oct) y la forma del EQ (shelves de 1er orden con la
 // mitad de la ganancia en la frecuencia del panel, campanas Q 0.2 / 0.85): 3 capturas con EQ, error rms 0.06-0.12 dB.
 struct InputVoicing { double lp = 0, hp = 0; };
 inline InputVoicing inputVoicing (int mode, bool highGain)
 {
-    if (mode == 2) return { 16900.0, 0.0 };
+    if (mode == 2 || (mode == 0 && highGain)) return { 31000.0, 3.9 };
     if (mode == 1) return { highGain ? 21100.0 : 46000.0, 3.2 };
     return {};
+}
+
+// V3.2: ganancia del preamp igual a la referencia medida (dB digitales, 1 kHz):
+//   LINE: la escala interior del panel (-28..+9); medido -12.89 en -13, -0.17 en 0, +8.51 en +9.
+//   MIC: la escala exterior del panel (2..45) menos 15.5 dB; medido +13.48 en el centro (29) y +29.6 al maximo (45).
+//   HIGH GAIN: +30.0 dB en LINE (medido). En MIC e INSTRUMENT se queda en +18 dB (manual del aparato) hasta medirlo.
+//   PAD: -20 dB en la entrada de MIC.
+inline double micLabel (double v)
+{
+    static const double lv[] { -28, -20, -14, -8, -4, 0, 2, 4, 6, 7.5, 9 };      // escala LINE (interior)
+    static const double mv[] {   2,  10,  16, 22, 26, 29, 32, 35, 38, 42, 45 };   // escala MIC (exterior), mismos angulos
+    if (v <= lv[0]) return mv[0];
+    for (int i = 1; i < 11; ++i) if (v <= lv[i]) return mv[i - 1] + (mv[i] - mv[i - 1]) * (v - lv[i - 1]) / (lv[i] - lv[i - 1]);
+    return mv[10];
+}
+inline double preGainDb (int mode, double knob, bool highGain, bool pad)
+{
+    if (mode == 2) return micLabel (knob) - 15.5 + (highGain ? 18.0 : 0.0) - (pad ? 20.0 : 0.0);
+    if (mode == 1) return knob + (highGain ? 18.0 : 0.0);
+    return knob * (knob <= 0.0 ? 12.72 / 13.0 : 8.68 / 9.0) - 0.17 + (highGain ? 30.0 : 0.0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -140,58 +162,10 @@ private:
     double n = 1, a1 = 0, x1 = 0, y1 = 0;
 };
 
-// trafo de entrada de microfono: saturacion por flujo (solo graves profundos a nivel alto)
-class Transformer
-{
-public:
-    void prepare (double fs, double fluxCorner, double amount) { a = std::exp (-2 * pi * fluxCorner / fs); k = amount; flux = 0; }
-    void reset() { flux = 0; }
-    inline double process (double v) noexcept { flux = a * flux + (1 - a) * v; return v - k * flux * flux * flux; }
-private:
-    double a = 0.999, k = 0, flux = 0;
-};
-
-// V3.1: MIC "empujado". En el equipo el microfono entra por un trafo elevador (850/2500 ohm, hasta +58 dB de ganancia)
-// y las dos etapas de triodo trabajan con mucha mas ganancia y casi sin realimentacion; LINE entra por una etapa
-// discreta clase A. Aqui MIC suma lo que se oye cuando las valvulas trabajan duro:
-//   - 2do armonico que crece con el nivel (|u|^1.5: ~1 % a 0 VU, ~3 % a +22 dBu), con un poco de 3ro
-//   - la fuente "cede" en los picos (sag): por encima de 0 VU comprime suave (~1.5 dB a +22 dBu), ataque 3 ms, 150 ms
-// Por debajo de 0 VU la respuesta lineal no cambia (sigue igual a las capturas del aparato).
-class MicColor
-{
-public:
-    void prepare (double fs) { atk = 1.0 - std::exp (-1.0 / (0.003 * fs)); rel = 1.0 - std::exp (-1.0 / (0.15 * fs)); dc.prepare (fs, 2.0); reset(); }
-    void reset() { env = 0; dc.reset(); }
-    inline double process (double x) noexcept
-    {
-        const double a = std::abs (x);
-        env += (a - env) * (a > env ? atk : rel);
-        const double u = x / (1.0 + kSag * std::max (0.0, env - e0));          // sag de la fuente arriba de 0 VU
-        const double au = std::abs (u);
-        const double even = kEven * au * std::sqrt (au) / (1.0 + 0.25 * au);     // pares que crecen con sqrt(nivel)
-        const double odd = kOdd * u * u * u / (1.0 + 2.0 * u * u);
-        return dc.process (u + even - odd);
-    }
-    static constexpr double e0 = 0.0501;                                         // 0 VU (+4 dBu) en unidades del modelo
-private:
-    static constexpr double kSag = 0.5, kEven = 0.10, kOdd = 0.05;
-    double atk = 0, rel = 0, env = 0;
-    CapHP dc;
-};
-
 // etapa de valvula clase A: y = u + a2 u^2 - a3 u^3 (2do armonico dominante) + recorte suave asimetrico
 struct TubeChar { double a2 = 0.0075, a3 = 0.0080, tp = 0.93, tn = 0.89, cp = 1.12, cn = 1.07; };
 
-inline TubeChar preChar (int inputMode, bool highGain)
-{
-    TubeChar c;                                         // dos 6922 en cascada, realimentacion minima
-    if (inputMode == 1) c.a2 *= 1.30;                   // INSTRUMENT: entrada Hi-Z, mas pares
-    if (inputMode == 2) c.a2 *= 1.15;                   // MIC: mas ganancia interna
-    if (highGain) { c.a2 *= 1.6; c.a3 *= 1.3; }         // HIGH GAIN: menos realimentacion
-    return c;
-}
 inline TubeChar compChar() { TubeChar c; c.a2 = 0.0030; c.a3 = 0.0030; c.tp = 1.05; c.tn = 1.00; c.cp = 1.25; c.cn = 1.20; return c; }  // triodo de ganancia del opto
-inline TubeChar outChar()  { TubeChar c; c.a2 = 0.0025; c.a3 = 0.0030; c.tp = 1.00; c.tn = 0.96; c.cp = 1.20; c.cn = 1.15; return c; }  // etapa de salida
 
 // curva estatica completa de la etapa: rejilla -> triodo (polinomio) -> recorte suave asimetrico
 inline double tubeCurve (const TubeChar& ch, double u) noexcept
@@ -201,23 +175,50 @@ inline double tubeCurve (const TubeChar& ch, double u) noexcept
     return y >= 0.0 ? softClip (y, ch.tp, ch.cp) : softClip (y, ch.tn, ch.cn);
 }
 
+// V3.2: el preamp y la salida, ajustados a la referencia medida (5 renders con tonos de -36 a 0 dBFS, 100 Hz y 1 kHz).
+// La distorsion depende solo del nivel de SALIDA y es igual en graves y agudos: un polinomio despues de la ganancia,
+// sin trafos que saturen ni fuente que ceda (las rafagas no bajan). En dBFS (1.0 = 0 dBFS):
+//   LINE:                  y = u - 0.0024 u^2 + 0.000088 u^3 + 0.0000043 u^5   (H2 = salida - 58.4 dB, casi sin 3ro)
+//   MIC / LINE+HIGH GAIN:  y = u + 0.0068 u^2 - 0.000562 u^3   (H2 = salida - 49.2 dB, H3 crece 2 dB por dB)
+//   salida: recorte asimetrico, duro arriba en +3.96 (+11.9 dBFS) y suave abajo (3.48 -> 4.52)
+// Error contra la referencia: fundamental <0.1 dB y H2/H3 <0.5 dB hasta el recorte; en el recorte fuerte 0.2 / 2 dB.
+struct PreCurve { double b2 = -0.0024, b3 = 0.000088, b5 = 0.0000043; };
+inline PreCurve preCurve (int mode, bool highGain)
+{
+    if (mode == 0 && ! highGain) return {};
+    return { 0.0068, -0.000562, 0.0 };                  // MIC, LINE + HIGH GAIN e INSTRUMENT
+}
+inline double preShape (const PreCurve& c, double uModel) noexcept
+{
+    double u = uModel / inScale;
+    u = softClip (u, 8.5, 9.5);                          // el polinomio es monotono hasta |9|: la rejilla deja de seguir antes
+    const double u2 = u * u;
+    return inScale * (u + c.b2 * u2 + c.b3 * u2 * u + c.b5 * u2 * u2 * u);
+}
+inline double outShape (double yModel) noexcept
+{
+    const double y = yModel / inScale;
+    return inScale * (y >= 0.0 ? softClip (y, 3.955, 3.967) : softClip (y, 3.478, 4.515));
+}
+
 // tabla de la antiderivada de la curva (para anti-aliasing por antiderivada, ADAA de 1er orden):
 // el recorte se integra de forma continua entre muestras, asi la saturacion fuerte no genera aliasing
 class CurveTable
 {
 public:
     static constexpr double X = 12.0, h = 1.0 / 256.0, invH = 256.0;
-    void build (const TubeChar& c)
+    void build (const TubeChar& c) { build ([c] (double u) { return tubeCurve (c, u); }); }
+    void build (std::function<double (double)> fn)
     {
-        ch = c;
+        fun = std::move (fn);
         n = (int) std::lround (2.0 * X / h);
         F.assign ((size_t) n + 1, 0.0); f.assign ((size_t) n + 1, 0.0);
-        f[0] = tubeCurve (ch, -X);
+        f[0] = fun (-X);
         double acc = 0.0;
         for (int i = 1; i <= n; ++i)
         {
             const double x0 = -X + (i - 1) * h;
-            const double fm = tubeCurve (ch, x0 + 0.5 * h), f1 = tubeCurve (ch, x0 + h);
+            const double fm = fun (x0 + 0.5 * h), f1 = fun (x0 + h);
             acc += h / 6.0 * (f[(size_t) i - 1] + 4.0 * fm + f1);           // Simpson
             F[(size_t) i] = acc; f[(size_t) i] = f1;
         }
@@ -232,16 +233,16 @@ public:
         const size_t k = (size_t) i;
         return (2 * t3 - 3 * t2 + 1) * F[k] + (t3 - 2 * t2 + t) * h * f[k] + (-2 * t3 + 3 * t2) * F[k + 1] + (t3 - t2) * h * f[k + 1];
     }
-    inline double curve (double x) const noexcept { return tubeCurve (ch, x); }
+    inline double curve (double x) const noexcept { return fun (x); }
 private:
-    TubeChar ch; int n = 0;
+    std::function<double (double)> fun; int n = 0;
     std::vector<double> F, f;
 };
 
 class Tube
 {
 public:
-    void prepare (double fs) { cap.prepare (fs, 1.0); reset(); }
+    void prepare (double fs, double capHz = 1.0) { useCap = capHz > 0.0; cap.prepare (fs, useCap ? capHz : 1.0); reset(); }
     void reset() { cap.reset(); x1 = 0; F1 = tab != nullptr ? tab->integral (0.0) : 0.0; }
     void set (const CurveTable* t) { tab = t; F1 = tab->integral (x1); }
     inline double process (double u) noexcept
@@ -249,11 +250,11 @@ public:
         const double Fu = tab->integral (u), dx = u - x1;
         const double y = std::abs (dx) > 1.0e-3 ? (Fu - F1) / dx : tab->curve (0.5 * (u + x1));
         x1 = u; F1 = Fu;
-        return cap.process (y);
+        return useCap ? cap.process (y) : y;
     }
 private:
     const CurveTable* tab = nullptr;
-    double x1 = 0, F1 = 0;
+    double x1 = 0, F1 = 0; bool useCap = true;
     CapHP cap;
 };
 

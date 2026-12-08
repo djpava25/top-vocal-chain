@@ -113,7 +113,7 @@ private:
     void stepPreset (int dir);
     TopStrip3Processor& proc;
     Knob preGain, input, hpf, thr, ratio, attack, release, bass, bassF, lm, lmF, hm, hmF, treble, trebleF, out;
-    LampBtn bHigh, bPhase, bP48, bFilter, bPre, bMeter, bComp, bLmQ, bLmX, bHmQ, bHmX, bSc, bEq;
+    LampBtn bHigh, bPhase, bPad, bFilter, bPre, bMeter, bComp, bLmQ, bLmX, bHmQ, bHmX, bSc, bEq;
     Rocker rocker;
     juce::Slider mix;
     std::unique_ptr<APVTS::SliderAttachment> mixAtt;

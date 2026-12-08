@@ -34,7 +34,7 @@ namespace
 
     struct BP { float x, y; };
     constexpr float capHW = 14.75f, capHH = 7.85f;      // mitad del boton (foto)
-    const BP bpHigh { 406.7f, 209.7f }, bpPhase { 406.7f, 244.0f }, bpP48 { 406.7f, 279.0f }, bpFilter { 406.7f, 313.3f },
+    const BP bpHigh { 406.7f, 209.7f }, bpPhase { 406.7f, 244.0f }, bpPad { 406.7f, 279.0f }, bpFilter { 406.7f, 313.3f },
              bpPre { 474.3f, 279.0f }, bpMeter { 517.8f, 279.0f }, bpComp { 583.3f, 279.0f },
              bpLmQ { 998.7f, 278.8f }, bpLmX { 1042.2f, 278.8f }, bpHmQ { 1085.5f, 278.8f }, bpHmX { 1128.3f, 278.8f },
              bpSc { 1256.2f, 278.8f }, bpEq { 1300.0f, 278.8f };
@@ -170,7 +170,7 @@ namespace
         // ---- input mode
         textAt (g, "INPUT", 405.7f, 154.0f, title, 0.95f); textAt (g, "MODE", 405.7f, 166.7f, title, 0.95f);
         textAt (g, "HIGH", 405.7f, 184.0f, sub, 0.95f); textAt (g, "GAIN", 405.7f, 192.3f, sub, 0.95f);
-        textAt (g, "PHASE", 405.7f, 227.3f, sub, 0.95f); textAt (g, "+48v", 405.7f, 262.3f, sub, 0.95f); textAt (g, "FILTER", 405.7f, 297.0f, sub, 0.95f);
+        textAt (g, "PHASE", 405.7f, 227.3f, sub, 0.95f); textAt (g, "PAD", 405.7f, 262.3f, sub, 0.95f); textAt (g, "FILTER", 405.7f, 297.0f, sub, 0.95f);
         {
             Path h; h.startNewSubPath (395.0f, 338.5f); h.lineTo (399.0f, 338.5f); h.lineTo (405.0f, 331.5f); h.lineTo (416.5f, 331.5f);
             g.strokePath (h, juce::PathStrokeType (1.3f));
@@ -748,7 +748,7 @@ Content::Content (TopStrip3Processor& p)
       hm (p.apvts, "hm_gain", -125, 125), hmF (p.apvts, "hm_freq", -150, 150, stepsFrom (-150, 30, 11)),
       treble (p.apvts, "tr_gain", -125, 125), trebleF (p.apvts, "tr_freq", -60, 60, { -46, -15, 15, 46 }),
       out (p.apvts, "out", -125, 125),
-      bHigh (p, "high_gain", "ON"), bPhase (p, "phase", "REV"), bP48 (p, "p48", "ON"), bFilter (p, "hpf_on", "IN"),
+      bHigh (p, "high_gain", "ON"), bPhase (p, "phase", "REV"), bPad (p, "pad", "-20"), bFilter (p, "hpf_on", "IN"),
       bPre (p, "eq_pre", "PRE"), bMeter (p, "meter_gr", ""), bComp (p, "comp_on", "IN"),
       bLmQ (p, "lm_hiq", "IN"), bLmX (p, "lm_x10", "X10"), bHmQ (p, "hm_hiq", "IN"), bHmX (p, "hm_x10", "X10"),
       bSc (p, "sc_link", "ON"), bEq (p, "eq_on", "IN"),
@@ -773,7 +773,7 @@ Content::Content (TopStrip3Processor& p)
         addAndMakeVisible (k);
         k->addListener (this);
     }
-    for (auto* b : { &bHigh, &bPhase, &bP48, &bFilter, &bPre, &bMeter, &bComp, &bLmQ, &bLmX, &bHmQ, &bHmX, &bSc, &bEq }) addAndMakeVisible (b);
+    for (auto* b : { &bHigh, &bPhase, &bPad, &bFilter, &bPre, &bMeter, &bComp, &bLmQ, &bLmX, &bHmQ, &bHmX, &bSc, &bEq }) addAndMakeVisible (b);
     addAndMakeVisible (rocker);
     mix.setSliderStyle (juce::Slider::LinearHorizontal);
     mix.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -788,7 +788,7 @@ Content::Content (TopStrip3Processor& p)
     { proc.deleteUserPreset (TopStrip3Processor::userPresetFolder().getChildFile (name + ".xml")); repaint (0, 0, W, strip); };
 
     preGain.setTooltip (U ("PREAMP GAIN: cuánto se empuja la válvula (escala LINE: -28 a +9 dB). Más ganancia = más color"));
-    input.setTooltip (U ("INPUT: LINE (limpio), INSTRUMENT (Hi-Z) o MIC (trafo + válvulas empujadas: más cuerpo, 2do armónico y compresión suave en los picos)"));
+    input.setTooltip (U ("INPUT: LINE (limpio, escala de -28 a +9), INSTRUMENT (Hi-Z) o MIC (escala exterior de 2 a 45: mucha más ganancia y más 2do armónico)"));
     hpf.setTooltip (U ("HIGH PASS: filtro de graves de 6 dB/oct, 30 a 140 Hz (se activa con FILTER IN)"));
     thr.setTooltip (U ("THRESHOLD del compresor óptico: -30 a +20 dB respecto a 0 VU (-18 dBFS)"));
     ratio.setTooltip (U ("COMPRESSION (RATIO): de 1:1 a 20:1"));
@@ -799,8 +799,8 @@ Content::Content (TopStrip3Processor& p)
     hm.setTooltip (U ("HIGH MID: campana ±16 dB")); hmF.setTooltip (U ("Frecuencia del HIGH MID: 220 Hz - 2.8 kHz (x10 = 2.2 - 28 kHz)"));
     treble.setTooltip (U ("TREBLE: shelf pasivo ±20 dB")); trebleF.setTooltip (U ("Frecuencia del TREBLE: 10, 15, 20 o 32 kHz (aire)"));
     out.setTooltip (U ("OUTPUT: volumen de salida (-40 a +10 dB)"));
-    bHigh.setTooltip (U ("HIGH GAIN: +8 dB en LINE, +18 dB en MIC / INSTRUMENT, con menos realimentación (más color)"));
-    bPhase.setTooltip (U ("PHASE REV: invierte la polaridad")); bP48.setTooltip (U ("+48v: solo decorativo (en el plugin no hace falta)"));
+    bHigh.setTooltip (U ("HIGH GAIN: +30 dB en LINE (con el color de MIC), +18 dB en MIC / INSTRUMENT"));
+    bPhase.setTooltip (U ("PHASE REV: invierte la polaridad")); bPad.setTooltip (U ("PAD: baja 20 dB la entrada de MIC, para fuentes muy fuertes (solo actúa en MIC)"));
     bFilter.setTooltip (U ("FILTER IN: activa el pasa altos"));
     bPre.setTooltip (U ("EQ > COMP PRE: el EQ va antes del compresor")); bMeter.setTooltip (U ("METER: el VU muestra la compresión (GR) en vez del nivel"));
     bComp.setTooltip (U ("COMPRESSOR IN"));
@@ -854,7 +854,7 @@ void Content::resized()
         const Pt p = P (q.x, q.y); const float w = L (capHW) * 2.0f + 12.0f, h = L (capHH) * 2.0f + 12.0f;
         b.setBounds (juce::roundToInt (p.x - w * 0.5f), juce::roundToInt (p.y - h * 0.5f), juce::roundToInt (w), juce::roundToInt (h));
     };
-    btn (bHigh, bpHigh); btn (bPhase, bpPhase); btn (bP48, bpP48); btn (bFilter, bpFilter); btn (bPre, bpPre); btn (bMeter, bpMeter); btn (bComp, bpComp);
+    btn (bHigh, bpHigh); btn (bPhase, bpPhase); btn (bPad, bpPad); btn (bFilter, bpFilter); btn (bPre, bpPre); btn (bMeter, bpMeter); btn (bComp, bpComp);
     btn (bLmQ, bpLmQ); btn (bLmX, bpLmX); btn (bHmQ, bpHmQ); btn (bHmX, bpHmX); btn (bSc, bpSc); btn (bEq, bpEq);
     { const Pt a = P (1240.0f, 306.7f), b = P (1310.0f, 359.0f); rocker.setBounds (Rectangle<float> (a, b).toNearestInt()); }
     mix.setBounds (1078, 12, 118, 30);
@@ -1330,7 +1330,7 @@ void Content::tick (float dt)
     // perillas y botones animados
     for (auto* k : { &preGain, &input, &hpf, &thr, &ratio, &attack, &release, &bass, &bassF, &lm, &lmF, &hm, &hmF, &treble, &trebleF, &out })
         if (k->animate (dt)) k->repaint();
-    for (auto* b : { &bHigh, &bPhase, &bP48, &bFilter, &bPre, &bMeter, &bComp, &bLmQ, &bLmX, &bHmQ, &bHmX, &bSc, &bEq })
+    for (auto* b : { &bHigh, &bPhase, &bPad, &bFilter, &bPre, &bMeter, &bComp, &bLmQ, &bLmX, &bHmQ, &bHmX, &bSc, &bEq })
         if (b->animate (dt)) b->repaint();
     // VU: mecanismo de 2do orden (300 ms al 99 %, 1.5 % de sobrepaso) sobre la tension lineal, con topes
     float target = 0.0f;

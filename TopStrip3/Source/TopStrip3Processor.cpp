@@ -37,8 +37,9 @@ namespace
                            { "eq_on", 1 }, { "bass_gain", 6 }, { "bass_freq", 2 }, { "lm_gain", -3 }, { "lm_freq", 7 }, { "hm_gain", 3 }, { "hm_freq", 4 } } },
             { "Guitarra Acustica", { { "hpf_on", 1 }, { "hpf", 80 }, { "comp_on", 1 }, { "thr", 2 }, { "ratio", 2 }, { "att", 30 }, { "rel", 700 },
                                      { "eq_on", 1 }, { "lm_gain", -3 }, { "lm_freq", 8 }, { "tr_gain", 5 }, { "tr_freq", 1 }, { "out", 4 } } },
-            { "Color de Valvula", { { "input", 2 }, { "pre_gain", 9 }, { "out", -9 } } },
-            { "Valvula Caliente (High Gain)", { { "input", 2 }, { "high_gain", 1 }, { "pre_gain", -10 }, { "out", -3 }, { "comp_on", 1 },
+            // V3.2: MIC tiene la escala exterior (mucha mas ganancia): MIC +18 dB y salida -18 = mismo volumen, con el 2do armonico
+            { "Color de Valvula", { { "input", 2 }, { "pre_gain", 3 }, { "out", -18 } } },
+            { "Valvula Caliente (High Gain)", { { "input", 2 }, { "high_gain", 1 }, { "pre_gain", -18.5f }, { "out", -3 }, { "comp_on", 1 },
                                                 { "thr", 0 }, { "ratio", 3 }, { "att", 20 }, { "rel", 600 } } },
             { "Bombo Peso Sub", { { "comp_on", 1 }, { "thr", -2 }, { "ratio", 4 }, { "att", 30 }, { "rel", 300 }, { "eq_on", 1 },
                                   { "bass_gain", 8 }, { "bass_freq", 0 }, { "lm_gain", -5 }, { "lm_freq", 9 }, { "hm_gain", 4 }, { "hm_freq", 4 }, { "out", 5 } } },
@@ -98,6 +99,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopStrip3Processor::createLa
     // Salida
     addF ("out", "Output", S::range (S::out(), 0.1f), 0.0f, "dB", 1);
     addF ("mix", "Mix", { 0.0f, 100.0f, 1.0f }, 100.0f, "%", 0);              // V2: mezcla en paralelo (compresion de Nueva York)
+    addB ("pad", "Pad -20 dB", false);                                          // V3.2: atenuador de la entrada de MIC (al final: no mueve los indices)
     return { ps.begin(), ps.end() };
 }
 
@@ -113,8 +115,9 @@ TopStrip3Processor::TopStrip3Processor()
     os.addOversamplingStage (OS::filterHalfBandFIREquiripple, 0.20f, -100.0f, 0.20f, -100.0f);
     os.addOversamplingStage (OS::filterHalfBandFIREquiripple, 0.30f, -100.0f, 0.30f, -100.0f);
     os.setUsingIntegerLatency (true);
-    for (int m = 0; m < 3; ++m) for (int h = 0; h < 2; ++h) preTab[m][h].build (s737c::preChar (m, h == 1));
-    compTab.build (s737c::compChar()); outTab.build (s737c::outChar());
+    for (int m = 0; m < 3; ++m)
+        for (int h = 0; h < 2; ++h) { const auto pc = s737c::preCurve (m, h == 1); preTab[m][h].build ([pc] (double u) { return s737c::preShape (pc, u); }); }
+    compTab.build (s737c::compChar()); outTab.build ([] (double u) { return s737c::outShape (u); });
 }
 
 bool TopStrip3Processor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -186,10 +189,8 @@ void TopStrip3Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     for (auto& c : ch)
     {
-        c.inT.prepare (osRate, 35.0, 1.2);         // V3.1: el trafo de MIC da mas peso en graves a nivel alto
-        c.micColor.prepare (osRate);
         c.pre.set (&preTab[0][0]); c.comp.set (&compTab); c.out.set (&outTab);
-        c.pre.prepare (osRate); c.comp.prepare (osRate); c.out.prepare (osRate);
+        c.pre.prepare (osRate, 0.0); c.comp.prepare (osRate); c.out.prepare (osRate);   // V3.2: la continua del preamp llega al recorte de salida (como la referencia)
         c.adaaEq.reset();
         for (auto* f : { &c.hpf, &c.bass, &c.treble }) f->reset();
         for (auto* f : { &c.lm, &c.hm, &c.scLm, &c.scHm }) f->reset();
@@ -263,11 +264,9 @@ void TopStrip3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             if (vo.lp > 0) s737c::setLpf (c.inLp, osRate, vo.lp); else c.inLp.setIdentity();
             if (vo.hp > 0) s737c::setHpf (c.inHp, osRate, vo.hp); else c.inHp.setIdentity();
         }
-        for (auto& c : ch) { c.micColor.reset(); c.inT.reset(); }
         lastMode = mode; lastHigh = highGain;
     }
-    const float hgDb = highGain ? (mode == 0 ? 8.0f : 18.0f) : 0.0f;              // manual: +8 dB LINE, +18 dB MIC / INSTRUMENT
-    preSm.setTargetValue (juce::Decibels::decibelsToGain (p ("pre_gain") + hgDb));
+    preSm.setTargetValue ((float) juce::Decibels::decibelsToGain (s737c::preGainDb (mode, p ("pre_gain"), highGain, on ("pad"))));   // V3.2
     mixSm.setTargetValue (p ("mix") * 0.01f);
     const double phaseSign = on ("phase") ? -1.0 : 1.0;
     const bool hpfOn = on ("hpf_on"), compOn = on ("comp_on"), eqOn = on ("eq_on"), eqPre = on ("eq_pre");
@@ -316,8 +315,7 @@ void TopStrip3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
                 raw[c] = (double) d[c][i] * phaseSign;
                 double x = (double) d[c][i] * gPre * s737c::inScale;
                 x = C.inHp.process (C.inLp.process (x));                // respuesta medida de la entrada
-                if (mode == 2) x = C.micColor.process (C.inT.process (x));   // trafo de entrada + valvulas empujadas (MIC)
-                x = C.pre.process (x);                                   // 6922 x2
+                x = C.pre.process (x);                                   // 6922 x2 (curva medida, V3.2)
                 if (hpfOn) x = C.hpf.process (x);
                 if (eqOn && eqPre) x = eqAudio (C, x);
                 v[c] = x;
