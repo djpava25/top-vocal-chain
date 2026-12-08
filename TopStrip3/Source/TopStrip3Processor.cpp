@@ -144,10 +144,11 @@ void TopStrip3Processor::design (const EqState& s)
     for (auto& c : ch)
     {
         s737c::setHpf (c.hpf, fs, s.hpf);
-        s737c::setLowShelf (c.bass, fs, choiceHz (bassFreqs(), s.bf), s.bass);
-        s737c::setHighShelf (c.treble, fs, choiceHz (trebleFreqs(), s.tf), s.tr);
-        s737c::setBell (c.lm, fs, lmF, s.lq ? 0.85 : 0.2, s.lm);
-        s737c::setBell (c.hm, fs, hmF, s.hq ? 0.85 : 0.2, s.hm);
+        const double bf = choiceHz (bassFreqs(), s.bf), tf = choiceHz (trebleFreqs(), s.tf);
+        s737c::setShelf (c.bass, fs, s737c::bassShelf (bf, s.bass), s.bass, bf * 4.0);
+        s737c::setShelf (c.treble, fs, s737c::trebleShelf (tf, s.tr), s.tr, tf * 0.3);
+        s737c::setBell (c.lm, fs, lmF, s737c::midQ (s.lq), s737c::midDb (s.lm));
+        s737c::setBell (c.hm, fs, hmF, s737c::midQ (s.hq), s737c::midDb (s.hm));
         // copia para el sidechain (SC > MIDS)
         c.scLm.b0 = c.lm.b0; c.scLm.b1 = c.lm.b1; c.scLm.b2 = c.lm.b2; c.scLm.a1 = c.lm.a1; c.scLm.a2 = c.lm.a2;
         c.scHm.b0 = c.hm.b0; c.scHm.b1 = c.hm.b1; c.scHm.b2 = c.hm.b2; c.scHm.a1 = c.hm.a1; c.scHm.a2 = c.hm.a2;
@@ -163,12 +164,12 @@ double TopStrip3Processor::eqResponseDb (double hz) const
     if (on ("hpf_on")) h *= s737c::hpfS (jw, s.hpf);
     if (on ("eq_on"))
     {
-        h *= s737c::lowShelfS (jw, choiceHz (bassFreqs(), s.bf), s.bass);
-        h *= s737c::highShelfS (jw, choiceHz (trebleFreqs(), s.tf), s.tr);
+        h *= s737c::shelfS (s737c::bassShelf (choiceHz (bassFreqs(), s.bf), s.bass), jw);
+        h *= s737c::shelfS (s737c::trebleShelf (choiceHz (trebleFreqs(), s.tf), s.tr), jw);
         if (! on ("sc_link"))
         {
-            h *= s737c::bellS (jw, choiceHz (lowMidFreqs(), s.lf) * (s.lx ? 10.0 : 1.0), s.lq ? 0.85 : 0.2, s.lm);
-            h *= s737c::bellS (jw, choiceHz (highMidFreqs(), s.hf) * (s.hx ? 10.0 : 1.0), s.hq ? 0.85 : 0.2, s.hm);
+            h *= s737c::bellS (jw, choiceHz (lowMidFreqs(), s.lf) * (s.lx ? 10.0 : 1.0), s737c::midQ (s.lq), s737c::midDb (s.lm));
+            h *= s737c::bellS (jw, choiceHz (highMidFreqs(), s.hf) * (s.hx ? 10.0 : 1.0), s737c::midQ (s.hq), s737c::midDb (s.hm));
         }
     }
     return 20.0 * std::log10 (std::abs (h) + 1e-12);

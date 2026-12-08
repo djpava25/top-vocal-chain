@@ -65,18 +65,32 @@ struct Bq
 };
 
 // ---- prototipos analogicos (funciones de transferencia del circuito) ----
-// shelf pasivo de 1er orden: la mitad de la ganancia (en dB) cae justo en la frecuencia del panel
-inline std::complex<double> lowShelfS (std::complex<double> s, double f, double db)
+// V3.2: EQ ajustado a la referencia que eligio el usuario (9 renders, una perilla cada vez, medidos por funcion
+// de transferencia). Se ajustaron la forma de cada banda y lo que da cada numero de la perilla:
+//   BASS: shelf de 1er orden con el cero fijo cerca de 16.5 x la frecuencia del panel al subir (60 Hz +12: cero 992 Hz,
+//         polo 181 Hz = +14.8 dB; al maximo +20.3 dB) y el polo fijo en 12.8 x al bajar (150 Hz -12: -11.35 dB).
+//         Error contra la referencia < 0.2 dB.
+//   TREBLE: shelf de 1er orden, cero en 0.115 x la frecuencia del panel (15 kHz +12: +14.9 dB arriba). Error < 0.45 dB.
+//   LOW / HIGH MID: campana de Q constante, Q 0.245 (ancha) y 0.50 (HI-Q); +12 en la perilla = +13.3 dB, -12 = -12.1 dB.
+// Subir y bajar los shelves no es simetrico (como en la referencia); la ganancia de los shelves al subir:
+//   g = 1 + 0.3579 L + 0.001285 L^2  (L = numero de la perilla, +12 -> x5.48, +24 -> x10.33)
+struct Shelf1 { double B0 = 1, B1 = 0, A0 = 1, A1 = 0; };        // H(s) = (B0 s + B1) / (A0 s + A1)
+inline double shelfBoost (double L) { return 1.0 + 0.3579 * L + 0.001285 * L * L; }
+inline Shelf1 bassShelf (double f, double L)
 {
-    const double g = std::pow (10.0, db / 20.0), w = 2 * pi * f, r = std::sqrt (g);
-    return (s + w * r) / (s + w / r);
+    if (L > 0) { const double wz = 2 * pi * f * (15.4 + 0.094 * L); return { 1.0, wz, 1.0, wz / shelfBoost (L) }; }
+    const double wp = 2 * pi * 12.79 * f, gc = 1.0 / (1.0 + 0.2241 * -L);
+    return { 1.0, wp * gc, 1.0, wp };
 }
-inline std::complex<double> highShelfS (std::complex<double> s, double f, double db)
+inline Shelf1 trebleShelf (double f, double L)
 {
-    const double g = std::pow (10.0, db / 20.0), w = 2 * pi * f, r = std::sqrt (g);
-    return (g * s + w * r) / (s + w * r);
+    const double g = shelfBoost (std::abs (L)), wp = 2 * pi * 0.115 * f * g;
+    if (L >= 0) return { g, wp, 1.0, wp };                      // DC 1, arriba x g
+    return { 1.0, wp, g, wp };                                 // bajar = el inverso de subir
 }
-// campana activa (realimentacion): Q 0.2 ancho / 0.85 HI-Q
+inline double midQ (bool hiq) { return hiq ? 0.50 : 0.245; }
+inline double midDb (double L) { return L * (L > 0 ? 1.11 : 1.008); }
+inline std::complex<double> shelfS (const Shelf1& h, std::complex<double> s) { return (h.B0 * s + h.B1) / (h.A0 * s + h.A1); }
 inline std::complex<double> bellS (std::complex<double> s, double f, double q, double db)
 {
     const double a = std::pow (10.0, db / 40.0), w = 2 * pi * f;
@@ -84,17 +98,10 @@ inline std::complex<double> bellS (std::complex<double> s, double f, double q, d
 }
 inline std::complex<double> hpfS (std::complex<double> s, double f) { return s / (s + 2 * pi * f); }
 
-inline void setLowShelf (OnePole& p, double fs, double f, double db)
+inline void setShelf (OnePole& p, double fs, const Shelf1& h, double L, double fw)
 {
-    if (std::abs (db) < 1.0e-3) { p.setIdentity(); return; }
-    const double g = std::pow (10.0, db / 20.0), w = 2 * pi * f, r = std::sqrt (g);
-    p.setAnalog (1.0, w * r, 1.0, w / r, fs, f);
-}
-inline void setHighShelf (OnePole& p, double fs, double f, double db)
-{
-    if (std::abs (db) < 1.0e-3) { p.setIdentity(); return; }
-    const double g = std::pow (10.0, db / 20.0), w = 2 * pi * f, r = std::sqrt (g);
-    p.setAnalog (g, w * r, 1.0, w * r, fs, std::min (f, fs * 0.2));
+    if (std::abs (L) < 1.0e-3) { p.setIdentity(); return; }
+    p.setAnalog (h.B0, h.B1, h.A0, h.A1, fs, std::min (fw, fs * 0.2));
 }
 inline void setBell (Bq& b, double fs, double f, double q, double db)
 {
@@ -111,8 +118,7 @@ inline void setLpf (OnePole& p, double fs, double f) { p.setAnalog (0.0, 2 * pi 
 //   V3.2: MIC y LINE + HIGH GAIN ajustados a la referencia de software que eligio el usuario (renders del archivo
 //   de prueba, medidos por funcion de transferencia): paso bajo de 1er orden en 31 kHz (-1.4 dB en 20 kHz) y paso
 //   alto en 3.9 Hz (-0.17 dB en 20 Hz). LINE: plana.
-// Las capturas del aparato tambien confirman: pasa altos de 1er orden (6 dB/oct) y la forma del EQ (shelves de 1er orden con la
-// mitad de la ganancia en la frecuencia del panel, campanas Q 0.2 / 0.85): 3 capturas con EQ, error rms 0.06-0.12 dB.
+// Las capturas del aparato confirman el pasa altos de 1er orden (6 dB/oct). (El EQ ahora sigue a la referencia, ver arriba.)
 struct InputVoicing { double lp = 0, hp = 0; };
 inline InputVoicing inputVoicing (int mode, bool highGain)
 {

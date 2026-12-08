@@ -253,7 +253,7 @@ int main (int argc, char** argv)
         }
         TopStrip3Processor a; setParams (a, { { "eq_on", 1 }, { "hm_gain", 12 }, { "hm_freq", 8 } });
         TopStrip3Processor b; setParams (b, { { "eq_on", 1 }, { "hm_gain", 12 }, { "hm_freq", 8 }, { "hm_hiq", 1 } });
-        report ("HI-Q estrecha la campana (Q 0.2 -> 0.85)", a.eqResponseDb (500) > b.eqResponseDb (500) + 6,
+        report ("HI-Q estrecha la campana (Q 0.245 -> 0.50)", a.eqResponseDb (500) > b.eqResponseDb (500) + 3,
                 juce::String::formatted ("a 500 Hz (centro 2 kHz): ancho %+.1f  HI-Q %+.1f dB", a.eqResponseDb (500), b.eqResponseDb (500)));
         const double off = gainAt ({ { "bass_gain", 12 }, { "tr_gain", 12 } }, 60, 0.05) - s737c::preGainDb (0, 0.0, false, false);
         report ("EQUALIZER fuera = sin efecto", std::abs (off) < 0.05, juce::String::formatted ("%+.3f dB", off));
@@ -322,24 +322,46 @@ int main (int argc, char** argv)
         report ("Enlace estereo (L fuerte baja tambien R)", r < -6, juce::String::formatted ("R %+.1f dB", r));
     }
 
+    std::printf ("== V3.2: EQ IGUAL A LA REFERENCIA MEDIDA ==\n");
+    {
+        // renders de la referencia con una perilla movida (relativos a EQ IN plano), dB en estas frecuencias
+        static const double fq[15] { 20, 40, 60, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 8000, 10000, 15000, 20000 };
+        struct Ref { const char* name; Params prm; double tol; double db[15]; };
+        const std::vector<Ref> refs {
+            { "BASS 60 Hz +12",        { { "bass_gain", 12 }, { "bass_freq", 2 } }, 0.3,
+              { 14.78, 14.57, 14.34, 13.64, 11.47, 9.42, 6.41, 2.85, 0.92, 0.44, 0.16, 0.06, 0.04, 0.02, 0.01 } },
+            { "BASS 150 Hz -12",       { { "bass_gain", -12 }, { "bass_freq", 3 } }, 0.3,
+              { -11.35, -11.33, -11.30, -11.19, -10.78, -10.18, -8.77, -5.67, -2.56, -1.37, -0.55, -0.22, -0.14, -0.06, -0.03 } },
+            { "BASS 60 Hz al maximo",  { { "bass_gain", 24 }, { "bass_freq", 2 } }, 0.3,
+              { 20.32, 19.65, 18.95, 17.32, 13.60, 10.83, 7.26, 3.26, 1.08, 0.51, 0.19, 0.08, 0.05, 0.02, 0.01 } },
+            // medios: la frecuencia de la referencia es continua y se puso a mano (centro medido 110 / 2285 / 8620 Hz)
+            { "LOW MID 100 Hz +12 HI-Q", { { "lm_gain", 12.1f }, { "lm_freq", 4 }, { "lm_hiq", 1 } }, 1.5,
+              { 1.96, 5.66, 9.13, 13.37, 9.13, 5.71, 2.79, 0.85, 0.23, 0.10, 0.04, 0.02, 0.01, 0.01, 0.00 } },
+            { "HIGH MID 2 kHz +12",    { { "hm_gain", 12.1f }, { "hm_freq", 8 } }, 1.5,
+              { -0.02, 0.06, 0.18, 0.57, 1.97, 3.59, 6.43, 10.69, 13.23, 13.02, 10.97, 8.12, 6.69, 4.28, 2.85 } },
+            { "HIGH MID 10 kHz -12",   { { "hm_gain", -12.4f }, { "hm_freq", 4 }, { "hm_x10", 1 } }, 1.5,
+              { -0.55, -0.66, -0.69, -0.72, -0.81, -0.96, -1.46, -3.23, -6.71, -9.17, -11.90, -13.13, -13.08, -11.89, -10.37 } },
+            { "TREBLE 15 kHz +12",     { { "tr_gain", 12 }, { "tr_freq", 1 } }, 0.5,
+              { 0.09, 0.23, 0.31, 0.39, 0.48, 0.56, 0.75, 1.48, 3.54, 5.55, 8.55, 11.14, 12.16, 13.52, 14.14 } } };
+        for (auto& r : refs)
+        {
+            TopStrip3Processor p; auto prm = r.prm; prm.push_back ({ "eq_on", 1 }); setParams (p, prm);
+            double worst = 0; double at = 0;
+            for (int i = 0; i < 15; ++i) { const double e = std::abs (p.eqResponseDb (fq[i]) - r.db[i]); if (e > worst) { worst = e; at = fq[i]; } }
+            report ((juce::String ("Referencia: ") + r.name).toRawUTF8(), worst < r.tol, juce::String::formatted ("error max %.2f dB (en %d Hz)", worst, (int) at));
+        }
+    }
+
     std::printf ("== V2: CALIBRACION CON LOS IMPULSOS DEL APARATO ==\n");
     {
         // valores derivados de las capturas (dB relativos a 1 kHz, promedio de 1/6 de octava, divididos por la captura LINE plana)
         const double F[] { 20, 30, 50, 100, 200, 500, 2000, 5000, 10000, 15000, 18000 };
         // (las capturas de MIC ya no aplican: en V3.2 MIC sigue a la referencia medida, ver arriba)
-        const double ir5[] { -4.05, -3.71, -3.46, -3.23, -2.79, -1.54, 1.40, 2.69, 5.24, 6.63, 6.92 };     // LINE + EQ
         const double ir8[] { -0.08, -0.02, -0.01, 0.02, 0.01, 0.01, -0.03, -0.23, -0.87, -1.77, -2.38 };   // INSTRUMENT HIGH GAIN
-        const double ir9[] { -13.07, -9.76, -6.62, -4.25, -3.04, -1.57, 1.40, 2.65, 5.05, 6.19, 6.29 };    // INSTRUMENT + EQ
         // ajustes del panel encontrados por busqueda sobre las capturas
-        const Params eqA { { "eq_on", 1 }, { "bass_gain", -8.6f }, { "bass_freq", 0 }, { "tr_gain", 7.7f }, { "tr_freq", 0 },
-                           { "lm_gain", -4.2f }, { "lm_freq", 4 }, { "hm_gain", -0.7f }, { "hm_freq", 3 }, { "hm_hiq", 1 } };
-        auto join = [] (Params a, const Params& b) { a.insert (a.end(), b.begin(), b.end()); return a; };
-        const Params hpf52 { { "hpf_on", 1 }, { "hpf", 52.2f } };
         struct Cap { const char* name; Params prm; const double* t; };
         const std::vector<Cap> caps {
-            { "Impulso 5: LINE + EQ", eqA, ir5 },
             { "Impulso 8: INSTRUMENT HIGH GAIN", { { "input", 1 }, { "high_gain", 1 }, { "pre_gain", -18 } }, ir8 },
-            { "Impulso 9: INSTRUMENT + EQ (filtro 52 Hz)", join (join ({ { "input", 1 } }, hpf52), eqA), ir9 },
         };
         for (auto& cp : caps)
         {
