@@ -592,6 +592,13 @@ Se midieron 5 renders de un archivo de prueba (tonos de 100 Hz y 1 kHz de -36 a 
 
 Subir y bajar los shelves no es simétrico, igual que en la referencia. LOW MID sin HI-Q usa la misma campana que HIGH MID hasta volver a medirlo.
 
+**Compresor óptico ajustado a la misma referencia** (8 renders: tono en escalera de -40 a 0 dBFS, golpe corto y largo, tonos de 60 Hz / 1 kHz / 8 kHz):
+
+- Modelo de la celda: el sidechain pasa por un paso alto (~72 Hz, los graves comprimen menos), el LED tiene umbral, la fotorresistencia se satura (~10 dB de reducción con RATIO 4) y su conducción sube en escala logarítmica: por eso el ataque "espera" y luego agarra de golpe, como en la referencia. No tiene memoria: suelta igual tras un golpe corto o una frase larga.
+- THRESHOLD 0 y RATIO 4: empieza en ~-20 dBFS y baja 7.2 dB con 0 dBFS. RATIO 2 casi no comprime; al máximo empieza ~4 dB antes, baja hasta ~16 dB, agarra 3.5 veces más rápido y suelta 1.7 veces más lento.
+- Error contra la referencia: reducción estable < 1 dB (2 dB con RATIO al máximo y 0 dBFS); ataque y release < 1.5 dB en todo el golpe.
+- Los presets con compresor se reajustaron al nuevo umbral.
+
 > Top Strip 737 es una emulación con diseño y textos propios (marca "TOP STRIP" / "Dj Pava Hm Music"). No está afiliado a Avalon Design ni a Universal Audio; no se usan sus nombres, logotipos ni archivos.
 
 ---
