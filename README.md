@@ -648,16 +648,26 @@ Segunda versión con **el mismo motor de sonido** que Top Vocal Chain y una inte
 
 ## Top Vocal Chain V3
 
-Tercera versión con una interfaz de **cuatro módulos de color**, cada uno con su panel de detalle debajo. Plugin aparte (V1 y V2 siguen igual).
+Tercera versión. Plugin aparte (V1 y V2 siguen igual).
 
-**Los cuatro módulos están ajustados a una referencia de software que eligió el usuario**, medida con un archivo de prueba (escalones de nivel, ráfagas, barrido, voz sintética con "s", compuerta, ruido rosa y tono largo). La cadena del V3 es como la de la referencia: entrada → DYNAMICS → TONE → SFX → SPACE → salida (SPC POST cambia el orden de SFX y SPACE).
+**Interfaz "La Cadena"** (diseño propio de AnalogHM): la voz baja por **cuatro carriles en el orden real del audio**. Si activas **SFX antes**, los carriles SFX y Space cambian de lugar para que siempre veas el orden que suena. Cada carril tiene tres partes:
 
-| Módulo | Tarjeta (flechas = modo) | Panel de detalle |
-|---|---|---|
-| **DYNAMICS** (rosa) | **OPTO FET, SMOOTH, VCA FET, MODERN, BUS GLUE, TUBE FET, FET** · perilla = trim | **GATE** (expansor 1:2; abajo = apagado), medidores **GR** y **DS**, **COMP** (más compresión y más volumen a la vez), **COLOR** (0 % brillante, 50 % neutro, 100 % oscuro), **DE-ESS** y **FOCUS** (4–20 kHz) |
-| **TONE** (cian) | **NATURAL, CLEAR, VINTAGE, CLASSIC, WARM TUBE, CITY, SCULPT** · perilla = trim | Curva, faders **LOW / MID / HIGH** (±100 %) y **AIR+** (0–100 %), filtros **Low Cut / High Cut** de 18 dB/oct en un solo control (doble clic = abiertos) |
-| **SPACE** (morado) | **DARK HALL, PLATE, LARGE ROOM, VIBRANT, DIGITAL, ROOM, CHAMBER, SHORT PLATE, CRYSTAL, BRIGHT HALL, ENDLESS, RETRO, AMBIENCE, MASSIVE** · perilla = Width | Medidores de reverb y delay, **VRB DUCK**, **DLY DUCK**, **REVERB**, **DELAY**, **TIME**, **RATE** (sincronizado al tempo), **Ping Pong** y tono del espacio |
-| **SFX** (amarillo) | **WIDENER, CHORUS, TAPE SAT, SUPER MOD, PHASER, UNISON, AMP, ANALOG HOT, TUBE HOT, TAPE HOT, PHONE** · perilla = nivel | **SFX**, **ENHANCER**, **SPC POST** y **FLT POST** (los filtros del TONE pasan después del SFX) |
+1. **Identidad**: luz de encendido, nombre del módulo, ventana del modo (clic = lista de modos, flechas = anterior / siguiente) y perilla de trim.
+2. **Ventana en vivo**: muestra lo que ese módulo le hace a tu voz.
+3. **Controles**: perillas con anillo de luces del color del módulo (las de ± se encienden desde el centro). Doble clic = valor inicial; Shift = ajuste fino.
+
+Colores de lámpara de estudio sobre madera oscura: ámbar (Dynamics), salvia (Tone), coral (SFX) y azul (Space).
+
+| Carril | Modos | Ventana en vivo | Controles |
+|---|---|---|---|
+| **Dynamics** | OPTO FET, SMOOTH, VCA FET, MODERN, BUS GLUE, TUBE FET, FET · trim | Últimos 4 s: voz que entra (sombra), voz que sale (línea), compresión y de-esser desde arriba, y cuánto comprime ahora | **Gate** (todo a la izquierda = apagado), **Comp**, **Color** (izquierda brillante, centro neutro, derecha oscuro), **De-ess**, **Focus** (4–20 kHz) |
+| **Tone** | NATURAL, CLEAR, VINTAGE, CLASSIC, WARM TUBE, CITY, SCULPT · trim | Espectro y curva del EQ; las manijas **L** (Low Cut) y **H** (High Cut) de 18 dB/oct se arrastran sobre la curva (doble clic = abiertos) | **Low / Mid / High** (±100 %), **Air+**, **ST / MID** |
+| **SFX** | WIDENER, CHORUS, TAPE SAT, SUPER MOD, PHASER, UNISON, AMP, ANALOG HOT, TUBE HOT, TAPE HOT, PHONE · trim | Imagen estéreo de la salida y correlación (avisa si se pone negativa) | **Cantidad**, **Enhancer**, **SFX antes** (el SFX va antes del Space), **Filtros al final** (Low / High Cut después del SFX) |
+| **Space** | DARK HALL, PLATE, LARGE ROOM, VIBRANT, DIGITAL, ROOM, CHAMBER, SHORT PLATE, CRYSTAL, BRIGHT HALL, ENDLESS, RETRO, AMBIENCE, MASSIVE · ancho | Cómo se apaga la reverb elegida en graves, medios y agudos (con su tiempo) y dónde caen los ecos del delay; **Duck reverb** y **Duck delay** | **Reverb**, **Delay**, **Time**, **Tono**, **Rate** (sigue el tempo), **Ping pong** |
+
+Arriba: Undo / Redo, presets (clic en el nombre = lista, **+** = guardar el tuyo), **AI** (la IA escucha tu voz y propone ajustes) y **Bypass**. Abajo: Input y Output con sus medidores.
+
+**Los cuatro módulos están ajustados a una referencia de software que eligió el usuario**, medida con un archivo de prueba (escalones de nivel, ráfagas, barrido, voz sintética con "s", compuerta, ruido rosa y tono largo). La cadena: entrada → Dynamics → Tone → SFX → Space → salida (SFX antes cambia el orden de SFX y Space).
 
 Qué se igualó (medido con `tests/V3Test.cpp`, todas las pruebas OK):
 
