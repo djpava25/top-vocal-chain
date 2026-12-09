@@ -98,7 +98,7 @@ jobs:
           Copy-Item -Recurse "build/TopStrip3_artefacts/Release/VST3/Top Strip 737 V3.vst3" dist/
           Copy-Item -Recurse "build/TopDrums_artefacts/Release/VST3/Top Drums.vst3" dist/
           Copy-Item -Recurse "build/TopVocalChainV2_artefacts/Release/VST3/Top Vocal Chain V2.vst3" dist/
-          Copy-Item -Recurse "build/TopVocalChainV3_artefacts/Release/VST3/Top Vocal Chain V3.vst3" dist/
+          Copy-Item -Recurse "build/TopVocalChainV3_artefacts/Release/VST3/Top Vocal Galaxy.vst3" dist/
           Copy-Item -Recurse "build/TopComp_artefacts/Release/VST3/Top Blue Comp.vst3" dist/
           Copy-Item -Recurse "build/TopChoir_artefacts/Release/VST3/Top Choir.vst3" dist/
           Copy-Item -Recurse "build/TopVoiceMidi_artefacts/Release/VST3/Top Voice MIDI.vst3" dist/
@@ -156,8 +156,8 @@ jobs:
           cp -R "build/TopDrums_artefacts/Release/AU/Top Drums.component" dist/
           cp -R "build/TopVocalChainV2_artefacts/Release/VST3/Top Vocal Chain V2.vst3" dist/
           cp -R "build/TopVocalChainV2_artefacts/Release/AU/Top Vocal Chain V2.component" dist/
-          cp -R "build/TopVocalChainV3_artefacts/Release/VST3/Top Vocal Chain V3.vst3" dist/
-          cp -R "build/TopVocalChainV3_artefacts/Release/AU/Top Vocal Chain V3.component" dist/
+          cp -R "build/TopVocalChainV3_artefacts/Release/VST3/Top Vocal Galaxy.vst3" dist/
+          cp -R "build/TopVocalChainV3_artefacts/Release/AU/Top Vocal Galaxy.component" dist/
           cp -R "build/TopComp_artefacts/Release/VST3/Top Blue Comp.vst3" dist/
           cp -R "build/TopComp_artefacts/Release/AU/Top Blue Comp.component" dist/
           cp -R "build/TopChoir_artefacts/Release/VST3/Top Choir.vst3" dist/

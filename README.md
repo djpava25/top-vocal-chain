@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y cinco plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Chain V3**, **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
+Este repositorio contiene **treinta y cinco plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
 
 ---
 
@@ -646,28 +646,33 @@ Segunda versión con **el mismo motor de sonido** que Top Vocal Chain y una inte
 
 ---
 
-## Top Vocal Chain V3
+## Top Vocal Galaxy (antes Top Vocal Chain V3)
 
-Tercera versión. Plugin aparte (V1 y V2 siguen igual).
+Tercera versión del Top Vocal Chain, ahora con nombre propio. Plugin aparte (V1 y V2 siguen igual). El VST3 se llama **Top Vocal Galaxy** y por dentro tiene el mismo código de plugin que el V3 (en FL Studio puede que tengas que volver a escanear los plugins).
 
-**Interfaz "La Cadena"** (diseño propio de AnalogHM): la voz baja por **cuatro carriles en el orden real del audio**. Si activas **SFX antes**, los carriles SFX y Space cambian de lugar para que siempre veas el orden que suena. Cada carril tiene tres partes:
+**Diseño espacial propio de AnalogHM**: fondo de nebulosa con estrellas que titilan, logo de una galaxia que gira y paneles de cristal. Cada módulo es un astro que reacciona a tu voz:
 
-1. **Identidad**: luz de encendido, nombre del módulo, ventana del modo (clic = lista de modos, flechas = anterior / siguiente) y perilla de trim.
-2. **Ventana en vivo**: muestra lo que ese módulo le hace a tu voz.
-3. **Controles**: perillas con anillo de luces del color del módulo (las de ± se encienden desde el centro). Doble clic = valor inicial; Shift = ajuste fino.
+| Módulo | Astro | Qué hace el astro |
+|---|---|---|
+| **DYNAMICS** (naranja) | Una estrella | Su corona crece cuando el compresor trabaja |
+| **TONE** (verde) | Un planeta de bandas | Las bandas giran y la aurora del polo brilla con tu voz |
+| **SPACE** (lila) | Un planeta con anillos | Los anillos brillan más con más reverb |
+| **SFX** (rosa) | Un púlsar | Sus dos rayos de luz crecen con la cantidad de efecto |
 
-Colores de lámpara de estudio sobre madera oscura: ámbar (Dynamics), salvia (Tone), coral (SFX) y azul (Space).
+**Los modos son lunas en órbita** alrededor de cada astro: haz clic en una luna para elegir ese modo (o usa las flechas). La luna blanca grande es el modo actual y la órbita gira para traerla al frente. El botón de encendido está arriba a la izquierda de cada módulo y la perilla pequeña es el trim.
 
-| Carril | Modos | Ventana en vivo | Controles |
-|---|---|---|---|
-| **Dynamics** | OPTO FET, SMOOTH, VCA FET, MODERN, BUS GLUE, TUBE FET, FET · trim | Últimos 4 s: voz que entra (sombra), voz que sale (línea), compresión y de-esser desde arriba, y cuánto comprime ahora | **Gate** (todo a la izquierda = apagado), **Comp**, **Color** (izquierda brillante, centro neutro, derecha oscuro), **De-ess**, **Focus** (4–20 kHz) |
-| **Tone** | NATURAL, CLEAR, VINTAGE, CLASSIC, WARM TUBE, CITY, SCULPT · trim | Espectro y curva del EQ; las manijas **L** (Low Cut) y **H** (High Cut) de 18 dB/oct se arrastran sobre la curva (doble clic = abiertos) | **Low / Mid / High** (±100 %), **Air+**, **ST / MID** |
-| **SFX** | WIDENER, CHORUS, TAPE SAT, SUPER MOD, PHASER, UNISON, AMP, ANALOG HOT, TUBE HOT, TAPE HOT, PHONE · trim | Imagen estéreo de la salida y correlación (avisa si se pone negativa) | **Cantidad**, **Enhancer**, **SFX antes** (el SFX va antes del Space), **Filtros al final** (Low / High Cut después del SFX) |
-| **Space** | DARK HALL, PLATE, LARGE ROOM, VIBRANT, DIGITAL, ROOM, CHAMBER, SHORT PLATE, CRYSTAL, BRIGHT HALL, ENDLESS, RETRO, AMBIENCE, MASSIVE · ancho | Cómo se apaga la reverb elegida en graves, medios y agudos (con su tiempo) y dónde caen los ecos del delay; **Duck reverb** y **Duck delay** | **Reverb**, **Delay**, **Time**, **Tono**, **Rate** (sigue el tempo), **Ping pong** |
+**Perillas orbitales**: cada perilla es una luna oscura con un satélite que deja una estela de cometa del color del módulo (las de ± salen desde el centro). Doble clic = valor inicial; Shift = ajuste fino.
+
+| Módulo | Modos | Panel de abajo |
+|---|---|---|
+| **DYNAMICS** | OPTO FET, SMOOTH, VCA FET, MODERN, BUS GLUE, TUBE FET, FET | **GATE** (abajo = apagado), medidores **GR** y **DS**, **COMP**, **COLOR** (0 % brillante, 50 % neutro, 100 % oscuro), **DE-ESS** y **FOCUS** (4–20 kHz) |
+| **TONE** | NATURAL, CLEAR, VINTAGE, CLASSIC, WARM TUBE, CITY, SCULPT | Espectro y curva del EQ con las manijas **L** (Low Cut) y **H** (High Cut) de 18 dB/oct, faders **LOW / MID / HIGH** (±100 %) y **AIR+**, **ST / MID**, cajas **LOW CUT** y **HIGH CUT** |
+| **SPACE** | DARK HALL, PLATE, LARGE ROOM, VIBRANT, DIGITAL, ROOM, CHAMBER, SHORT PLATE, CRYSTAL, BRIGHT HALL, ENDLESS, RETRO, AMBIENCE, MASSIVE | Ventana con la caída de la reverb (graves, medios y agudos) y los ecos del delay, **VRB DUCK**, **DLY DUCK**, **REVERB**, **DELAY**, **TIME**, **RATE** (sigue el tempo), **PP** (ping pong) y tono del espacio |
+| **SFX** | WIDENER, CHORUS, TAPE SAT, SUPER MOD, PHASER, UNISON, AMP, ANALOG HOT, TUBE HOT, TAPE HOT, PHONE | **SFX**, **ENHANCER**, **SPC POST** (reverb y delay después del SFX) y **FLT POST** (Low / High Cut después del SFX) |
 
 Arriba: Undo / Redo, presets (clic en el nombre = lista, **+** = guardar el tuyo), **AI** (la IA escucha tu voz y propone ajustes) y **Bypass**. Abajo: Input y Output con sus medidores.
 
-**Los cuatro módulos están ajustados a una referencia de software que eligió el usuario**, medida con un archivo de prueba (escalones de nivel, ráfagas, barrido, voz sintética con "s", compuerta, ruido rosa y tono largo). La cadena: entrada → Dynamics → Tone → SFX → Space → salida (SFX antes cambia el orden de SFX y Space).
+**Los cuatro módulos están ajustados a una referencia de software que eligió el usuario**, medida con un archivo de prueba (escalones de nivel, ráfagas, barrido, voz sintética con "s", compuerta, ruido rosa y tono largo). La cadena: entrada → DYNAMICS → TONE → SFX → SPACE → salida (SPC POST cambia el orden de SFX y SPACE).
 
 Qué se igualó (medido con `tests/V3Test.cpp`, todas las pruebas OK):
 

@@ -1081,7 +1081,7 @@ target_link_libraries(TopVocalChainV2
 juce_add_plugin(TopVocalChainV3
     COMPANY_NAME                "TopVocal"
     BUNDLE_ID                   "com.topvocal.topvocalchainv3"
-    PRODUCT_NAME                "Top Vocal Chain V3"
+    PRODUCT_NAME                "Top Vocal Galaxy"
     PLUGIN_MANUFACTURER_CODE    Tvoc
     PLUGIN_CODE                 Tvc3
     FORMATS                     ${TVC_FORMATS}
@@ -1162,7 +1162,7 @@ if(TVC_BUILD_TESTS)
     juce_add_console_app(TVCV3Test PRODUCT_NAME "TVCV3Test")
     target_sources(TVCV3Test PRIVATE tests/V3Test.cpp Source/PluginProcessor.cpp Source/V3/EditorV3.cpp)
     target_include_directories(TVCV3Test PRIVATE Source)
-    target_compile_definitions(TVCV3Test PRIVATE TVC_V3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Vocal Chain V3")
+    target_compile_definitions(TVCV3Test PRIVATE TVC_V3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Vocal Galaxy")
     target_link_libraries(TVCV3Test PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopCompTest PRODUCT_NAME "TopCompTest")
     target_sources(TopCompTest PRIVATE tests/TopCompTest.cpp TopComp/Source/TopCompProcessor.cpp
