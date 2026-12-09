@@ -67,6 +67,16 @@ const juce::StringArray& TopVocalChainProcessor::preTypeNames()
     return s;
 }
 
+const juce::StringArray& TopVocalChainProcessor::v3DynNames()
+{
+    static const juce::StringArray n { "OPTO FET", "SMOOTH", "VCA FET", "MODERN", "BUS GLUE", "TUBE FET", "FET" };
+    return n;
+}
+const juce::StringArray& TopVocalChainProcessor::v3ToneNames()
+{
+    static const juce::StringArray n { "NATURAL", "CLEAR", "VINTAGE", "CLASSIC", "WARM TUBE", "CITY", "SCULPT" };
+    return n;
+}
 const juce::StringArray& TopVocalChainProcessor::compTypeNames()
 {
     static const juce::StringArray s { "Clean VCA", "Vintage Opto", "FET Punch", "Vari-Mu Glue", "LA Vocal", "Fast", "Smooth", "Tube", "Modern Digital" };
@@ -268,6 +278,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopVocalChainProcessor::crea
     addF ("rev_hicut", "Reverb Hi Cut", 1000.0f, 20000.0f, 9000.0f, "Hz", 6000.0f);
     addF ("rev_duck", "Reverb Ducking", 0.0f, 100.0f, 0.0f, "%");
 
+   #if TVC_V3
+    // V3: DYNAMICS y TONE ajustados a la referencia medida
+    addC ("x_dyn_mode", "Dynamics Modo", v3DynNames(), 0);
+    addF ("x_comp", "COMP", 0.0f, 100.0f, 50.0f, "%");
+    addF ("x_color", "COLOR", 0.0f, 100.0f, 50.0f, "%");
+    addF ("x_deess", "DE-ESS", 0.0f, 100.0f, 0.0f, "%");
+    addF ("x_focus", "FOCUS", 4000.0f, 20000.0f, 10000.0f, "Hz", 9000.0f);
+    addF ("x_dyn_trim", "Dynamics Trim", -12.0f, 12.0f, 0.0f, "dB");
+    addC ("x_tone_mode", "Tone Modo", v3ToneNames(), 0);
+    addF ("x_low", "LOW", -100.0f, 100.0f, 0.0f, "%");
+    addF ("x_mid", "MID", -100.0f, 100.0f, 0.0f, "%");
+    addF ("x_high", "HIGH", -100.0f, 100.0f, 0.0f, "%");
+    addF ("x_air", "AIR+", 0.0f, 100.0f, 0.0f, "%");
+    addF ("x_lc", "Low Cut", 20.0f, 24000.0f, 20.0f, "Hz", 693.0f);
+    addF ("x_hc", "High Cut", 20.0f, 20000.0f, 20000.0f, "Hz", 632.0f);
+   #endif
     return { ps.begin(), ps.end() };
 }
 
@@ -296,7 +322,11 @@ void TopVocalChainProcessor::processSfx (float* L, float* R, int n)
             sfxBpHp[c2].setHighPass (sr, 350.0 + 250.0 * amt, 0.9);
             sfxBpLp[c2].setLowPass (sr, std::min (4000.0 - 1200.0 * amt, sr * 0.4), 0.9);
         }
+       #if TVC_V3
+        const bool flt = false;   // V3: FLT POST lo hace el TONE despues del SFX
+       #else
         const bool flt = on ("flt_post");
+       #endif
         if (flt)
             for (int c2 = 0; c2 < 2; ++c2)
             {
@@ -467,7 +497,12 @@ int TopVocalChainProcessor::osLatency() const
 void TopVocalChainProcessor::updateLatency()
 {
     const int tuneLat = lowLatActive ? shifter[0].getLatency() : psola.getLatency();
+   #if TVC_V3
+    juce::ignoreUnused (tuneLat);
+    dryLatency = v3dyn.latency();   // V3: solo el lookahead del compresor (sin autotune ni preamp)
+   #else
     dryLatency = tuneLat + osLatency();
+   #endif
     dryRing.clear(); scRing.clear();
     dryPos = scPos = 0;
     setLatencySamples (dryLatency);
@@ -561,6 +596,12 @@ void TopVocalChainProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     rmsProc = rmsDry = 1.0e-6;
     limGain = 1.0f;
     limRelCoef = 1.0f - (float) std::exp (-1.0 / (0.08 * sr));
+   #if TVC_V3
+    v3gate.prepare (sr); v3dyn.prepare (sr, maxBlock); v3ds.prepare (sr); v3tone.prepare (sr);
+    v3TrimSm.reset (sr, 0.05); v3TrimSm.setCurrentAndTargetValue (dbToGain (p ("x_dyn_trim")));
+    dryRing.setSize (2, std::max (dryRing.getNumSamples(), v3dyn.latency() + 8));
+    scRing.setSize (2, std::max (scRing.getNumSamples(), v3dyn.latency() + 8));
+   #endif
 
     updateLatency();
 }
@@ -843,7 +884,11 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     }
 
     // --- Ganancia de entrada (+ ajuste IA de gain staging)
+   #if TVC_V3
+    inGainSm.setTargetValue (dbToGain (p ("in_gain")));
+   #else
     inGainSm.setTargetValue (dbToGain (p ("in_gain") + aiAmt * ai.get().gainDb));
+   #endif
     for (int i = 0; i < n; ++i)
     {
         const float g = inGainSm.getNextValue();
@@ -852,7 +897,12 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         monoBuffer[i] = R ? 0.5f * (L[i] + R[i]) : L[i];
     }
 
-    // --- GATE: silencia el ruido entre frases (en -80 dB esta apagado)
+    // --- GATE
+   #if TVC_V3
+    meters.gateDb.store (v3gate.process (L, R, n, p ("gate_thr")));
+    for (int i = 0; i < n; ++i) monoBuffer[i] = R ? 0.5f * (L[i] + R[i]) : L[i];
+   #else
+    // GATE: silencia el ruido entre frases (en -80 dB esta apagado)
     {
         const float thr = p ("gate_thr");
         if (thr > -79.5f)
@@ -881,9 +931,12 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         else { gateGain = 1.0f; meters.gateDb.store (0.0f); }
     }
 
+   #endif
+
     // --- IA escucha la voz
     ai.process (monoBuffer.get(), n, listen);
 
+   #if ! TVC_V3
     // --- AUTOTUNE (al apagarlo la correccion, el formant y el transpose se deslizan a 0: sin clicks)
     {
         const bool tuneOn = on ("tune_on");
@@ -1060,6 +1113,31 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         else if (qualityActive == 2) oversampling4.processSamplesDown (block);
     }
 
+   #endif
+
+   #if TVC_V3
+    // --- DYNAMICS (2 etapas medidas) + DE-ESS + TONE, como la referencia
+    {
+        float gr = 0.0f;
+        const bool ran = xfade (compMixSm, on ("comp_on"), [&]
+        {
+            gr = v3dyn.process (L, R, n, (int) p ("x_dyn_mode"), p ("x_comp"), p ("x_color") * 0.01f);
+            meters.deessDb.store (-v3ds.process (L, R, n, p ("x_deess") * 0.01f, v3x::focusToDetector (p ("x_focus"))));
+            v3TrimSm.setTargetValue (dbToGain (p ("x_dyn_trim")));
+            for (int i = 0; i < n; ++i) { const float g = v3TrimSm.getNextValue(); L[i] *= g; if (R) R[i] *= g; }
+        });
+        if (! ran) { v3dyn.reset(); meters.deessDb.store (0.0f); }
+        meters.compGrDb.store (-gr);
+        xfade (eqMixSm, on ("eq_on"), [&]
+        {
+            v3tone.update ((int) p ("x_tone_mode"), p ("x_low") * 0.01f, p ("x_mid") * 0.01f, p ("x_high") * 0.01f, p ("x_air") * 0.01f);
+            v3tone.processBands (L, R, n);
+            if (! on ("flt_post")) { v3tone.setCuts (p ("x_lc"), p ("x_hc")); v3tone.processCuts (L, R, n); }
+            const float tg = dbToGain (p ("air_trim"));
+            if (std::abs (tg - 1.0f) > 1.0e-6f) for (int i = 0; i < n; ++i) { L[i] *= tg; if (R) R[i] *= tg; }
+        });
+    }
+   #else
     // --- EQ
     {
         const bool ran = xfade (eqMixSm, on ("eq_on"), [&]
@@ -1200,6 +1278,8 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         if (! on ("deess_on")) meters.deessDb.store (0.0f);
     }
 
+   #endif
+
     // --- VOCAL AIR: aire sedoso y riqueza armonica.
     //   MID AIR   = presencia aireada (banda ancha ~5 kHz)
     //   HIGH AIR  = estante muy suave (6 dB/oct) centrado arriba, hasta 20 kHz: se siente sedoso, no chillon
@@ -1208,7 +1288,11 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     //   SILK      = mas 2º armonico (calido, sedoso) y redondea los picos del aire
     //   SMOOTH    = baja el aire automaticamente en las "S"
     {
+       #if TVC_V3
+        xfade (airMixSm, on ("air_on") && p ("air_high") > 0.01f, [&]
+       #else
         xfade (airMixSm, on ("air_on"), [&]
+       #endif
         {
             const float mid01 = p ("air_mid") * 0.01f, high01 = p ("air_high") * 0.01f;
             const float fHigh = std::min (p ("air_freq"), (float) sr * 0.45f);
@@ -1273,6 +1357,7 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         if (! on ("air_on")) { meters.airLevel.store (0.0f); meters.airSmoothDb.store (0.0f); }
     }
 
+   #if ! TVC_V3
     // --- STEREO LAB: efecto (Wide/Chorus/Double/Shift/Dimension) + Width M/S, Modo Seguro, Mono y Mix
     if (R != nullptr)
     {
@@ -1331,8 +1416,17 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
     }
 
+   #endif
+
     // --- SFX antes del espacio (SPC POST encendido: la reverb y el delay van despues del efecto)
     if (on ("sfx_pre_space")) xfade (sfxMixSm, on ("sfx_on"), [&] { processSfx (L, R, n); });
+   #if TVC_V3
+    auto v3PostCuts = [&]
+    {
+        if (on ("flt_post") && on ("eq_on")) { v3tone.setCuts (p ("x_lc"), p ("x_hc")); v3tone.processCuts (L, R, n); }
+    };
+    if (on ("sfx_pre_space")) v3PostCuts();
+   #endif
 
     // --- DELAY
     {
@@ -1375,6 +1469,9 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 
     // --- SFX despues del espacio
     if (! on ("sfx_pre_space")) xfade (sfxMixSm, on ("sfx_on"), [&] { processSfx (L, R, n); });
+   #if TVC_V3
+    if (! on ("sfx_pre_space")) v3PostCuts();
+   #endif
 
     // --- SALIDA: ganancia, dry/wet global, limitador, bypass global y comparar (A = original, B = procesado)
     outGainSm.setTargetValue (dbToGain (p ("out_gain")));
@@ -1430,8 +1527,13 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         l = dl * dryGain + gp * (l - dl * dryGain);
         r = dr * dryGain + gp * (r - dr * dryGain);
         outPeak = std::max (outPeak, std::max (std::abs (l), R ? std::abs (r) : 0.0f));
+       #if TVC_V3
+        L[i] = juce::jlimit (-16.0f, 16.0f, std::isfinite (l) ? l : 0.0f);
+        if (R) R[i] = juce::jlimit (-16.0f, 16.0f, std::isfinite (r) ? r : 0.0f);
+       #else
         L[i] = safetyClip (l);
         if (R) R[i] = safetyClip (r);
+       #endif
     }
     meters.outClip.store (outPeak > 0.999f);
     meters.outLevelDb.store (gainToDb (buffer.getMagnitude (0, n)));
@@ -1591,6 +1693,14 @@ float TopVocalChainProcessor::getAirMagnitudeDb (double f) const
 float TopVocalChainProcessor::getEqMagnitudeDb (double f) const
 {
     if (! on ("eq_on")) return 0.0f;
+   #if TVC_V3
+    {
+        v3x::Tone t; t.prepare (sr > 0 ? sr : 48000.0);
+        t.update ((int) p ("x_tone_mode"), p ("x_low") * 0.01f, p ("x_mid") * 0.01f, p ("x_high") * 0.01f, p ("x_air") * 0.01f);
+        t.setCuts (p ("x_lc"), p ("x_hc"));
+        return (float) t.responseDb (f);
+    }
+   #endif
     const double w = 2.0 * juce::MathConstants<double>::pi * f / sr;
     const std::complex<double> z1 = std::polar (1.0, -w), z2 = std::polar (1.0, -2.0 * w);
     double db = 0.0;

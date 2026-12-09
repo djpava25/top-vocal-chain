@@ -10,6 +10,9 @@
 #include "DSP/Psola.h"
 #include "DSP/VoiceAnalysis.h"
 #include "Presets.h"
+#if TVC_V3
+ #include "V3/V3Engine.h"
+#endif
 
 //==============================================================================
 // Copia del audio para los visualizadores (espectro del EQ e imagen estereo).
@@ -141,6 +144,8 @@ public:
     static const juce::StringArray& keyNames();
     static const juce::StringArray& scaleNames();
     static const juce::StringArray& divisionNames();
+    static const juce::StringArray& v3DynNames();
+    static const juce::StringArray& v3ToneNames();
     static const juce::StringArray& delayTypeNames();
     static const juce::StringArray& eqMsNames();
     static const juce::StringArray& preTypeNames();
@@ -212,6 +217,10 @@ private:
     tvc::Biquad dsDet, dsHp[2];
     // Gate y SFX (V3)
     float gateEnv = 0.0f, gateGain = 1.0f; int gateHold = 0;
+   #if TVC_V3
+    v3x::Gate v3gate; v3x::Dynamics v3dyn; v3x::DeEsser v3ds; v3x::Tone v3tone;
+    juce::SmoothedValue<float> v3TrimSm;
+   #endif
     tvc::Biquad sfxLp[2], sfxBpHp[2], sfxBpLp[2], fltHp[2], fltLp[2];
     float sfxHold[2] {}; int sfxHoldCount = 0;
     juce::SmoothedValue<float> sfxMixSm;

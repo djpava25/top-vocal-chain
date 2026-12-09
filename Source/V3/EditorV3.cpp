@@ -193,12 +193,12 @@ struct ValueBox : juce::Component, juce::SettableTooltipClient
 struct CutRange : juce::Component, juce::SettableTooltipClient
 {
     APVTS& st; int drag = -1;
-    explicit CutRange (APVTS& s) : st (s) { setTooltip (U ("FILTROS: la manija izquierda es el Low Cut (quita graves), la derecha el High Cut (quita agudos)")); }
+    explicit CutRange (APVTS& s) : st (s) { setTooltip (U ("FILTROS de 18 dB/oct: la manija izquierda es el Low Cut (quita graves), la derecha el High Cut (quita agudos). Doble clic = abiertos")); }
     float track (float x01) const { return 30.0f + x01 * ((float) getWidth() - 60.0f); }
     void paint (juce::Graphics& g) override
     {
-        auto* lc = st.getParameter ("eq_lowcut"); auto* hc = st.getParameter ("eq_hicut");
-        const float a = track (lc->getValue() * 0.5f), b = track (0.5f + hc->getValue() * 0.5f), cy = getHeight() * 0.5f;
+        auto* lc = st.getParameter ("x_lc"); auto* hc = st.getParameter ("x_hc");
+        const float a = track (lc->getValue()), b = track (hc->getValue()), cy = getHeight() * 0.5f;
         g.setColour (C::groove); g.fillRoundedRectangle (30, cy - 4, getWidth() - 60.0f, 8, 4);
         g.setColour (C::blue); g.fillRoundedRectangle (30, cy - 1.2f, a - 30, 2.4f, 1.2f);
         g.fillRoundedRectangle (b, cy - 1.2f, getWidth() - 30 - b, 2.4f, 1.2f);
@@ -216,21 +216,21 @@ struct CutRange : juce::Component, juce::SettableTooltipClient
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
-        auto* lc = st.getParameter ("eq_lowcut"); auto* hc = st.getParameter ("eq_hicut");
-        drag = std::abs (e.x - track (lc->getValue() * 0.5f)) < std::abs (e.x - track (0.5f + hc->getValue() * 0.5f)) ? 0 : 1;
+        auto* lc = st.getParameter ("x_lc"); auto* hc = st.getParameter ("x_hc");
+        drag = std::abs (e.x - track (lc->getValue())) < std::abs (e.x - track (hc->getValue())) ? 0 : 1;
         (drag == 0 ? lc : hc)->beginChangeGesture();
         mouseDrag (e);
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         const float x01 = juce::jlimit (0.0f, 1.0f, ((float) e.x - 30.0f) / ((float) getWidth() - 60.0f));
-        if (drag == 0) st.getParameter ("eq_lowcut")->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, x01 * 2.0f));
-        else if (drag == 1) st.getParameter ("eq_hicut")->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (x01 - 0.5f) * 2.0f));
+        if (drag == 0) st.getParameter ("x_lc")->setValueNotifyingHost (x01);
+        else if (drag == 1) st.getParameter ("x_hc")->setValueNotifyingHost (x01);
         repaint();
     }
-    void mouseUp (const juce::MouseEvent&) override { if (drag >= 0) st.getParameter (drag == 0 ? "eq_lowcut" : "eq_hicut")->endChangeGesture(); drag = -1; }
+    void mouseUp (const juce::MouseEvent&) override { if (drag >= 0) st.getParameter (drag == 0 ? "x_lc" : "x_hc")->endChangeGesture(); drag = -1; }
     void mouseDoubleClick (const juce::MouseEvent&) override
-    { for (auto* id : { "eq_lowcut", "eq_hicut" }) st.getParameter (id)->setValueNotifyingHost (st.getParameter (id)->getDefaultValue()); repaint(); }
+    { for (auto* id : { "x_lc", "x_hc" }) st.getParameter (id)->setValueNotifyingHost (st.getParameter (id)->getDefaultValue()); repaint(); }
 };
 
 //==============================================================================
@@ -316,7 +316,12 @@ struct Card : juce::Component, juce::SettableTooltipClient
         trim = std::make_unique<Knob> (proc.apvts, id, juce::String(), C::dim);
         addAndMakeVisible (*trim);
     }
-    int index() const { return juce::jlimit (0, (int) styles.size() - 1, (int) proc.apvts.state.getProperty ("v3_" + key, defaultIndex)); }
+    juce::String modeParam;   // si esta puesto, el estilo es directamente este parametro (modo del motor V3)
+    int index() const
+    {
+        if (modeParam.isNotEmpty()) if (auto* v = proc.apvts.getRawParameterValue (modeParam)) return juce::jlimit (0, (int) styles.size() - 1, (int) v->load());
+        return juce::jlimit (0, (int) styles.size() - 1, (int) proc.apvts.state.getProperty ("v3_" + key, defaultIndex));
+    }
     void select (int i)
     {
         i = (i + (int) styles.size()) % (int) styles.size();
@@ -452,11 +457,11 @@ public:
     explicit MainView (TopVocalChainProcessor& p)
         : proc (p),
           dyn (p, "dyn", "DYNAMICS", C::dyn), tone (p, "tone", "TONE", C::tone), space (p, "space", "SPACE", C::space), sfx (p, "sfx", "SFX", C::sfx),
-          comp (p.apvts, "comp_thr", "COMP", C::blue, true), deess (p.apvts, "deess_amt", "DE-ESS"),
+          comp (p.apvts, "x_comp", "COMP", C::blue, true), deess (p.apvts, "x_deess", "DE-ESS"),
           reverb (p.apvts, "rev_mix", "REVERB"), delay (p.apvts, "dly_mix", "DELAY"),
           sfxAmt (p.apvts, "sfx_amt", "SFX"), enhancer (p.apvts, "air_high", "ENHANCER"),
           inKnob (p.apvts, "in_gain", {}, C::dim), outKnob (p.apvts, "out_gain", {}, C::dim),
-          ratioBox (p.apvts, "comp_ratio", "RATIO"), focusBox (p.apvts, "deess_freq", "FOCUS"),
+          ratioBox (p.apvts, "x_color", "COLOR"), focusBox (p.apvts, "x_focus", "FOCUS"),
           vrbDuck (p.apvts, "rev_duck", "VRB DUCK"), dlyDuck (p.apvts, "dly_duck", "DLY DUCK"),
           timeBox (p.apvts, "rev_decay", "TIME"), rateBox (p.apvts, "dly_div", "RATE"),
           cuts (p.apvts)
@@ -473,29 +478,28 @@ public:
         gate.setDoubleClickReturnValue (true, -80.0);
         addAndMakeVisible (gate);
         // valores
-        ratioBox.textFn = [this] { return juce::String (val ("comp_ratio"), 1) + ":1"; };
-        focusBox.textFn = [this] { return juce::String (val ("deess_freq") / 1000.0f, 1) + " kHz"; };
+        ratioBox.textFn = [this] { return juce::String (juce::roundToInt (val ("x_color"))) + "%"; };
+        focusBox.textFn = [this] { return juce::String (val ("x_focus") / 1000.0f, 1) + " kHz"; };
         vrbDuck.textFn = [this] { return juce::String (juce::roundToInt (val ("rev_duck"))) + "%"; };
         dlyDuck.textFn = [this] { return juce::String (juce::roundToInt (val ("dly_duck"))) + "%"; };
         timeBox.textFn = [this] { return juce::String (val ("rev_decay"), 1) + "s"; };
         rateBox.textFn = [this] { return TopVocalChainProcessor::divisionNames()[(int) val ("dly_div")]; };
-        comp.slider.setTooltip (U ("COMP: a la derecha = más compresión (baja el threshold)"));
+        comp.slider.setTooltip (U ("COMP: a la derecha = más compresión y más volumen a la vez"));
         deess.slider.setTooltip (U ("DE-ESS: cuánto bajan las \"S\". FOCUS = en qué frecuencia"));
-        deess.slider.onValueChange = [this] { setParam ("deess_on", val ("deess_amt") > 0.5f ? 1.0f : 0.0f); };
         reverb.slider.setTooltip (U ("Cantidad de reverb")); delay.slider.setTooltip (U ("Cantidad de delay"));
         sfxAmt.slider.setTooltip (U ("SFX: cantidad del efecto elegido arriba (Tape Sat, Tube, Radio, Lo-Fi, Crush)"));
         enhancer.slider.setTooltip (U ("ENHANCER: aire sedoso y armónicos arriba (hasta 20 kHz)"));
         enhancer.slider.onValueChange = [this] { setParam ("air_sparkle", val ("air_high") * 0.6f); };
         inKnob.slider.setTooltip (U ("Ganancia de entrada")); outKnob.slider.setTooltip (U ("Volumen de salida"));
-        ratioBox.setTooltip (U ("RATIO del compresor (arrastra arriba/abajo)"));
+        ratioBox.setTooltip (U ("COLOR del compresor: abajo = más brillante, arriba = más oscuro (50 % = neutro)"));
         vrbDuck.setTooltip (U ("La reverb baja mientras cantas y sube en las pausas"));
         dlyDuck.setTooltip (U ("El delay baja mientras cantas y sube en las pausas"));
         // EQ
-        static const char* ids[] { "eq_low_gain", "eq_mid_gain", "eq_pres_gain", "eq_air_gain" };
+        static const char* ids[] { "x_low", "x_mid", "x_high", "x_air" };
         for (int i = 0; i < 4; ++i)
         {
             auto* s = eq.add (new juce::Slider (juce::Slider::LinearVertical, juce::Slider::NoTextBox));
-            s->getProperties().set ("bipolar", true);
+            s->getProperties().set ("bipolar", i < 3);
             s->setColour (juce::Slider::trackColourId, C::blue);
             s->setVelocityModeParameters (0.25, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
             s->setPopupDisplayEnabled (true, true, nullptr);
@@ -557,18 +561,12 @@ public:
     void setupCards()
     {
         dyn.icon = iconDynamics; tone.icon = iconTone; space.icon = iconSpace; sfx.icon = iconSfx;
-        dyn.styles = { { "SMOOTH", { { "comp_type", 1 }, { "comp_ratio", 3 }, { "comp_att", 20 }, { "comp_rel", 150 } } },
-                       { "PUNCHY", { { "comp_type", 2 }, { "comp_ratio", 4 }, { "comp_att", 3 }, { "comp_rel", 80 } } },
-                       { "AGGRESSIVE", { { "comp_type", 2 }, { "comp_ratio", 8 }, { "comp_att", 1 }, { "comp_rel", 60 } } },
-                       { "VINTAGE", { { "comp_type", 3 }, { "comp_ratio", 3 }, { "comp_att", 15 }, { "comp_rel", 200 } } },
-                       { "CLEAN", { { "comp_type", 0 }, { "comp_ratio", 2.5f }, { "comp_att", 10 }, { "comp_rel", 120 } } },
-                       { "MODERN", { { "comp_type", 8 }, { "comp_ratio", 4 }, { "comp_att", 5 }, { "comp_rel", 100 } } } };
-        tone.styles = { { "NATURAL", { { "eq_low_gain", 0 }, { "eq_mid_gain", 0 }, { "eq_pres_gain", 0 }, { "eq_air_gain", 0 } } },
-                        { "WARM", { { "eq_low_gain", 1.5f }, { "eq_mid_gain", -1 }, { "eq_pres_gain", 0.5f }, { "eq_air_gain", 1 } } },
-                        { "BRIGHT", { { "eq_low_gain", -1 }, { "eq_mid_gain", -1.5f }, { "eq_pres_gain", 3.5f }, { "eq_air_gain", 4 } } },
-                        { "AIRY", { { "eq_low_gain", -1 }, { "eq_mid_gain", 0 }, { "eq_pres_gain", 1.5f }, { "eq_air_gain", 6 } } },
-                        { "DARK", { { "eq_low_gain", 2 }, { "eq_mid_gain", 0 }, { "eq_pres_gain", -2 }, { "eq_air_gain", -3 } } },
-                        { "RADIO", { { "eq_low_gain", -4 }, { "eq_mid_gain", 2 }, { "eq_pres_gain", 4 }, { "eq_air_gain", -2 } } } };
+        dyn.styles.clear(); tone.styles.clear();
+        for (int i = 0; i < TopVocalChainProcessor::v3DynNames().size(); ++i)
+            dyn.styles.push_back ({ TopVocalChainProcessor::v3DynNames().getReference (i).toRawUTF8(), { { "x_dyn_mode", (float) i } } });
+        for (int i = 0; i < TopVocalChainProcessor::v3ToneNames().size(); ++i)
+            tone.styles.push_back ({ TopVocalChainProcessor::v3ToneNames().getReference (i).toRawUTF8(), { { "x_tone_mode", (float) i } } });
+        dyn.modeParam = "x_dyn_mode"; tone.modeParam = "x_tone_mode";
         space.styles = { { "ROOM", { { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 14 }, { "dly_on", 0 } } },
                          { "PLATE", { { "rev_on", 1 }, { "rev_type", 4 }, { "rev_decay", 1.6f }, { "rev_mix", 16 }, { "dly_on", 0 } } },
                          { "HALL", { { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.6f }, { "rev_mix", 18 }, { "dly_on", 0 } } },
@@ -583,7 +581,7 @@ public:
         space.isOn = [this] { return val ("rev_on") > 0.5f || val ("dly_on") > 0.5f; };
         space.setOn = [this] (bool o) { setParam ("rev_on", o); if (! o) setParam ("dly_on", 0); };
         sfx.isOn = [this] { return val ("sfx_on") > 0.5f; }; sfx.setOn = [this] (bool o) { setParam ("sfx_on", o); };
-        dyn.setTrim ("comp_makeup", {}); tone.setTrim ("air_trim", {}); space.setTrim ("rev_width", "WIDTH"); sfx.setTrim ("sfx_trim", {});
+        dyn.setTrim ("x_dyn_trim", {}); tone.setTrim ("air_trim", {}); space.setTrim ("rev_width", "WIDTH"); sfx.setTrim ("sfx_trim", {});
         dyn.setTooltip (U ("DYNAMICS: compresor. Flechas = estilo, power = encender, perilla = makeup"));
         tone.setTooltip (U ("TONE: ecualizador. Flechas = carácter"));
         space.setTooltip (U ("SPACE: reverb y delay. Flechas = tipo de espacio"));
@@ -697,7 +695,7 @@ public:
             g.setGradientFill (juce::ColourGradient (C::blueDeep.withAlpha (0.35f), 0, p.getY(), C::blueDeep.withAlpha (0.05f), 0, p.getBottom(), false));
             g.fillPath (fill);
             g.setColour (C::blue); g.strokePath (c, juce::PathStrokeType (2.2f));
-            for (double f : { 120.0, std::max (200.0, (double) val ("eq_mid_freq")), 4000.0, 12000.0 })
+            for (double f : { 190.0, 1000.0, 6000.0, 15000.0 })
             { g.setColour (C::blue); g.fillEllipse (xOf (f) - 4, yOf (proc.getEqMagnitudeDb (f)) - 4, 8, 8); }
             g.setFont (spaced (11.5f)); g.setColour (C::blue);
             g.drawText ("ANALYZER", (int) eqLcd.getX() + 10, (int) eqLcd.getBottom() - 20, 80, 14, juce::Justification::left);

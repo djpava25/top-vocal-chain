@@ -1,0 +1,20 @@
+# Top Vocal Chain V3: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Vocal Chain V3
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Source/V3/**'
+      - 'Source/PluginProcessor.cpp'
+      - 'Source/PluginProcessor.h'
+      - 'tests/V3Test.cpp'
+      - '.github/workflows/tvcv3.yml'
+  workflow_dispatch:
+
+jobs:
+  tvcv3:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopVocalChainV3
+      product: Top Vocal Chain V3
