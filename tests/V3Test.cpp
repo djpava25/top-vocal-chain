@@ -12,7 +12,7 @@ static void set (TopVocalChainProcessor& p, const char* id, float v) { auto* x =
 static std::vector<float> run (std::vector<std::pair<const char*, float>> prm, std::function<float (int)> gen, int blocks = 120)
 {
     TopVocalChainProcessor p; p.setPlayConfigDetails (2, 2, 48000, 512);
-    for (auto* id : { "tune_on", "pre_on", "eq_on", "comp_on", "rev_on", "dly_on", "wide_on", "air_on", "limit_on" }) set (p, id, 0);
+    for (auto* id : { "tune_on", "pre_on", "eq_on", "comp_on", "rev_on", "dly_on", "wide_on", "air_on", "limit_on", "sfx_on" }) set (p, id, 0);
     for (auto& [id, v] : prm) set (p, id, v);
     p.prepareToPlay (48000, 512);
     juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; std::vector<float> out;
@@ -40,7 +40,17 @@ static int renderFile (int argc, char** argv)
     const int frames = (int) (mb.getSize() / 8); const float* src = (const float*) mb.getData();
     TopVocalChainProcessor p; p.setPlayConfigDetails (2, 2, 48000, 512);
     for (auto* id : { "tune_on", "pre_on", "eq_on", "comp_on", "rev_on", "dly_on", "wide_on", "air_on", "limit_on", "sfx_on" }) set (p, id, 0);
-    for (int a = 4; a < argc; ++a) { juce::String kv (argv[a]); set (p, kv.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
+    for (int a = 4; a < argc; ++a)
+    {
+        juce::String kv (argv[a]);
+        if (kv.startsWith ("xmix="))
+        {
+            auto t = juce::StringArray::fromTokens (kv.fromFirstOccurrenceOf ("=", false, false), ",", "");
+            for (int k = 0; k < 3 && k < t.size(); ++k) v3x::gSfxOverride[k] = t[k].getFloatValue();
+            continue;
+        }
+        set (p, kv.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+    }
     p.prepareToPlay (48000, 512);
     const int lat = p.getLatencySamples();
     std::vector<float> out ((size_t) frames * 2, 0.0f);
@@ -148,33 +158,91 @@ int main (int argc, char** argv)
         auto flat = run ({ { "eq_on", 1 }, { "x_tone_mode", 2 } }, sine (1000, 0.1), 40);
         report ("TONE plano no cambia el sonido", std::abs (toneDb (flat, 1000, 12000, 20000) + 20.0) < 0.01, juce::String::formatted ("1 kHz %.3f dB", toneDb (flat, 1000, 12000, 20000) + 20.0));
     }
-    // SFX: cada tipo cambia el sonido sin explotar el volumen
+    // SFX de saturacion contra la referencia (SFX 50 %): ganancia en 1 kHz a -20 dBFS y 3er armonico a -10 dBFS
     {
-        auto dry = run ({}, sine (440, 0.3));
-        const double d3 = toneDb (dry, 1320, 20000, 60000);
-        const char* names[] { "Tape Sat", "Tube", "Radio", "Lo-Fi", "Crush" };
-        for (int t = 0; t < 5; ++t)
+        struct Ref { const char* name; int mode; float amt, enh; float g, h3; };
+        static const Ref refs[] { { "TAPE SAT", 2, 50, 0, 2.7f, -37 }, { "TAPE SAT 100 %", 2, 100, 0, 5.4f, -28 }, { "AMP", 6, 50, 0, 4.4f, -24 },
+                                  { "ANALOG HOT", 7, 50, 0, 1.4f, -29 }, { "TUBE HOT", 8, 50, 0, 0.9f, -23 }, { "TAPE HOT", 9, 50, 0, 2.0f, -31 },
+                                  { "ENHANCER 50 %", 2, 0, 50, 2.3f, -56 }, { "ENHANCER 100 %", 2, 0, 100, 3.5f, -51 } };
+        for (auto& r : refs)
         {
-            auto w = run ({ { "sfx_on", 1 }, { "sfx_type", (float) t }, { "sfx_amt", 70 } }, sine (440, 0.3));
-            const double lvl = rmsDb (w, 20000, 60000) - rmsDb (dry, 20000, 60000);
-            double diff = 0; for (size_t i = 20000; i < 60000; ++i) diff += std::abs (w[i] - dry[i]);
-            bool finite = true; for (float v : w) finite &= std::isfinite (v);
-            report ((juce::String ("SFX ") + names[t]).toRawUTF8(), finite && diff / 40000 > 0.005 && lvl > -15 && lvl < 6,
-                    juce::String::formatted ("nivel %+.1f dB, 3er armonico %.1f -> %.1f dB", lvl, d3, toneDb (w, 1320, 20000, 60000)));
+            auto g = run ({ { "sfx_on", 1 }, { "x_sfx_mode", (float) r.mode }, { "x_sfx", r.amt }, { "x_enh", r.enh } }, sine (1000, 0.1), 40);
+            auto h = run ({ { "sfx_on", 1 }, { "x_sfx_mode", (float) r.mode }, { "x_sfx", r.amt }, { "x_enh", r.enh } }, sine (1000, 0.316228), 40);
+            const double gd = toneDb (g, 1000, 12000, 20000) + 20.0, h3 = toneDb (h, 3000, 12000, 20000) - toneDb (h, 1000, 12000, 20000);
+            report ((juce::String ("SFX = ref: ") + r.name).toRawUTF8(), std::abs (gd - r.g) < 0.6 && std::abs (h3 - r.h3) < 4.0,
+                    juce::String::formatted ("1 kHz -20 dBFS %+.1f (%+.1f) dB, H3 a -10 dBFS %.0f (%.0f) dB", gd, r.g, h3, r.h3));
         }
+    }
+    // SFX de modulacion: nivel sobre ruido rosa (-18 dBFS) contra la referencia y que no explote
+    {
+        auto pink = [] (int i)
+        {
+            static float b0, b1, b2, b3, b4, b5, b6; static juce::Random rr (3); static int last = -1;
+            if (i <= last) { b0 = b1 = b2 = b3 = b4 = b5 = b6 = 0; rr.setSeed (3); }
+            last = i;
+            const float w = rr.nextFloat() * 2 - 1;
+            b0 = 0.99886f * b0 + w * 0.0555179f; b1 = 0.99332f * b1 + w * 0.0750759f; b2 = 0.969f * b2 + w * 0.153852f;
+            b3 = 0.8665f * b3 + w * 0.3104856f; b4 = 0.55f * b4 + w * 0.5329522f; b5 = -0.7616f * b5 - w * 0.016898f;
+            const float o = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362f; b6 = w * 0.115926f;
+            return o * 0.035f;
+        };
+        auto dry = run ({}, pink, 120);
+        struct Ref { const char* name; int mode; float lvl; };
+        static const Ref refs[] { { "WIDENER", 0, 1.1f }, { "CHORUS", 1, 0.5f }, { "SUPER MOD", 3, 0.0f }, { "PHASER", 4, 3.5f }, { "UNISON", 5, 3.4f } };
+        for (auto& r : refs)
+        {
+            auto w = run ({ { "sfx_on", 1 }, { "x_sfx_mode", (float) r.mode }, { "x_sfx", 50 } }, pink, 120);
+            const double lvl = rmsDb (w, 24000, 240000) - rmsDb (dry, 24000, 240000);
+            bool finite = true; for (float v : w) finite &= std::isfinite (v);
+            report ((juce::String ("SFX = ref: ") + r.name).toRawUTF8(), finite && std::abs (lvl - r.lvl) < 2.5, juce::String::formatted ("nivel %+.1f (%+.1f) dB", lvl, r.lvl));
+        }
+    }
+    // SPACE: tiempo de caida (impulso) de ROOM, PLATE y MASSIVE contra la referencia (promedio 1-2 kHz)
+    {
+        auto imp = [] (int i) { return i == 4800 ? 0.5f : 0.0f; };
+        struct Ref { const char* name; int mode; float rt; };
+        static const Ref refs[] { { "ROOM", 5, 0.84f }, { "PLATE", 1, 4.9f }, { "MASSIVE", 13, 5.3f } };
+        for (auto& r : refs)
+        {
+            auto o = run ({ { "rev_on", 1 }, { "x_space_mode", (float) r.mode }, { "x_rev", 50 } }, imp, 900);
+            // filtro de banda 1-2 kHz y curva de energia (Schroeder)
+            juce::dsp::IIR::Coefficients<float>::Ptr hp = juce::dsp::IIR::Coefficients<float>::makeHighPass (48000, 1000), lp = juce::dsp::IIR::Coefficients<float>::makeLowPass (48000, 2000);
+            juce::dsp::IIR::Filter<float> f1, f2, f3, f4; f1.coefficients = hp; f2.coefficients = hp; f3.coefficients = lp; f4.coefficients = lp;
+            std::vector<double> e (o.size());
+            for (size_t i = 0; i < o.size(); ++i) { const float v = i > 4810 ? f4.processSample (f3.processSample (f2.processSample (f1.processSample (o[i])))) : 0.0f; e[i] = (double) v * v; }
+            for (size_t i = e.size() - 1; i > 0; --i) e[i - 1] += e[i];
+            const double e0 = e[4810]; int i5 = 0, i25 = 0;
+            for (size_t i = 4810; i < e.size(); ++i) { const double d = 10 * std::log10 (e[i] / e0 + 1e-30); if (! i5 && d < -5) i5 = (int) i; if (! i25 && d < -25) { i25 = (int) i; break; } }
+            const double rt = (i25 - i5) / 48000.0 * 3.0;
+            report ((juce::String ("SPACE = ref: ") + r.name).toRawUTF8(), std::abs (rt / r.rt - 1.0) < 0.2, juce::String::formatted ("caida %.2f s (ref %.2f s)", rt, r.rt));
+        }
+    }
+    // DELAY: eco a 1/4 (120 BPM = 500 ms) a -4.35 dB y repeticiones -12.5 dB (DELAY 50 %, sin ducking); DLY DUCK lo baja mientras hay voz
+    {
+        auto burst = [] (int i) { return (i >= 4800 && i < 14400) ? (float) (0.25 * std::sin (6.283185307 * 1000.0 * i / 48000.0)) : 0.0f; };
+        auto o = run ({ { "rev_on", 1 }, { "x_rev", 0 }, { "x_dly", 50 }, { "x_dduck", 0 }, { "dly_sync", 1 }, { "dly_div", 1 } }, burst, 200);
+        const double e1 = toneDb (o, 1000, 4800 + 24000 + 1000, 4800 + 24000 + 8000) - toneDb (o, 1000, 6000, 13000);
+        const double e2 = toneDb (o, 1000, 4800 + 48000 + 1000, 4800 + 48000 + 8000) - toneDb (o, 1000, 4800 + 24000 + 1000, 4800 + 24000 + 8000);
+        auto tone = [] (int i) { return (float) (0.125 * std::sin (6.283185307 * 1000.0 * i / 48000.0)); };
+        auto d0 = run ({ { "rev_on", 1 }, { "x_rev", 0 }, { "x_dly", 50 }, { "x_dduck", 0 }, { "dly_sync", 0 }, { "dly_time", 250 } }, tone, 100);
+        auto d1 = run ({ { "rev_on", 1 }, { "x_rev", 0 }, { "x_dly", 50 }, { "x_dduck", 100 }, { "dly_sync", 0 }, { "dly_time", 250 } }, tone, 100);
+        const double dk = rmsDb (d1, 30000, 48000) - rmsDb (d0, 30000, 48000);
+        // ref: con el tono largo de la referencia el eco sumado medido fue -6.2 dB = eco aislado de -4.35 dB con realimentacion 0.237 en contrafase
+        report ("DELAY = referencia", std::abs (e1 + 4.35) < 1.0 && std::abs (e2 + 12.5) < 1.0, juce::String::formatted ("eco 1 %.1f dB (-4.35), repeticion %.1f dB (-12.5)", e1, e2));
+        report ("DLY DUCK baja el eco con voz", std::abs (dk) > 1.0, juce::String::formatted ("tono + eco: %.1f dB de diferencia con DUCK 100 %%", dk));
     }
     // SPC POST: con el SFX despues del espacio, la cola de la reverb tambien se satura
     {
         auto burst = [] (int i) { return i < 4800 ? (float) (0.5 * std::sin (6.283185307 * 300.0 * i / 48000.0)) : 0.0f; };
-        auto pre = run ({ { "rev_on", 1 }, { "rev_mix", 60 }, { "sfx_on", 1 }, { "sfx_type", 4 }, { "sfx_amt", 100 }, { "sfx_pre_space", 1 } }, burst, 60);
-        auto post = run ({ { "rev_on", 1 }, { "rev_mix", 60 }, { "sfx_on", 1 }, { "sfx_type", 4 }, { "sfx_amt", 100 }, { "sfx_pre_space", 0 } }, burst, 60);
+        auto pre = run ({ { "rev_on", 1 }, { "x_rev", 60 }, { "sfx_on", 1 }, { "x_sfx_mode", 6 }, { "x_sfx", 100 }, { "sfx_pre_space", 1 } }, burst, 60);
+        auto post = run ({ { "rev_on", 1 }, { "x_rev", 60 }, { "sfx_on", 1 }, { "x_sfx_mode", 6 }, { "x_sfx", 100 }, { "sfx_pre_space", 0 } }, burst, 60);
         const double tPre = rmsDb (pre, 12000, 30000), tPost = rmsDb (post, 12000, 30000);
         report ("SPC POST cambia el orden SFX / espacio", std::abs (tPre - tPost) > 1.0, juce::String::formatted ("cola: SFX antes %.1f dB, despues %.1f dB", tPre, tPost));
     }
     // FLT POST: los filtros se aplican despues del SFX (quitan los graves que crea la distorsion)
     {
-        auto a = run ({ { "sfx_on", 1 }, { "sfx_type", 4 }, { "sfx_amt", 100 }, { "eq_on", 1 }, { "x_lc", 400 } }, sine (100, 0.3));
-        auto b = run ({ { "sfx_on", 1 }, { "sfx_type", 4 }, { "sfx_amt", 100 }, { "eq_on", 1 }, { "x_lc", 400 }, { "flt_post", 1 } }, sine (100, 0.3));
+        auto a = run ({ { "sfx_on", 1 }, { "x_sfx_mode", 6 }, { "x_sfx", 100 }, { "eq_on", 1 }, { "x_lc", 400 } }, sine (100, 0.3));
+        auto b = run ({ { "sfx_on", 1 }, { "x_sfx_mode", 6 }, { "x_sfx", 100 }, { "eq_on", 1 }, { "x_lc", 400 }, { "flt_post", 1 } }, sine (100, 0.3));
         const double la = toneDb (a, 100, 20000, 60000), lb = toneDb (b, 100, 20000, 60000);
         report ("FLT POST filtra despues del SFX", lb < la - 6, juce::String::formatted ("100 Hz: %.1f -> %.1f dB", la, lb));
     }
@@ -182,7 +250,7 @@ int main (int argc, char** argv)
     {
         TopVocalChainProcessor p; p.setPlayConfigDetails (2, 2, 48000, 512); p.prepareToPlay (48000, 512);
         set (p, "comp_on", 1); set (p, "x_deess", 40); set (p, "eq_on", 1); set (p, "x_low", 30); set (p, "x_air", 40); set (p, "sfx_on", 1); set (p, "gate_thr", -50);
-        set (p, "rev_on", 1); set (p, "dly_on", 1); set (p, "rev_duck", 32); set (p, "dly_duck", 17); set (p, "air_high", 45);
+        set (p, "rev_on", 1); set (p, "x_dly", 40); set (p, "x_vduck", 32); set (p, "x_dduck", 17); set (p, "x_enh", 45);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
         ed->setVisible (true);
         report ("Editor V3 abre", dynamic_cast<tvc3::EditorV3*> (ed.get()) != nullptr, juce::String (ed->getWidth()) + "x" + juce::String (ed->getHeight()));

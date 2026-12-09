@@ -12,6 +12,7 @@
 #include "Presets.h"
 #if TVC_V3
  #include "V3/V3Engine.h"
+ #include "V3/V3Fx.h"
 #endif
 
 //==============================================================================
@@ -146,6 +147,8 @@ public:
     static const juce::StringArray& divisionNames();
     static const juce::StringArray& v3DynNames();
     static const juce::StringArray& v3ToneNames();
+    static const juce::StringArray& v3SfxNames();
+    static const juce::StringArray& v3SpaceNames();
     static const juce::StringArray& delayTypeNames();
     static const juce::StringArray& eqMsNames();
     static const juce::StringArray& preTypeNames();
@@ -218,7 +221,7 @@ private:
     // Gate y SFX (V3)
     float gateEnv = 0.0f, gateGain = 1.0f; int gateHold = 0;
    #if TVC_V3
-    v3x::Gate v3gate; v3x::Dynamics v3dyn; v3x::DeEsser v3ds; v3x::Tone v3tone;
+    v3x::Gate v3gate; v3x::Dynamics v3dyn; v3x::DeEsser v3ds; v3x::Tone v3tone; v3x::Sfx v3sfx; v3x::Space v3space; bool v3SpaceWasOn = false;
     juce::SmoothedValue<float> v3TrimSm;
    #endif
     tvc::Biquad sfxLp[2], sfxBpHp[2], sfxBpLp[2], fltHp[2], fltLp[2];

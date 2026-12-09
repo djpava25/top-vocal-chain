@@ -77,6 +77,16 @@ const juce::StringArray& TopVocalChainProcessor::v3ToneNames()
     static const juce::StringArray n { "NATURAL", "CLEAR", "VINTAGE", "CLASSIC", "WARM TUBE", "CITY", "SCULPT" };
     return n;
 }
+const juce::StringArray& TopVocalChainProcessor::v3SfxNames()
+{
+    static const juce::StringArray n { "WIDENER", "CHORUS", "TAPE SAT", "SUPER MOD", "PHASER", "UNISON", "AMP", "ANALOG HOT", "TUBE HOT", "TAPE HOT", "PHONE" };
+    return n;
+}
+const juce::StringArray& TopVocalChainProcessor::v3SpaceNames()
+{
+    static const juce::StringArray n { "DARK HALL", "PLATE", "LARGE ROOM", "VIBRANT", "DIGITAL", "ROOM", "CHAMBER", "SHORT PLATE", "CRYSTAL", "BRIGHT HALL", "ENDLESS", "RETRO", "AMBIENCE", "MASSIVE" };
+    return n;
+}
 const juce::StringArray& TopVocalChainProcessor::compTypeNames()
 {
     static const juce::StringArray s { "Clean VCA", "Vintage Opto", "FET Punch", "Vari-Mu Glue", "LA Vocal", "Fast", "Smooth", "Tube", "Modern Digital" };
@@ -293,6 +303,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopVocalChainProcessor::crea
     addF ("x_air", "AIR+", 0.0f, 100.0f, 0.0f, "%");
     addF ("x_lc", "Low Cut", 20.0f, 24000.0f, 20.0f, "Hz", 693.0f);
     addF ("x_hc", "High Cut", 20.0f, 20000.0f, 20000.0f, "Hz", 632.0f);
+    // V3: SFX y SPACE ajustados a la referencia medida
+    addC ("x_sfx_mode", "SFX Modo", v3SfxNames(), 2);
+    addF ("x_sfx", "SFX", 0.0f, 100.0f, 25.0f, "%");
+    addF ("x_enh", "ENHANCER", 0.0f, 100.0f, 0.0f, "%");
+    addC ("x_space_mode", "Space Modo", v3SpaceNames(), 1);
+    addF ("x_rev", "REVERB", 0.0f, 100.0f, 25.0f, "%");
+    addF ("x_dly", "DELAY", 0.0f, 100.0f, 0.0f, "%");
+    addF ("x_time", "TIME", 0.5f, 3.5f, 3.0f, "s");
+    addF ("x_vduck", "VRB DUCK", 0.0f, 100.0f, 0.0f, "%");
+    addF ("x_dduck", "DLY DUCK", 0.0f, 100.0f, 100.0f, "%");
+    addF ("x_stone", "Tono del espacio", 0.0f, 100.0f, 50.0f, "%");
    #endif
     return { ps.begin(), ps.end() };
 }
@@ -313,6 +334,15 @@ TopVocalChainProcessor::TopVocalChainProcessor()
 // SFX: efectos de color para la voz (Tape Sat, Tube, Radio, Lo-Fi, Crush) + FLT POST
 void TopVocalChainProcessor::processSfx (float* L, float* R, int n)
 {
+   #if TVC_V3
+    v3sfx.process (L, R, n, (int) p ("x_sfx_mode"), p ("x_sfx") * 0.01f);
+    v3sfx.processEnhancer (L, R, n, p ("x_enh") * 0.01f);
+    {
+        const float trim = dbToGain (p ("sfx_trim"));
+        if (std::abs (trim - 1.0f) > 1.0e-6f) for (int i = 0; i < n; ++i) { L[i] *= trim; if (R) R[i] *= trim; }
+    }
+    return;
+   #endif
     {
         const int type = (int) p ("sfx_type");
         const float amt = p ("sfx_amt") * 0.01f, trim = dbToGain (p ("sfx_trim"));
@@ -598,6 +628,7 @@ void TopVocalChainProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     limRelCoef = 1.0f - (float) std::exp (-1.0 / (0.08 * sr));
    #if TVC_V3
     v3gate.prepare (sr); v3dyn.prepare (sr, maxBlock); v3ds.prepare (sr); v3tone.prepare (sr);
+    v3sfx.prepare (sr, maxBlock); v3space.prepare (sr); v3SpaceWasOn = false;
     v3TrimSm.reset (sr, 0.05); v3TrimSm.setCurrentAndTargetValue (dbToGain (p ("x_dyn_trim")));
     dryRing.setSize (2, std::max (dryRing.getNumSamples(), v3dyn.latency() + 8));
     scRing.setSize (2, std::max (scRing.getNumSamples(), v3dyn.latency() + 8));
@@ -1118,6 +1149,7 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
    #if TVC_V3
     // --- DYNAMICS (2 etapas medidas) + DE-ESS + TONE, como la referencia
     {
+        v3dyn.delayStage (L, R, n);   // latencia fija de 4 ms aunque DYNAMICS este apagado
         float gr = 0.0f;
         const bool ran = xfade (compMixSm, on ("comp_on"), [&]
         {
@@ -1428,6 +1460,19 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     if (on ("sfx_pre_space")) v3PostCuts();
    #endif
 
+   #if TVC_V3
+    // --- SPACE (14 reverbs + delay + ducking), como la referencia
+    {
+        const bool sOn = on ("rev_on");
+        if (sOn && ! v3SpaceWasOn) v3space.reset();
+        v3SpaceWasOn = xfade (revMixSm, sOn, [&]
+        {
+            v3space.process (L, R, n, (int) p ("x_space_mode"), p ("x_rev") * 0.01f, p ("x_dly") * 0.01f, p ("x_time"),
+                             getDelayMs() * 0.001 * sr, on ("dly_pingpong"), p ("x_vduck") * 0.01f, p ("x_dduck") * 0.01f,
+                             p ("x_stone") * 0.01f, p ("rev_width") * 0.01f);
+        });
+    }
+   #else
     // --- DELAY
     {
         const bool dOn = on ("dly_on");
@@ -1466,6 +1511,8 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
             }
         });
     }
+
+   #endif
 
     // --- SFX despues del espacio
     if (! on ("sfx_pre_space")) xfade (sfxMixSm, on ("sfx_on"), [&] { processSfx (L, R, n); });

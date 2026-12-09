@@ -86,8 +86,8 @@ struct Gate
 struct Dynamics
 {
     double sr = 48000; int la = 190, wp = 0;
-    std::vector<float> dlL, dlR;
-    Biquad pre, eq[2], col[3];
+    std::vector<float> dlL, dlR, detL, detR;   // retardo fijo (latencia constante) y copia sin retardo para el detector
+    Biquad pre, preDet, eq[2], col[3];
     float gA = 0, gB = 0, eA = 0, eB = 0, satEnv = 0, lastGr = 0;
     int curMode = -1; float curColor = -1;
 
@@ -96,15 +96,30 @@ struct Dynamics
         (void) maxBlock;
         sr = s; la = (int) std::lround (kLookaheadSec * sr);
         dlL.assign ((size_t) la + 1, 0.0f); dlR.assign ((size_t) la + 1, 0.0f); wp = 0;
+        detL.assign ((size_t) std::max (1, maxBlock), 0.0f); detR.assign ((size_t) std::max (1, maxBlock), 0.0f);
         curMode = -1; curColor = -1; reset();
     }
     void reset()
     {
         gA = gB = eA = eB = satEnv = 0; lastGr = 0;
-        std::fill (dlL.begin(), dlL.end(), 0.0f); std::fill (dlR.begin(), dlR.end(), 0.0f);
-        pre.reset(); for (auto& e : eq) e.reset(); for (auto& c : col) c.reset();
+        pre.reset(); preDet.reset(); for (auto& e : eq) e.reset(); for (auto& c : col) c.reset();
     }
     int latency() const { return la; }
+
+    // Siempre (modulo encendido o apagado): retrasa la senal 'la' muestras y guarda la copia sin retraso
+    void delayStage (float* L, float* R, int n)
+    {
+        if ((int) detL.size() < n) { detL.resize ((size_t) n); detR.resize ((size_t) n); }
+        const int sz = (int) dlL.size();
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = L[i], r = R ? R[i] : l;
+            detL[(size_t) i] = l; detR[(size_t) i] = r;
+            dlL[(size_t) wp] = l; dlR[(size_t) wp] = r;
+            wp = (wp + 1) % sz;
+            L[i] = dlL[(size_t) wp]; if (R) R[i] = dlR[(size_t) wp];
+        }
+    }
 
     static float gc (float l, float thr, float ratio, float knee) noexcept
     {
@@ -127,7 +142,7 @@ struct Dynamics
     {
         if (m == curMode) return;
         curMode = m; const auto& d = kDyn[m];
-        if (d.hpF > 1) pre.set (kHighPass, d.hpF, 0, d.hpQ, sr); else pre.flat();
+        if (d.hpF > 1) { pre.set (kHighPass, d.hpF, 0, d.hpQ, sr); preDet.set (kHighPass, d.hpF, 0, d.hpQ, sr); } else { pre.flat(); preDet.flat(); }
         for (int i = 0; i < 2; ++i) if (d.eq[i][1] != 0) eq[i].set (kPeak, d.eq[i][0], d.eq[i][1], d.eq[i][2], sr); else eq[i].flat();
     }
     void setColor (float c01)
@@ -149,18 +164,13 @@ struct Dynamics
         auto k = [this] (float t) { return std::exp (-1.0f / (std::max (t, 1.0e-6f) * (float) sr)); };
         const float aA = k (d.a.att), rA = k (d.a.rel), aB = k (d.b.att), rB = k (d.b.rel);
         const float dA = d.a.det > 0 ? k (d.a.det) : 0.0f, dB = d.b.det > 0 ? k (d.b.det) : 0.0f, sRel = k (0.02f);
-        const int D = d.lookahead ? 0 : la;   // sin lookahead: el detector lee la senal ya retrasada
         float maxGr = 0;
-        const int sz = (int) dlL.size();
         for (int i = 0; i < n; ++i)
         {
-            float l = pre.process (L[i], 0), r = R ? pre.process (R[i], 1) : l;
-            dlL[(size_t) wp] = l; dlR[(size_t) wp] = r;
-            const int rp = (wp + 1) % sz;               // muestra de hace 'la' muestras (salida)
-            const int dp = (wp - D + sz) % sz;           // muestra que ve el detector
-            wp = rp;
-            float vl = dlL[(size_t) rp], vr = dlR[(size_t) rp];
-            float xl = dlL[(size_t) dp], xr = dlR[(size_t) dp];
+            float vl = pre.process (L[i], 0), vr = R ? pre.process (R[i], 1) : vl;
+            float xl = vl, xr = vr;
+            if (d.lookahead && i < (int) detL.size())   // el detector ve la senal ~4 ms antes
+            { xl = preDet.process (detL[(size_t) i], 0); xr = preDet.process (detR[(size_t) i], 1); }
             // etapa A
             float pk = std::max (std::abs (xl), std::abs (xr));
             eA = d.a.det > 0 ? std::max (pk, dA * eA) : pk;

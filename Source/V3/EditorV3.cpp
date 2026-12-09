@@ -458,12 +458,12 @@ public:
         : proc (p),
           dyn (p, "dyn", "DYNAMICS", C::dyn), tone (p, "tone", "TONE", C::tone), space (p, "space", "SPACE", C::space), sfx (p, "sfx", "SFX", C::sfx),
           comp (p.apvts, "x_comp", "COMP", C::blue, true), deess (p.apvts, "x_deess", "DE-ESS"),
-          reverb (p.apvts, "rev_mix", "REVERB"), delay (p.apvts, "dly_mix", "DELAY"),
-          sfxAmt (p.apvts, "sfx_amt", "SFX"), enhancer (p.apvts, "air_high", "ENHANCER"),
+          reverb (p.apvts, "x_rev", "REVERB"), delay (p.apvts, "x_dly", "DELAY"),
+          sfxAmt (p.apvts, "x_sfx", "SFX"), enhancer (p.apvts, "x_enh", "ENHANCER"),
           inKnob (p.apvts, "in_gain", {}, C::dim), outKnob (p.apvts, "out_gain", {}, C::dim),
           ratioBox (p.apvts, "x_color", "COLOR"), focusBox (p.apvts, "x_focus", "FOCUS"),
-          vrbDuck (p.apvts, "rev_duck", "VRB DUCK"), dlyDuck (p.apvts, "dly_duck", "DLY DUCK"),
-          timeBox (p.apvts, "rev_decay", "TIME"), rateBox (p.apvts, "dly_div", "RATE"),
+          vrbDuck (p.apvts, "x_vduck", "VRB DUCK"), dlyDuck (p.apvts, "x_dduck", "DLY DUCK"),
+          timeBox (p.apvts, "x_time", "TIME"), rateBox (p.apvts, "dly_div", "RATE"),
           cuts (p.apvts)
     {
         setupCards();
@@ -480,16 +480,15 @@ public:
         // valores
         ratioBox.textFn = [this] { return juce::String (juce::roundToInt (val ("x_color"))) + "%"; };
         focusBox.textFn = [this] { return juce::String (val ("x_focus") / 1000.0f, 1) + " kHz"; };
-        vrbDuck.textFn = [this] { return juce::String (juce::roundToInt (val ("rev_duck"))) + "%"; };
-        dlyDuck.textFn = [this] { return juce::String (juce::roundToInt (val ("dly_duck"))) + "%"; };
-        timeBox.textFn = [this] { return juce::String (val ("rev_decay"), 1) + "s"; };
+        vrbDuck.textFn = [this] { return juce::String (juce::roundToInt (val ("x_vduck"))) + "%"; };
+        dlyDuck.textFn = [this] { return juce::String (juce::roundToInt (val ("x_dduck"))) + "%"; };
+        timeBox.textFn = [this] { return juce::String (val ("x_time"), 1) + "s"; };
         rateBox.textFn = [this] { return TopVocalChainProcessor::divisionNames()[(int) val ("dly_div")]; };
         comp.slider.setTooltip (U ("COMP: a la derecha = más compresión y más volumen a la vez"));
         deess.slider.setTooltip (U ("DE-ESS: cuánto bajan las \"S\". FOCUS = en qué frecuencia"));
         reverb.slider.setTooltip (U ("Cantidad de reverb")); delay.slider.setTooltip (U ("Cantidad de delay"));
         sfxAmt.slider.setTooltip (U ("SFX: cantidad del efecto elegido arriba (Tape Sat, Tube, Radio, Lo-Fi, Crush)"));
         enhancer.slider.setTooltip (U ("ENHANCER: aire sedoso y armónicos arriba (hasta 20 kHz)"));
-        enhancer.slider.onValueChange = [this] { setParam ("air_sparkle", val ("air_high") * 0.6f); };
         inKnob.slider.setTooltip (U ("Ganancia de entrada")); outKnob.slider.setTooltip (U ("Volumen de salida"));
         ratioBox.setTooltip (U ("COLOR del compresor: abajo = más brillante, arriba = más oscuro (50 % = neutro)"));
         vrbDuck.setTooltip (U ("La reverb baja mientras cantas y sube en las pausas"));
@@ -510,8 +509,7 @@ public:
         // tono del espacio: un solo control para el High Cut de reverb y delay
         spaceTone.setSliderStyle (juce::Slider::LinearHorizontal); spaceTone.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         spaceTone.setColour (juce::Slider::trackColourId, C::blue);
-        spaceToneAtt = std::make_unique<APVTS::SliderAttachment> (p.apvts, "rev_hicut", spaceTone);
-        spaceTone.onValueChange = [this] { setParam ("dly_hicut", juce::jlimit (1000.0f, 20000.0f, val ("rev_hicut"))); };
+        spaceToneAtt = std::make_unique<APVTS::SliderAttachment> (p.apvts, "x_stone", spaceTone);
         spaceTone.setTooltip (U ("Tono del espacio: izquierda = reverb y delay oscuros, derecha = brillantes"));
         addAndMakeVisible (spaceTone);
         // botones
@@ -567,19 +565,17 @@ public:
         for (int i = 0; i < TopVocalChainProcessor::v3ToneNames().size(); ++i)
             tone.styles.push_back ({ TopVocalChainProcessor::v3ToneNames().getReference (i).toRawUTF8(), { { "x_tone_mode", (float) i } } });
         dyn.modeParam = "x_dyn_mode"; tone.modeParam = "x_tone_mode";
-        space.styles = { { "ROOM", { { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 14 }, { "dly_on", 0 } } },
-                         { "PLATE", { { "rev_on", 1 }, { "rev_type", 4 }, { "rev_decay", 1.6f }, { "rev_mix", 16 }, { "dly_on", 0 } } },
-                         { "HALL", { { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.6f }, { "rev_mix", 18 }, { "dly_on", 0 } } },
-                         { "MASSIVE", { { "rev_on", 1 }, { "rev_type", 6 }, { "rev_decay", 4.5f }, { "rev_mix", 22 }, { "dly_on", 1 }, { "dly_sync", 1 }, { "dly_div", 3 }, { "dly_mix", 12 }, { "dly_fb", 35 } } },
-                         { "ECHO", { { "rev_on", 1 }, { "rev_type", 4 }, { "rev_decay", 1.2f }, { "rev_mix", 10 }, { "dly_on", 1 }, { "dly_sync", 1 }, { "dly_div", 5 }, { "dly_mix", 20 }, { "dly_fb", 40 } } },
-                         { "SLAP", { { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.6f }, { "rev_mix", 8 }, { "dly_on", 1 }, { "dly_type", 3 }, { "dly_sync", 0 }, { "dly_time", 110 }, { "dly_mix", 22 }, { "dly_fb", 10 } } } };
-        sfx.styles = { { "TAPE SAT", { { "sfx_type", 0 } } }, { "TUBE", { { "sfx_type", 1 } } }, { "RADIO", { { "sfx_type", 2 } } },
-                       { "LO-FI", { { "sfx_type", 3 } } }, { "CRUSH", { { "sfx_type", 4 } } } };
+        space.styles.clear(); sfx.styles.clear();
+        for (int i = 0; i < TopVocalChainProcessor::v3SpaceNames().size(); ++i)
+            space.styles.push_back ({ TopVocalChainProcessor::v3SpaceNames().getReference (i).toRawUTF8(), { { "rev_on", 1 }, { "x_space_mode", (float) i } } });
+        for (int i = 0; i < TopVocalChainProcessor::v3SfxNames().size(); ++i)
+            sfx.styles.push_back ({ TopVocalChainProcessor::v3SfxNames().getReference (i).toRawUTF8(), { { "sfx_on", 1 }, { "x_sfx_mode", (float) i } } });
+        space.modeParam = "x_space_mode"; sfx.modeParam = "x_sfx_mode";
         dyn.defaultIndex = 0; tone.defaultIndex = 0; space.defaultIndex = 1; sfx.defaultIndex = 0;
         dyn.isOn = [this] { return val ("comp_on") > 0.5f; }; dyn.setOn = [this] (bool o) { setParam ("comp_on", o); };
         tone.isOn = [this] { return val ("eq_on") > 0.5f; }; tone.setOn = [this] (bool o) { setParam ("eq_on", o); };
-        space.isOn = [this] { return val ("rev_on") > 0.5f || val ("dly_on") > 0.5f; };
-        space.setOn = [this] (bool o) { setParam ("rev_on", o); if (! o) setParam ("dly_on", 0); };
+        space.isOn = [this] { return val ("rev_on") > 0.5f; };
+        space.setOn = [this] (bool o) { setParam ("rev_on", o); };
         sfx.isOn = [this] { return val ("sfx_on") > 0.5f; }; sfx.setOn = [this] (bool o) { setParam ("sfx_on", o); };
         dyn.setTrim ("x_dyn_trim", {}); tone.setTrim ("air_trim", {}); space.setTrim ("rev_width", "WIDTH"); sfx.setTrim ("sfx_trim", {});
         dyn.setTooltip (U ("DYNAMICS: compresor. Flechas = estilo, power = encender, perilla = makeup"));
@@ -709,7 +705,7 @@ public:
         // SPACE: medidores
         lcd (g, spLcd);
         {
-            const bool rOn = val ("rev_on") > 0.5f, dOn = val ("dly_on") > 0.5f;
+            const bool rOn = val ("rev_on") > 0.5f && val ("x_rev") > 0.05f, dOn = val ("rev_on") > 0.5f && val ("x_dly") > 0.05f;
             const float lvl = dbTo01 (outShown);
             auto half = [&] (juce::Rectangle<float> a, const juce::String& t, bool on, float mix, float duck)
             {
@@ -733,8 +729,8 @@ public:
                 g.drawText ("DUCK", (int) a.getX() + 34, (int) (y0 + h + 2), 32, 10, juce::Justification::centred);
                 g.drawText ("OUT", (int) a.getX() + 70, (int) (y0 + h + 2), 26, 10, juce::Justification::centred);
             };
-            half (spLcd.withWidth (spLcd.getWidth() * 0.5f), "REVERB", rOn, val ("rev_mix") / 100.0f, val ("rev_duck") / 100.0f);
-            half (spLcd.withTrimmedLeft (spLcd.getWidth() * 0.5f), "DELAY", dOn, val ("dly_mix") / 100.0f, val ("dly_duck") / 100.0f);
+            half (spLcd.withWidth (spLcd.getWidth() * 0.5f), "REVERB", rOn, val ("x_rev") / 100.0f, val ("x_vduck") / 100.0f);
+            half (spLcd.withTrimmedLeft (spLcd.getWidth() * 0.5f), "DELAY", dOn, val ("x_dly") / 100.0f, val ("x_dduck") / 100.0f);
             g.setColour (juce::Colour (0xff3a4250)); g.fillRect (spLcd.getCentreX(), spLcd.getY() + 4, 1.0f, spLcd.getHeight() - 8);
         }
         // iconos del tono del espacio
