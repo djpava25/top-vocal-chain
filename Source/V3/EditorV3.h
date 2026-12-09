@@ -3,7 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
 
-// TOP VOCAL CHAIN V3: interfaz "La Cadena", cuatro carriles en el orden real del audio con ventanas en vivo
+// TOP VOCAL GALAXY (V3): cuatro modulos como astros sobre una nebulosa, con paneles de detalle
 namespace tvc3
 {
 class LnF : public juce::LookAndFeel_V4

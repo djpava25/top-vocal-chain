@@ -1,5 +1,5 @@
-# Top Vocal Chain V3: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
-name: Top Vocal Chain V3
+# Top Vocal Galaxy (antes Top Vocal Chain V3): compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Vocal Galaxy
 
 on:
   push:
@@ -17,4 +17,4 @@ jobs:
     uses: ./.github/workflows/plugin-build.yml
     with:
       target: TopVocalChainV3
-      product: Top Vocal Chain V3
+      product: Top Vocal Galaxy
