@@ -650,24 +650,22 @@ Segunda versión con **el mismo motor de sonido** que Top Vocal Chain y una inte
 
 Tercera versión con una interfaz de **cuatro módulos de color**, cada uno con su panel de detalle debajo. Plugin aparte (V1 y V2 siguen igual).
 
-**DYNAMICS y TONE están ajustados a una referencia de software que eligió el usuario**, medida con un archivo de prueba (escalones de nivel, ráfagas, barrido, voz sintética con "s" y compuerta). La cadena del V3 ahora es como la de la referencia: entrada → DYNAMICS → TONE → SFX → SPACE → salida (sin autotune, preamp ni Stereo Lab escondidos).
+**Los cuatro módulos están ajustados a una referencia de software que eligió el usuario**, medida con un archivo de prueba (escalones de nivel, ráfagas, barrido, voz sintética con "s", compuerta, ruido rosa y tono largo). La cadena del V3 es como la de la referencia: entrada → DYNAMICS → TONE → SFX → SPACE → salida (SPC POST cambia el orden de SFX y SPACE).
 
 | Módulo | Tarjeta (flechas = modo) | Panel de detalle |
 |---|---|---|
 | **DYNAMICS** (rosa) | **OPTO FET, SMOOTH, VCA FET, MODERN, BUS GLUE, TUBE FET, FET** · perilla = trim | **GATE** (expansor 1:2; abajo = apagado), medidores **GR** y **DS**, **COMP** (más compresión y más volumen a la vez), **COLOR** (0 % brillante, 50 % neutro, 100 % oscuro), **DE-ESS** y **FOCUS** (4–20 kHz) |
 | **TONE** (cian) | **NATURAL, CLEAR, VINTAGE, CLASSIC, WARM TUBE, CITY, SCULPT** · perilla = trim | Curva, faders **LOW / MID / HIGH** (±100 %) y **AIR+** (0–100 %), filtros **Low Cut / High Cut** de 18 dB/oct en un solo control (doble clic = abiertos) |
-| **SPACE** (morado) | Room, Plate, Hall, Massive, Echo, Slap · perilla = Width | Medidores de reverb y delay (IN / DUCK / OUT), **VRB DUCK**, **DLY DUCK**, **REVERB**, **DELAY**, **TIME**, **RATE**, **Ping Pong** y tono del espacio |
-| **SFX** (amarillo) | **Tape Sat, Tube, Radio, Lo-Fi, Crush** · perilla = nivel | **SFX**, **ENHANCER**, **SPC POST** y **FLT POST** (los filtros del TONE pasan después del SFX) |
+| **SPACE** (morado) | **DARK HALL, PLATE, LARGE ROOM, VIBRANT, DIGITAL, ROOM, CHAMBER, SHORT PLATE, CRYSTAL, BRIGHT HALL, ENDLESS, RETRO, AMBIENCE, MASSIVE** · perilla = Width | Medidores de reverb y delay, **VRB DUCK**, **DLY DUCK**, **REVERB**, **DELAY**, **TIME**, **RATE** (sincronizado al tempo), **Ping Pong** y tono del espacio |
+| **SFX** (amarillo) | **WIDENER, CHORUS, TAPE SAT, SUPER MOD, PHASER, UNISON, AMP, ANALOG HOT, TUBE HOT, TAPE HOT, PHONE** · perilla = nivel | **SFX**, **ENHANCER**, **SPC POST** y **FLT POST** (los filtros del TONE pasan después del SFX) |
 
 Qué se igualó (medido con `tests/V3Test.cpp`, todas las pruebas OK):
 
-- **Compresor de 2 etapas** por modo (curva con knee + ataque/release medidos, filtro de graves y lookahead de 4 ms donde la referencia lo tiene). Curva estática con error < 0.4 dB en 5 modos (< 1.3 dB en TUBE FET y FET); COMP al 25 / 50 / 100 % igual que la referencia (+8 / +18 / +36 dB en señales bajas).
-- **Ataque y release**: a los 3 ms, 300 ms y en el release, error < 1 dB.
-- **Armónicos**: TUBE FET agrega 3er armónico que crece con la compresión; los demás quedan tan limpios como la referencia.
-- **COLOR**, **DE-ESS** (−9.6 dB al 50 % y −15 dB al 100 % en 8 kHz) y **GATE** (expansor 1:2, umbral −48 dB al 50 %) iguales a la referencia.
-- **TONE**: las curvas de los 7 modos y de LOW / MID / HIGH / AIR+ con error < 1 dB; con todo en 0 el sonido no cambia. Low Cut y High Cut de 3er orden.
-- Latencia del V3: 4 ms (lookahead del compresor).
-- SPACE y SFX se igualan en la siguiente etapa.
+- **DYNAMICS**: compresor de 2 etapas por modo (curva con knee + ataque/release medidos, filtro de graves y lookahead donde la referencia lo tiene). Curva con error < 0.4 dB en 5 modos (< 1.3 dB en TUBE FET y FET); COMP al 25 / 50 / 100 % como la referencia; ataque y release con error < 1 dB; COLOR, DE-ESS y GATE iguales.
+- **TONE**: las curvas de los 7 modos y de LOW / MID / HIGH / AIR+ con error < 1 dB; plano no cambia el sonido.
+- **SPACE**: 14 reverbs FDN con caída distinta en graves, medios y agudos; nivel de reverb por octava con error < 0.3 dB y tiempo de caída cercano a la referencia; estéreo descorrelacionado como la referencia; TIME y tono del espacio medidos. Delay con eco de −4.4 dB y repeticiones de −12.5 dB (al 50 %), ping pong y ducking con release de ~0.25 s.
+- **SFX**: los 6 de saturación (TAPE SAT, AMP, ANALOG HOT, TUBE HOT, TAPE HOT, PHONE) y el ENHANCER copian la ganancia según el nivel, los armónicos y el tono medidos; WIDENER y UNISON con detune de ±9.85 cents; CHORUS, SUPER MOD y PHASER con LFO de 0.3 Hz y nivel / estéreo cercanos a la referencia.
+- Latencia fija del V3: 4 ms (lookahead del compresor), aunque DYNAMICS esté apagado.
 - `TVCV3Test --render entrada.f32 salida.f32 [id=valor]` pasa un archivo por el V3 para comparar.
 
 ## Top Blue Comp
