@@ -15,13 +15,13 @@ namespace
     {
         static const std::vector<Preset> p {
             { "Default", {} },
-            { "Voz Suave (Fixed)", { { "thr", -18 }, { "ratio", 3 }, { "select", 0 }, { "gain", 4 }, { "hpf", 2 } } },
-            { "Voz al Frente", { { "thr", -24 }, { "ratio", 4 }, { "select", 2 }, { "attack", 25 }, { "release", 40 }, { "gain", 7 }, { "hpf", 2 } } },
-            { "Rap Agresivo", { { "thr", -28 }, { "ratio", 8 }, { "select", 2 }, { "attack", 10 }, { "release", 25 }, { "gain", 9 }, { "hpf", 3 } } },
-            { "Bus de Bateria", { { "thr", -20 }, { "ratio", 4 }, { "select", 2 }, { "attack", 55 }, { "release", 30 }, { "gain", 5 }, { "hpf", 1 }, { "mix", 70 } } },
-            { "Compresion Paralela", { { "thr", -32 }, { "ratio", 10 }, { "select", 2 }, { "attack", 5 }, { "release", 35 }, { "gain", 10 }, { "mix", 40 } } },
-            { "Bajo Gordo", { { "thr", -20 }, { "ratio", 4 }, { "select", 1 }, { "release", 55 }, { "gain", 6 } } },
-            { "Pegamento Mix (M/S)", { { "thr", -14 }, { "ratio", 2 }, { "select", 0 }, { "gain", 2 }, { "hpf", 3 }, { "mode", 1 } } },
+            { "Voz Suave (Fixed)", { { "thr", -6 }, { "ratio", 3 }, { "select", 0 }, { "gain", 4 }, { "hpf", 2 } } },
+            { "Voz al Frente", { { "thr", -12 }, { "ratio", 4 }, { "select", 2 }, { "attack", 25 }, { "release", 40 }, { "gain", 7 }, { "hpf", 2 } } },
+            { "Rap Agresivo", { { "thr", -16 }, { "ratio", 8 }, { "select", 2 }, { "attack", 10 }, { "release", 25 }, { "gain", 9 }, { "hpf", 3 } } },
+            { "Bus de Bateria", { { "thr", -8 }, { "ratio", 4 }, { "select", 2 }, { "attack", 55 }, { "release", 30 }, { "gain", 5 }, { "hpf", 1 }, { "mix", 70 } } },
+            { "Compresion Paralela", { { "thr", -20 }, { "ratio", 10 }, { "select", 2 }, { "attack", 5 }, { "release", 35 }, { "gain", 10 }, { "mix", 40 } } },
+            { "Bajo Gordo", { { "thr", -8 }, { "ratio", 4 }, { "select", 1 }, { "release", 55 }, { "gain", 6 } } },
+            { "Pegamento Mix (M/S)", { { "thr", -2 }, { "ratio", 2 }, { "select", 0 }, { "gain", 2 }, { "hpf", 3 }, { "mode", 1 } } },
         };
         return p;
     }
@@ -44,8 +44,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopCompProcessor::createLayo
     addB ("power", "In", true);
     addF ("gain", "Gain", { -20.0f, 30.0f, 0.1f }, 0.0f, "dB", 1);
     NormalisableRange<float> ratio (2.0f, 10.0f, 0.01f); ratio.setSkewForCentre (4.0f);
-    addF ("ratio", "Ratio", ratio, 4.0f, ":1", 1);
-    addF ("thr", "Threshold", { -40.0f, 0.0f, 0.1f }, -15.0f, "dB", 1);
+    addF ("ratio", "Ratio", ratio, 2.0f, ":1", 1);
+    // el extremo izquierdo (por encima de 0.5) apaga el threshold: queda solo el color
+    ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "thr", 1 }, "Threshold", NormalisableRange<float> { -40.0f, 1.0f, 0.1f }, 0.0f,
+        AudioParameterFloatAttributes().withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return v > 0.5f ? String ("off") : String (v, 1) + " dB"; })
+            .withValueFromStringFunction ([] (const String& t) { return t.containsIgnoreCase ("off") ? 1.0f : t.retainCharacters ("-0123456789.").getFloatValue(); })));
     addF ("mix", "Dry/Wet", { 0.0f, 100.0f, 0.1f }, 100.0f, "%", 0);
     addF ("attack", "Attack", { 0.0f, 100.0f, 0.1f }, 30.0f, "%", 0);
     addF ("release", "Release", { 0.0f, 100.0f, 0.1f }, 40.0f, "%", 0);
@@ -112,18 +116,11 @@ void TopCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     if (hpf != lastHpf)
     {
         lastHpf = hpf;
-        static const float f[] { 0, 60, 120, 180, 250, 500 };
-        for (auto& h : scHp) { if (hpf == 0) h.setIdentity(); else h.setHighPass (osr, f[hpf], 0.707); }
+        for (auto& h : scHp) { if (hpf == 0) h.setIdentity(); else h.setHighPass (osr, TubeOptoCompressor::sidechainHz (hpf), 0.7071); }
     }
 
     // ---- tiempos segun ATTACK/RELEASE SELECT
-    const int sel = (int) p ("select");
-    const float a01 = p ("attack") * 0.01f, r01 = p ("release") * 0.01f;
-    const float attMs = sel == 2 ? 0.1f * std::pow (500.0f, a01) : 6.0f;              // manual: 0.1 .. 50 ms
-    const float relMs = sel == 0 ? 120.0f : 50.0f * std::pow (40.0f, r01);           // manual: 50 ms .. 2 s
-    const float thr = p ("thr"), ratio = p ("ratio");
-    const float drive = p ("color") * 0.01f * 0.25f;          // COLOR 100% = drive 0.25, 200% = 0.5
-    comp.setParameters (thr, ratio, attMs, relMs, drive);
+    comp.setParameters (p ("thr"), p ("ratio"), (int) p ("select"), p ("attack") * 0.01f, p ("release") * 0.01f, p ("color") * 0.01f);
     const int mode = (int) p ("mode");
     gainSm.setTargetValue (dbToGain (p ("gain")));
     float maxGr = 0.0f;
@@ -135,7 +132,7 @@ void TopCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int un = (int) up.getNumSamples();
 
     // dc blocker a 8 Hz (la asimetria de la valvula genera algo de DC)
-    const float dcK = std::exp (-2.0f * juce::MathConstants<float>::pi * 8.0f / (float) osr);
+    const float dcK = std::exp (-2.0f * juce::MathConstants<float>::pi * 2.0f / (float) osr);
     for (int i = 0; i < un; ++i)
     {
         float l = L[i], r = R ? R[i] : l;
@@ -158,9 +155,9 @@ void TopCompProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         for (int c = 0; c < 2; ++c)
         {
             float& x = c == 0 ? l : r;
-            x = comp.colour (c, x * og);
+            x = comp.colour (c, x);
             const float yv = x - dcX[c] + dcK * dcY[c];
-            dcX[c] = x; dcY[c] = yv; x = yv;
+            dcX[c] = x; dcY[c] = yv; x = yv * og;          // Gain despues del color: limpio, como en la referencia
         }
         L[i] = l; if (R) R[i] = r;
     }

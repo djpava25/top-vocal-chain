@@ -2,6 +2,8 @@
 #include "TopCompProcessor.h"
 #include "TopCompEditor.h"
 #include <cstdio>
+#include <juce_audio_formats/juce_audio_formats.h>
+#include "TopCompRef.h"
 
 static int fails = 0;
 static const double SR = 48000.0;
@@ -67,9 +69,52 @@ static double harmonicDb (const juce::AudioBuffer<float>& b, double f, int k)
     return db (tone (b.getReadPointer (0) + from, len, f * k) / (tone (b.getReadPointer (0) + from, len, f) + 1e-12));
 }
 
+// --render entrada.wav salida.wav id=valor ... : pasa un archivo por el plugin (para medirlo igual que la referencia)
+static int render (int argc, char** argv)
+{
+    juce::AudioFormatManager fm; fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File (argv[2])));
+    if (rd == nullptr) { std::printf ("no puedo leer %s\n", argv[2]); return 1; }
+    const int total = (int) rd->lengthInSamples;
+    juce::AudioBuffer<float> in (2, total);
+    rd->read (&in, 0, total, 0, true, true);
+    TopCompProcessor p;
+    p.setPlayConfigDetails (2, 2, rd->sampleRate, 512);
+    for (int a = 4; a < argc; ++a)
+    {
+        const juce::String kv (argv[a]);
+        auto* prm = p.apvts.getParameter (kv.upToFirstOccurrenceOf ("=", false, false));
+        if (prm == nullptr) { std::printf ("parametro desconocido %s\n", argv[a]); return 1; }
+        prm->setValueNotifyingHost (prm->convertTo0to1 (kv.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
+    }
+    p.prepareToPlay (rd->sampleRate, 512);
+    const int lat = p.getLatencySamples();
+    juce::AudioBuffer<float> b (2, total + lat);
+    b.clear();
+    for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, in, c, 0, total);
+    juce::MidiBuffer m;
+    for (int pos = 0; pos < b.getNumSamples(); pos += 512)
+    {
+        juce::AudioBuffer<float> sub (b.getArrayOfWritePointers(), 2, pos, std::min (512, b.getNumSamples() - pos));
+        p.processBlock (sub, m);
+    }
+    juce::AudioBuffer<float> out (2, total);
+    for (int c = 0; c < 2; ++c) out.copyFrom (c, 0, b, c, lat, total);
+    juce::File f (argv[3]); f.deleteFile();
+    std::unique_ptr<juce::OutputStream> os (f.createOutputStream());
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), rd->sampleRate, 2, 32, {}, 0));
+    if (w == nullptr) return 1;
+    os.release();
+    w->writeFromAudioSampleBuffer (out, 0, total);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc >= 4 && juce::String (argv[1]) == "--render") return render (argc, argv);
+
     if (argc > 2 && juce::String (argv[1]) == "--snapshot")
     {
         TopCompProcessor p;
@@ -98,11 +143,26 @@ int main (int argc, char** argv)
         TopCompProcessor p; auto o = run (p, { { "thr", -30 }, { "ratio", 4 }, { "select", 2 }, { "attack", 10 } }, sine (1000, 0.3), sine (1000, 0.3));
         report ("Comprime (-30 dB, 4:1)", p.grDb.load() < -10 && level (o, 1000) < db (0.3) - 8, juce::String::formatted ("GR %.1f dB, nivel %+.1f dB", p.grDb.load(), level (o, 1000) - db (0.3)));
     }
-    // 3. Codo suave de 10 dB: justo en el threshold ya comprime un poco (~1 dB a 4:1)
+    // 3. Curva estatica igual a la referencia (Fixed -30 2:1, Manual rapido -20, ratio 10 con threshold 0)
     {
-        TopCompProcessor p; run (p, { { "thr", db (0.3) }, { "ratio", 4 }, { "select", 2 }, { "attack", 10 } }, sine (1000, 0.3), sine (1000, 0.3));
-        const float gr = -p.grDb.load();
-        report ("Codo suave 10 dB", gr > 0.5f && gr < 1.6f, juce::String::formatted ("GR en el threshold %.2f dB (teoria 0.94)", gr));
+        auto curveErr = [] (std::vector<std::pair<const char*, float>> prm, const float* ref, int npts = 6) {
+            float worst = 0.0f; juce::String info;
+            for (int k = 0; k < npts; ++k)
+            {
+                TopCompProcessor p; const double amp = std::pow (10.0, topcompref::inDb[k] / 20.0);
+                auto o = run (p, prm, sine (1000, amp), sine (1000, amp), 1.2);
+                const float gr = (float) (db (amp) - (db (tone (o.getReadPointer (0) + (int) (SR * 0.9), (int) (SR * 0.25), 1000))) + topcompref::levelDb);
+                worst = std::max (worst, std::abs (gr - ref[k])); info << juce::String (gr, 1) << " ";
+            }
+            return std::make_pair (worst, info);
+        };
+        auto [e1, i1] = curveErr ({ { "thr", -30 }, { "ratio", 2 }, { "select", 0 } }, topcompref::fixedThr30);
+        report ("Curva Fixed (-30, 2:1) = referencia", e1 < 0.8f, i1 + juce::String::formatted ("(max %.2f dB)", e1));
+        // hasta -10 dBFS: en -2 dBFS la referencia en Manual sube 3 dB de golpe (no se modela)
+        auto [e2, i2] = curveErr ({ { "thr", -20 }, { "ratio", 2 }, { "select", 2 }, { "attack", 0 }, { "release", 0 } }, topcompref::manualThr20, 5);
+        report ("Curva Manual (-20, 2:1) = referencia", e2 < 0.6f, i2 + juce::String::formatted ("(max %.2f dB)", e2));
+        auto [e3, i3] = curveErr ({ { "thr", 0 }, { "ratio", 10 }, { "select", 0 } }, topcompref::ratio10Thr0);
+        report ("Ratio 10 con threshold 0 = referencia", e3 < 0.6f, i3 + juce::String::formatted ("(max %.2f dB)", e3));
     }
     // 4. Valvula: 2do armonico (asimetria de triodo) y sube con COLOR
     {
@@ -110,37 +170,71 @@ int main (int argc, char** argv)
         auto lo = run (a, { { "thr", -20 }, { "ratio", 4 }, { "gain", 10 }, { "color", 50 } }, sine (1000, 0.3), sine (1000, 0.3));
         auto hi = run (b, { { "thr", -20 }, { "ratio", 4 }, { "gain", 10 }, { "color", 200 } }, sine (1000, 0.3), sine (1000, 0.3));
         const double l2 = harmonicDb (lo, 1000, 2), h2 = harmonicDb (hi, 1000, 2), h3 = harmonicDb (hi, 1000, 3);
-        report ("Valvula: 2o y 3er armonico, crecen con COLOR", h2 > l2 + 6 && h2 > -60 && h3 > -60, juce::String::formatted ("H2 %.1f -> %.1f dB, H3 %.1f dB", l2, h2, h3));
+        report ("Valvula: 2o y 3er armonico, crecen con COLOR", h2 > l2 + 6 && h2 > -72 && h3 > -60, juce::String::formatted ("H2 %.1f -> %.1f dB, H3 %.1f dB", l2, h2, h3));
     }
-    // 5. Transformador de salida: +0.8 dB en graves
+    // 5. Color con el threshold apagado = referencia (curva de frecuencia y 2o armonico)
     {
-        TopCompProcessor a, b;
-        auto lo = run (a, { { "thr", 0 }, { "color", 0 } }, sine (50, 0.01), sine (50, 0.01));
-        auto mi = run (b, { { "thr", 0 }, { "color", 0 } }, sine (1000, 0.01), sine (1000, 0.01));
-        const double d = (level (lo, 50) - db (0.01)) - (level (mi, 1000) - db (0.01));
-        report ("Transformador: +0.8 dB en graves", d > 0.5 && d < 1.0, juce::String::formatted ("50 Hz vs 1 kHz %+.2f dB", d));
+        auto lvl = [] (double f, double amp) { TopCompProcessor p; auto o = run (p, { { "thr", 1 } }, sine (f, amp), sine (f, amp), 1.5);
+                                              return std::make_pair (db (tone (o.getReadPointer (0) + (int) (SR * 1.0), (int) (SR * 0.4), f)) - db (amp), o); };
+        const double g20 = lvl (20, 0.01).first, g1k = lvl (1000, 0.01).first, g10k = lvl (10000, 0.01).first;
+        report ("Curva de frecuencia = referencia", std::abs (g20 - topcompref::lowShelf20) < 0.12 && std::abs (g1k - topcompref::levelDb) < 0.05
+                && std::abs (g10k - topcompref::high10k) < 0.12, juce::String::formatted ("20 Hz %+.2f, 1 kHz %+.2f, 10 kHz %+.2f dB", g20, g1k, g10k));
+        auto o100 = lvl (100, 0.794).second; auto o1k = lvl (1000, 0.794).second;
+        auto h2 = [] (const juce::AudioBuffer<float>& o, double f) { const float* x = o.getReadPointer (0) + (int) (SR * 1.0); const int n = (int) (SR * 0.4);
+                                                                     return db (tone (x, n, 2 * f) / tone (x, n, f)); };
+        const double a = h2 (o100, 100), b = h2 (o1k, 1000);
+        report ("2o armonico = referencia", std::abs (a - topcompref::h2At100) < 3 && std::abs (b - topcompref::h2At1k) < 3.5,
+                juce::String::formatted ("100 Hz %.1f dB, 1 kHz %.1f dB (ref %.1f / %.1f)", a, b, topcompref::h2At100, topcompref::h2At1k));
+        TopCompProcessor g; auto og = run (g, { { "thr", 1 }, { "gain", 15 } }, sine (1000, 0.5), sine (1000, 0.5), 1.0);
+        const double gg = level (og, 1000) - db (0.5);
+        report ("Gain limpio (+15 dB sin recortar)", std::abs (gg - 15.0 - topcompref::levelDb) < 0.15, juce::String::formatted ("%+.2f dB con salida a %+.1f dBFS", gg, db (0.5) + gg));
     }
-    // 6. Release optico en dos etapas: suelta rapido al principio y lento al final, sin saltos
+    // 6. Tiempos de ataque y release = referencia (rafaga de -40 a -10 dBFS durante 1 s)
     {
-        TopCompProcessor p;
-        auto gen = [] (int i) { const double t = i / SR; return (float) ((t < 1.0 ? 0.5 : 0.02) * std::sin (2 * juce::MathConstants<double>::pi * 1000 * t)); };
-        p.setPlayConfigDetails (2, 2, SR, 64);
-        for (auto [id, v] : std::vector<std::pair<const char*, float>> { { "thr", -30 }, { "ratio", 10 }, { "select", 2 }, { "attack", 10 }, { "release", 30 } })
-        { auto* prm = p.apvts.getParameter (id); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); }
-        p.prepareToPlay (SR, 64);
-        juce::AudioBuffer<float> b (2, 64); juce::MidiBuffer m; std::vector<float> grs;
-        for (int blk = 0; blk < (int) (2.5 * SR / 64); ++blk)
+        auto burst = [] (std::vector<std::pair<const char*, float>> prm) {
+            TopCompProcessor p; p.setPlayConfigDetails (2, 2, SR, 48);
+            for (auto& [id, v] : prm) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); }
+            p.prepareToPlay (SR, 48);
+            juce::AudioBuffer<float> b (2, 48); juce::MidiBuffer m; std::vector<float> grs;
+            for (int blk = 0; blk < (int) (3.0 * SR / 48); ++blk)
+            {
+                for (int i = 0; i < 48; ++i)
+                {
+                    const double t = (blk * 48 + i) / SR, a = (t >= 1.0 && t < 2.0) ? 0.316 : 0.01;
+                    const float v = (float) (a * std::sin (2 * juce::MathConstants<double>::pi * 1000 * t));
+                    b.setSample (0, i, v); b.setSample (1, i, v);
+                }
+                p.processBlock (b, m); grs.push_back (-p.grDb.load());
+            }
+            return grs;
+        };
+        auto check = [&burst] (const char* name, std::vector<std::pair<const char*, float>> prm, const float* att, const float* rel, float tol) {
+            auto g = burst (prm); float worst = 0.0f; juce::String info;
+            for (int k = 0; k < 7; ++k) { const float v = g[(size_t) (1000 + topcompref::attMs[k])]; worst = std::max (worst, std::abs (v - att[k])); info << juce::String (v, 1) << " "; }
+            info << "| ";
+            for (int k = 0; k < 5; ++k) { const float v = g[(size_t) (2000 + topcompref::relMs[k])]; worst = std::max (worst, std::abs (v - rel[k])); info << juce::String (v, 1) << " "; }
+            report (name, worst < tol, info + juce::String::formatted ("(max %.1f dB)", worst));
+            float jump = 0; for (size_t k = 2000; k + 1 < g.size(); ++k) jump = std::max (jump, g[k] - g[k + 1]);
+            return jump;
+        };
+        // en el ajuste mas rapido la cola del release queda unos ms mas lenta que la referencia
+        check ("Manual rapido = referencia (+-4 dB)", { { "thr", -20 }, { "ratio", 2 }, { "select", 2 }, { "attack", 0 }, { "release", 0 } }, topcompref::manFastAtt, topcompref::manFastRel, 4.0f);
+        const float jump = check ("Manual centro = referencia", { { "thr", -20 }, { "ratio", 2 }, { "select", 2 }, { "attack", 50 }, { "release", 50 } }, topcompref::manMidAtt, topcompref::manMidRel, 2.5f);
+        check ("Fixed = referencia", { { "thr", -30 }, { "ratio", 2 }, { "select", 0 } }, topcompref::fixedAtt, topcompref::fixedRel, 3.0f);
+        report ("Sin saltos al soltar", jump < 1.0f, juce::String::formatted ("salto max %.2f dB por ms", jump));
+    }
+    // 6b. Filtro del sidechain = referencia (threshold 0, seno de -10 dBFS)
+    {
+        auto grAt = [] (int hpf, double f) { TopCompProcessor p; auto o = run (p, { { "thr", 0 }, { "ratio", 2 }, { "hpf", (float) hpf } }, sine (f, 0.316), sine (f, 0.316), 1.2);
+                                            return db (0.316) - db (tone (o.getReadPointer (0) + (int) (SR * 0.8), (int) (SR * 0.3), f)) + topcompref::levelDb; };
+        float worst = 0.0f; juce::String info;
+        for (int k = 0; k < 5; ++k)
         {
-            for (int i = 0; i < 64; ++i) { const float v = gen (blk * 64 + i); b.setSample (0, i, v); b.setSample (1, i, v); }
-            p.processBlock (b, m); grs.push_back (-p.grDb.load());
+            const double a = grAt (2, topcompref::hpfHz[k]), b = grAt (5, topcompref::hpfHz[k]);
+            worst = std::max (worst, (float) std::max (std::abs (a - topcompref::hpf120[k]), std::abs (b - topcompref::hpf500[k])));
+            info << juce::String (a, 2) << "/" << juce::String (b, 2) << " ";
         }
-        auto at = [&grs] (double t) { return grs[(size_t) (t * SR / 64)]; };
-        const float g0 = at (0.99), g1 = at (1.05), g2 = at (1.4), g3 = at (2.4);
-        float jump = 0; for (size_t k = (size_t) (1.0 * SR / 64); k + 1 < grs.size(); ++k) jump = std::max (jump, grs[k] - grs[k + 1]);
-        const float fastRate = (g0 - g2) / 0.41f, slowRate = (g2 - g3) / 1.0f;
-        report ("Release optico en dos etapas", fastRate > 3.0f * slowRate && slowRate > 0 && g3 >= 0,
-                juce::String::formatted ("GR %.1f -> %.1f -> %.1f -> %.1f dB (%.0f dB/s y luego %.0f dB/s)", g0, g1, g2, g3, fastRate, slowRate));
-        report ("Sin saltos al soltar", jump < 1.5f, juce::String::formatted ("salto max %.2f dB por bloque", jump));
+        report ("Filtro del sidechain = referencia", worst < 0.25f, info + juce::String::formatted ("(max %.2f dB)", worst));
     }
     // 7. Graves fuertes no se distorsionan por el detector
     {

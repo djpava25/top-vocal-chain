@@ -559,7 +559,7 @@ public:
                 C::ice, 34, 46, 70, kPi * 1.25f, kPi * 2.75f),
           ratio (p.apvts, "ratio", "Ratio", { { 2, "2:1" }, { 3, "3" }, { 4, "4:1" }, { 6, "6" }, { 10, "10:1" } },
                  C::cyan, 34, 46, 70, kPi * 1.25f, kPi * 2.75f),
-          thr (p.apvts, "thr", "Threshold", { { 0, "0" }, { -10, "-10" }, { -20, "-20" }, { -30, "-30" }, { -40, "-40" } },
+          thr (p.apvts, "thr", "Threshold", { { 1, "off" }, { 0, "" }, { -10, "-10" }, { -20, "-20" }, { -30, "-30" }, { -40, "-40" } },
                C::teal, 34, 46, 70, kPi * 2.75f, kPi * 1.25f),
           mix (p.apvts, "mix", "Dry/Wet", { { 0, "dry" }, { 50, "" }, { 100, "wet" } }, C::peri, 20, 28, 46, kPi * 1.25f, kPi * 2.75f),
           attack (p.apvts, "attack", "Attack", { { 0, U ("r\xc3\xa1pido") }, { 50, "" }, { 100, "lento" } }, C::cyan, 34, 46, 70, kPi * 1.25f, kPi * 2.75f),
@@ -577,25 +577,26 @@ public:
         auto par = [&p] (const char* id) { return p.apvts.getRawParameterValue (id)->load(); };
         gain.valueText = [this] { return dbText ((float) gain.slider.getValue()); };
         ratio.valueText = [this] { return juce::String (ratio.slider.getValue(), 1) + ":1"; };
-        thr.valueText = [this] { return juce::String (thr.slider.getValue(), 1) + " dB"; };
+        thr.valueText = [this] { return thr.slider.getValue() > 0.5 ? juce::String ("off") : juce::String (thr.slider.getValue(), 1) + " dB"; };
         mix.valueText = [this] { return juce::String (juce::roundToInt (mix.slider.getValue())) + " %"; };
         color.valueText = [this] { return juce::String (juce::roundToInt (color.slider.getValue())) + " %"; };
         attack.valueText = [this, par]
         {
             if ((int) par ("select") != 2) return juce::String ("auto");
-            return msText (0.1f * std::pow (500.0f, (float) attack.slider.getValue() * 0.01f));
+            return msText (TubeOptoCompressor::attackDisplayMs ((float) attack.slider.getValue() * 0.01f));
         };
         release.valueText = [this, par]
         {
-            if ((int) par ("select") == 0) return juce::String ("auto");
-            return msText (50.0f * std::pow (40.0f, (float) release.slider.getValue() * 0.01f));
+            const int sel = (int) par ("select");
+            if (sel == 0) return juce::String ("auto");
+            return msText (TubeOptoCompressor::releaseDisplayMs (sel, (float) release.slider.getValue() * 0.01f));
         };
         for (auto* k : { &gain, &ratio, &thr, &mix, &attack, &release, &select, &hpf, &color }) addAndMakeVisible (*k);
         gain.slider.setTooltip (U ("Gain: volumen de salida. Subirlo empuja la v\xc3\xa1lvula (m\xc3\xa1s arm\xc3\xb3nicos)."));
         ratio.slider.setTooltip (U ("Ratio: cu\xc3\xa1nto comprime por encima del threshold (2:1 suave, 10:1 fuerte)."));
-        thr.slider.setTooltip (U ("Threshold: a la derecha empieza a comprimir antes (m\xc3\xa1s compresi\xc3\xb3n)."));
+        thr.slider.setTooltip (U ("Threshold: a la derecha empieza a comprimir antes (m\xc3\xa1s compresi\xc3\xb3n). Todo a la izquierda (off) no comprime: queda solo el color."));
         mix.slider.setTooltip (U ("Dry/Wet: mezcla la se\xc3\xb1" "al original con la comprimida (compresi\xc3\xb3n en paralelo)."));
-        attack.slider.setTooltip (U ("Attack (solo en Manual): r\xc3\xa1pido atrapa el golpe, lento lo deja pasar."));
+        attack.slider.setTooltip (U ("Attack (solo en Manual): cu\xc3\xa1nto espera antes de comprimir. R\xc3\xa1pido atrapa el golpe, lento lo deja pasar."));
         release.slider.setTooltip (U ("Release (en Fix/Man y Manual): qu\xc3\xa9 tan r\xc3\xa1pido suelta."));
         select.slider.setTooltip (U ("Fixed: ataque y release autom\xc3\xa1ticos seg\xc3\xban la m\xc3\xbasica.\nFix/Man: ataque autom\xc3\xa1tico, release a mano.\nManual: los dos a mano."));
         hpf.slider.setTooltip (U ("Sidechain HPF: el compresor ignora los graves (no bombea con el bombo o el bajo)."));
