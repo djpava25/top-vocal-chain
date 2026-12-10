@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y seis plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
+Este repositorio contiene **treinta y siete plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
 
 ---
 
@@ -160,6 +160,42 @@ Afinador vocal en tiempo real con cambio de tono y de formantes.
   - piano para armar la escala;
   - SUSTAIN, STRENGTH, SPEED, FORMANT, LINK, SHIFT, FINE, MIX y OUTPUT;
   - ENGINE, undo/redo y ESTILO.
+
+## Top Tune 2
+
+Afinador **aparte** (Top Tune queda igual) con diseño propio: un **portal de otra dimensión**. Las 12 notas son estrellas en el borde del portal, tu voz entra como un cometa y la nota corregida se enciende en dorado. Su comportamiento está **ajustado con 19 mediciones de una referencia de software que eligió el usuario**, hechas con `prueba_TUNE_AnalogHM.wav` (notas desafinadas, frase ligada, deslizamiento, vibratos, notas cortas y largas).
+
+| Control | Qué hace |
+|---|---|
+| **Velocidad** (−3 a 200 ms) | Qué tan rápido llega a la nota. El valor es el tiempo real de la corrección (medido: 25 ms → 24.4 ms, 200 ms → 199 ms). En 0 es instantáneo; **bajo cero** cambia de nota un poco antes y pasa de largo (efecto robótico) |
+| **Cantidad** | Cuánto corrige: 50 % deja la mitad de la desafinación |
+| **Sostén** | Notas largas: a la izquierda la corrección se relaja y vuelve el vibrato natural (con −50, ~70 % del vibrato a los 0.6 s); a la derecha se vuelve más firme |
+| **Estabilizador** | Apagado / Corto / Medio / Largo: las notas de paso más cortas que 40 / 80 / 200 ms quedan naturales (agrega 200 ms de latencia, compensados por el DAW) |
+| **Tonalidad y Escala** | Mayor, Menor, Cromática o Personalizada. **Toca una estrella del anillo** para quitar o agregar esa nota |
+| **Referencia** | Afinación del La (A4) de 430 a 450 Hz |
+| **Directo** | Latencia de 7.5 ms para cantar o grabar en vivo (la corrección llega un poco más tarde). Normal: ~54 ms, compensados por el DAW |
+| **Doble** | Dos copias que flotan levemente desafinadas a los lados (0 a ~30 cents, ~15 ms detrás). **Mezcla** 50 % = voz y copias a volumen completo; **Ancho** las abre |
+| **Estela** | Historia del tono: violeta = tu voz, turquesa = salida afinada |
+
+- El centro del portal muestra la nota y los cents antes → después.
+- El ataque de cada nota pasa natural ~17 ms antes de que empiece la corrección, igual que en la referencia.
+- Motor nuevo: detector con protección contra armónicos (la vocal "a" ya no lo engaña) y PSOLA con marcas alineadas al ciclo real: el tono de salida queda exacto (< 0.1 cent) y el vibrato natural no se achica.
+- 11 presets, estado y escala personalizada se guardan con el proyecto. Ventana redimensionable.
+
+Qué se igualó (medido con `tests/TopTune2Test.cpp` contra `tests/TopTune2Ref.h`):
+
+| Parte | Top Tune 2 | Referencia |
+|---|---|---|
+| Velocidad 10 / 25 / 50 / 100 / 200 ms | 10.0 / 25.0 / 50.0 / 100 / 199 ms | 8.6 / 24.4 / 49.8 / 99.9 / 199 ms |
+| Cantidad 50 % / 75 % | 0.496 / 0.745 | 0.500 / 0.750 |
+| Notas sostenidas (tono real de salida) | error < 0.6 cents | — |
+| Vibrato que queda (velocidad 0 a 200) | 0.05 / 0.28 / 0.61 / 0.83 / 0.94 / 0.98 | 0.10 / 0.41 / 0.66 / 0.86 / 0.96 / 0.99 |
+| Sostén −50 | 0.72 del vibrato | 0.72 |
+| Escala C mayor (deslizamiento) | las mismas 15 notas, cambio a < 6 ms del punto medio | punto medio |
+| Inicio de la corrección | 20 ms | 17 ms |
+| Doble 50 % | L 1.34, R 1.28, lados 0.68 | L 1.42, R 1.37, lados 0.70 |
+
+Lo que no se pudo medir: las exportaciones del Estabilizador salieron iguales entre sí (se usan los tiempos 40 / 80 / 200 ms), la de La menor salió igual a la base (la base ya estaba en C mayor, que tiene las mismas notas) y el Sostén positivo con velocidad 0 no cambia nada (su efecto es propio). La referencia no corrigió algunas notas A3 de la prueba (+30 y +45 cents); Top Tune 2 sí las corrige.
 
 ## Top Summing
 

@@ -531,6 +531,37 @@ target_link_libraries(TopConsoleE
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP TUNE 2: afinador ajustado con mediciones (plugin aparte; Top Tune queda igual)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopTune2
+    VERSION                     1.0.0
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.toptune2"
+    PRODUCT_NAME                "Top Tune 2"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tt2n
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Pitch Shift
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopTune2 PRIVATE
+    TopTune2/Source/TopTune2Processor.cpp
+    TopTune2/Source/TopTune2Editor.cpp
+)
+target_include_directories(TopTune2 PRIVATE Source TopTune2/Source)
+target_compile_definitions(TopTune2 PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopTune2
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # TOP METER: medidor de sonoridad LUFS, True Peak, VU, goniometro y espectro
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopMeter
@@ -1244,6 +1275,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopConsoleETest PRIVATE Source TopConsoleE/Source)
     target_compile_definitions(TopConsoleETest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Console E")
     target_link_libraries(TopConsoleETest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopTune2Test PRODUCT_NAME "TopTune2Test")
+    target_sources(TopTune2Test PRIVATE tests/TopTune2Test.cpp TopTune2/Source/TopTune2Processor.cpp TopTune2/Source/TopTune2Editor.cpp)
+    target_include_directories(TopTune2Test PRIVATE Source TopTune2/Source)
+    target_compile_definitions(TopTune2Test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Tune 2")
+    target_link_libraries(TopTune2Test PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopMeterTest PRODUCT_NAME "TopMeterTest")
     target_sources(TopMeterTest PRIVATE tests/TopMeterTest.cpp TopMeter/Source/TopMeterProcessor.cpp TopMeter/Source/TopMeterEditor.cpp)
     target_include_directories(TopMeterTest PRIVATE Source TopMeter/Source)

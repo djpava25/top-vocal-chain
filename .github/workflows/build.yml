@@ -36,6 +36,10 @@ on:
       - 'tests/TopMixCheckTest.cpp'
       - '.github/workflows/topmixcheck.yml'
       - '.github/workflows/top76.yml'
+      - 'TopTune2/**'
+      - 'tests/TopTune2Test.cpp'
+      - 'tests/TopTune2Ref.h'
+      - '.github/workflows/toptune2.yml'
       - 'Top73/**'
       - 'tests/Top73Test.cpp'
       - '.github/workflows/top73.yml'
@@ -92,6 +96,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item -Recurse "build/TopVocalChain_artefacts/Release/VST3/Top Vocal Chain.vst3" dist/
           Copy-Item -Recurse "build/TopTune_artefacts/Release/VST3/Top Tune.vst3" dist/
+          Copy-Item -Recurse "build/TopTune2_artefacts/Release/VST3/Top Tune 2.vst3" dist/
           Copy-Item -Recurse "build/TopSumming_artefacts/Release/VST3/Top Summing.vst3" dist/
           Copy-Item -Recurse "build/TopStrip_artefacts/Release/VST3/Top Strip 737.vst3" dist/
           Copy-Item -Recurse "build/TopStrip2_artefacts/Release/VST3/Top Strip 737 V2.vst3" dist/
@@ -145,6 +150,8 @@ jobs:
           cp -R "build/TopVocalChain_artefacts/Release/AU/Top Vocal Chain.component" dist/
           cp -R "build/TopTune_artefacts/Release/VST3/Top Tune.vst3" dist/
           cp -R "build/TopTune_artefacts/Release/AU/Top Tune.component" dist/
+          cp -R "build/TopTune2_artefacts/Release/VST3/Top Tune 2.vst3" dist/
+          cp -R "build/TopTune2_artefacts/Release/AU/Top Tune 2.component" dist/
           cp -R "build/TopSumming_artefacts/Release/VST3/Top Summing.vst3" dist/
           cp -R "build/TopSumming_artefacts/Release/AU/Top Summing.component" dist/
           cp -R "build/TopStrip_artefacts/Release/VST3/Top Strip 737.vst3" dist/
