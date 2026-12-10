@@ -754,7 +754,9 @@ Qué se igualó (medido con `tests/V3Test.cpp`, todas las pruebas OK):
 
 ## Top Blue Comp
 
-Compresor óptico a válvulas estilo CL 1B (VST3 Windows/macOS + AU en macOS). El motor (`TubeOptoCompressor`) está basado en el código de Dj Pava HM:
+Compresor óptico a válvulas (VST3 Windows/macOS + AU en macOS), con diseño espacial: las perillas son planetas en órbita y el medidor es una ventana redonda donde la aguja es el rayo de la lámpara óptica, que brilla más cuanto más comprime (abajo muestra el número exacto).
+
+El motor (`TubeOptoCompressor`) está basado en el código de Dj Pava HM:
 
 - **Detección híbrida RMS/pico** (no distorsiona los graves).
 - **Codo suave amplio de 10 dB**, típico de los compresores ópticos.
@@ -774,9 +776,9 @@ Compresor óptico a válvulas estilo CL 1B (VST3 Windows/macOS + AU en macOS). E
 | **SIDECHAIN HPF** | Off, 60, 120, 180, 250, 500 Hz |
 | **LR / M / S / Δ** | Estéreo enlazado, solo centro, solo lados, delta (escucha lo que se quita) |
 | **COLOR** | Drive de la válvula (0 = limpio, 100 % = normal, 200 % = más color) |
-| **VU GR / OUT** | El VU muestra reducción de ganancia o nivel de salida |
+| **Medidor** | Entrada, Compresión o Salida, con la lectura en número |
 
-> El color está modelado matemáticamente (no son medidas de un equipo concreto). Top Blue Comp no está afiliado a Stam Audio ni a Acustica Audio.
+> El color está modelado matemáticamente. Top Blue Comp es un diseño propio y no está afiliado a ningún fabricante.
 
 ---
 
