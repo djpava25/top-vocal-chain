@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y cinco plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
+Este repositorio contiene **treinta y seis plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
 
 ---
 
@@ -835,6 +835,35 @@ Canal de consola estilo serie 4000 (diseño y nombre propios, sin relación con 
 - Barra inferior: UNDO/REDO, comparación A/B, navegación de presets, selector de motor, RUIDO, VAR y HQ.
 - 20 presets: los 11 de siempre + Voz negro + E, Rap al frente E, Bombo negro, Caja marrón, Bus suave E, HM Voz viva, HM Caja que reconoce, HM Bombo con golpe y HM Bus al tempo.
 - 69 pruebas automáticas (incluye que el DRIVE se oiga y crezca paso a paso con el volumen igualado): las del motor clásico comparan cada parte con los datos del hardware; las del Motor HM comprueban cada idea nueva (golpe limpio, armónicos, EQ vivo, oído, guardia del golpe, release al tempo, huella del gate y cola).
+
+
+## Top Console E
+
+Canal de consola **aparte** (Top Console B 2.1 queda igual), con el mismo tablero de Top Console B en color acero azulado. Su sonido está **ajustado con 32 mediciones de una referencia de software que eligió el usuario**, hechas con `prueba_VOX_AnalogHM.wav` (barrido, escalera de 1 kHz, tonos graves, ráfagas, compuerta, ruido rosa e IMD).
+
+- **Preamp**: entrada **LINE** (±20.5 dB) o **MIC** (−20 a +70 dB, con **XFMR** y **PAD** de −20 dB), **Ø** y **pre** (apagado = sin color). Como en la referencia, la ganancia cambia el volumen: si subes LINE o MIC, baja el **out trim** lo mismo.
+  - 2o armónico que crece 1 dB por cada dB (−57.9 dB con 0 dBFS adentro) y recorte casi duro cerca de +4 dBFS (3er armónico de −10 dB cuando se satura de más).
+  - Acople de entrada de 2o orden a 18 Hz y caída mínima arriba (−0.1 dB a 20 kHz). El XFMR agrega un poco de 3er armónico en los graves.
+- **Filtros**: pasa altos de **18 dB/oct en NEGRO** y **12 dB/oct en MARRÓN**, pasa bajos de 12 dB/oct. El pasa altos negro sube la banda de paso +0.7 dB (+0.2 dB al tope) y el marrón la baja 0.18 dB, como en la medición.
+- **EQ** (selector MARRÓN / NEGRO):
+  - **NEGRO** (±18 dB): medios cuya campana se ensancha al subir la ganancia (perilla +5 → 3.7 dB, +15 → 15.6 dB), shelf de graves de 6 dB/oct con un pequeño valle encima, shelf de agudos suave, campanas LF y HF anchas.
+  - **MARRÓN** (±15 dB): medios de Q fija y shelf de agudos con joroba (sube hasta 5 kHz y baja un poco arriba).
+  - Curvas "a la medida": siguen la forma analógica hasta 20 kHz.
+- **Compresor**: ratio continuo de 1:1 (apagado) a ∞, umbral −20 a +10, release 0.1–4 s, ataque **automático** (≈50 ms) o **rápido** (≈1.4 ms). Rodilla muy suave (16 a 26 dB según el ratio), make-up automático medido y release doble (con valores altos suelta rápido y después lento).
+- **Gate / expansor** (selector **EXP / G1 / G2**): expansor 1:2.1, gate con histéresis corta (G1) o de 10 dB (G2, no titubea en las colas), range 0–40, release 0.1–4 s y ataque rápido.
+- Igual que en B: imagen (width, pan, MONO, CUT), fader, out trim, mezcla paralela del compresor, sidechain (filtros, EQ, externo, listen), A/B, presets, RUIDO, VAR y HQ (oversampling 2x).
+
+Qué se igualó (medido con `tests/TopConsoleETest.cpp` contra `tests/TopConsoleERef.h`):
+
+| Parte | Diferencia con la medición |
+|---|---|
+| Respuesta base y filtros | < 0.05 dB (pasa altos al tope y pasa bajos: < 0.5 dB en la pendiente) |
+| Bandas del EQ (11 casos) | rms 0.01–0.24 dB (hasta 0.8 dB cerca de 16 kHz en las campanas y shelves de agudos) |
+| Preamp (escalera de 1 kHz) | ganancia < 0.25 dB, 2o armónico < 0.2 dB, 3o < 4 dB |
+| Compresor (6 ajustes) | curva estática < 0.45 dB; ráfagas < 1.2 dB |
+| Expansor y gates | expansor < 0.2 dB; los gates abren y cierran en los mismos pasos |
+
+Aproximaciones: el MARRÓN en LF y LMF no se midió (usa las formas del negro, con Q fija), el fader es limpio, y los tiempos del gate salen de una sola posición de release.
 
 ## Top Meter
 

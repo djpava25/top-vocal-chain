@@ -500,6 +500,37 @@ target_link_libraries(TopConsoleB
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP CONSOLE E: canal de consola ajustado con mediciones (plugin aparte; Top Console B 2.1 queda igual)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopConsoleE
+    VERSION                     1.0.0
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.topconsolee"
+    PRODUCT_NAME                "Top Console E"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tce1
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx EQ Dynamics
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopConsoleE PRIVATE
+    TopConsoleE/Source/TopConsoleEProcessor.cpp
+    TopConsoleE/Source/TopConsoleEEditor.cpp
+)
+target_include_directories(TopConsoleE PRIVATE Source TopConsoleE/Source)
+target_compile_definitions(TopConsoleE PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopConsoleE
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # TOP METER: medidor de sonoridad LUFS, True Peak, VU, goniometro y espectro
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopMeter
@@ -1208,6 +1239,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopConsoleBTest PRIVATE Source TopConsoleB/Source)
     target_compile_definitions(TopConsoleBTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Console B")
     target_link_libraries(TopConsoleBTest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopConsoleETest PRODUCT_NAME "TopConsoleETest")
+    target_sources(TopConsoleETest PRIVATE tests/TopConsoleETest.cpp TopConsoleE/Source/TopConsoleEProcessor.cpp TopConsoleE/Source/TopConsoleEEditor.cpp)
+    target_include_directories(TopConsoleETest PRIVATE Source TopConsoleE/Source)
+    target_compile_definitions(TopConsoleETest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Console E")
+    target_link_libraries(TopConsoleETest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopMeterTest PRODUCT_NAME "TopMeterTest")
     target_sources(TopMeterTest PRIVATE tests/TopMeterTest.cpp TopMeter/Source/TopMeterProcessor.cpp TopMeter/Source/TopMeterEditor.cpp)
     target_include_directories(TopMeterTest PRIVATE Source TopMeter/Source)

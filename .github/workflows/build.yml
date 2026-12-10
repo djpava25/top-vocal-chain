@@ -107,6 +107,7 @@ jobs:
           Copy-Item -Recurse "build/TopMaster_artefacts/Release/VST3/Top Master.vst3" dist/
           Copy-Item -Recurse "build/TopRack_artefacts/Release/VST3/Top Rack.vst3" dist/
           Copy-Item -Recurse "build/TopConsoleB_artefacts/Release/VST3/Top Console B.vst3" dist/
+          Copy-Item -Recurse "build/TopConsoleE_artefacts/Release/VST3/Top Console E.vst3" dist/
           Copy-Item -Recurse "build/TopMeter_artefacts/Release/VST3/Top Meter.vst3" dist/
           Copy-Item -Recurse "build/TopMiniCH_artefacts/Release/VST3/Top Mini CH.vst3" dist/
           Copy-Item -Recurse "build/TopMic_artefacts/Release/VST3/Top Mic Collection.vst3" dist/
@@ -174,6 +175,8 @@ jobs:
           cp -R "build/TopRack_artefacts/Release/AU/Top Rack.component" dist/
           cp -R "build/TopConsoleB_artefacts/Release/VST3/Top Console B.vst3" dist/
           cp -R "build/TopConsoleB_artefacts/Release/AU/Top Console B.component" dist/
+          cp -R "build/TopConsoleE_artefacts/Release/VST3/Top Console E.vst3" dist/
+          cp -R "build/TopConsoleE_artefacts/Release/AU/Top Console E.component" dist/
           cp -R "build/TopMeter_artefacts/Release/VST3/Top Meter.vst3" dist/
           cp -R "build/TopMeter_artefacts/Release/AU/Top Meter.component" dist/
           cp -R "build/TopMiniCH_artefacts/Release/VST3/Top Mini CH.vst3" dist/
