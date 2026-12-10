@@ -756,27 +756,31 @@ Qué se igualó (medido con `tests/V3Test.cpp`, todas las pruebas OK):
 
 Compresor óptico a válvulas (VST3 Windows/macOS + AU en macOS), con diseño espacial: las perillas son planetas en órbita y el medidor es una ventana redonda donde la aguja es el rayo de la lámpara óptica, que brilla más cuanto más comprime (abajo muestra el número exacto).
 
-El motor (`TubeOptoCompressor`) está basado en el código de Dj Pava HM:
+El motor (`TubeOptoCompressor`) está basado en el código de Dj Pava HM y calibrado con mediciones de una referencia de software que eligió el usuario (escalones de nivel, ráfagas de 50 ms a 4 s, barridos y el filtro del sidechain):
 
-- **Detección híbrida RMS/pico** (no distorsiona los graves).
-- **Codo suave amplio de 10 dB**, típico de los compresores ópticos.
-- **Balística óptica**: ataque suave y **release en dos etapas** (suelta rápido al principio y lento al final, como la memoria de la celda óptica), sin saltos.
-- **Etapa de válvula** asimétrica (2º y 3er armónico) que colorea **sin subir el volumen**.
-- **Transformador de salida**: +0.8 dB de calidez en 100 Hz.
+- **Fixed**: detector doble (uno rápido y uno lento a la vez), con ataque y release automáticos.
+- **Fix/Man**: el mismo detector, con el release a mano (de unos 30 ms a varios segundos).
+- **Manual**: el ataque es una espera antes de comprimir (de 4 a 62 ms) y el release baja a velocidad casi pareja (de unos 13 ms a varios segundos).
+- **Curva**: codo suave de unos 3 dB; el ratio actúa sobre todo cuando la señal pasa unos 10 dB el threshold.
+- **Filtro del sidechain** de 2º orden.
+- **Color** muy sutil con el COLOR en 100 %: 2º armónico más fuerte en graves, +0.3 dB en 20-30 Hz y +0.2 dB en agudos. En 200 % se suma la válvula.
+- **GAIN limpio** después del color: no recorta aunque la salida pase de 0 dBFS.
 - Procesado con oversampling 2x de fase lineal (el Dry/Wet en paralelo no cancela).
 
 | Control | Qué hace |
 |---|---|
-| **GAIN** | Makeup / salida (-20 a +30 dB); empuja la válvula |
-| **RATIO** | 2:1 a 10:1 |
-| **THRESHOLD** | A la derecha = más compresión (0 a -40 dB) |
+| **GAIN** | Volumen de salida (-20 a +30 dB), limpio |
+| **RATIO** | 2:1 a 10:1 (empieza en 2:1) |
+| **THRESHOLD** | A la derecha = más compresión (0 a -40); todo a la izquierda = **off** (solo color) |
 | **DRY / WET** | Compresión en paralelo |
-| **ATTACK / RELEASE** | Rápido ↔ lento |
-| **ATTACK/RELEASE SELECT** | **Fixed** (automático según la música, release en dos etapas), **Fix/Man** (ataque automático, release manual), **Manual** |
-| **SIDECHAIN HPF** | Off, 60, 120, 180, 250, 500 Hz |
+| **ATTACK / RELEASE** | Rápido ↔ lento (la perilla muestra el tiempo) |
+| **ATTACK/RELEASE SELECT** | **Fixed** (automático), **Fix/Man** (ataque automático, release a mano), **Manual** |
+| **SIDECHAIN HPF** | Off, 60, 120, 180, 250, 500 |
 | **LR / M / S / Δ** | Estéreo enlazado, solo centro, solo lados, delta (escucha lo que se quita) |
-| **COLOR** | Drive de la válvula (0 = limpio, 100 % = normal, 200 % = más color) |
+| **COLOR** | 0 = limpio, 100 % = color normal, 200 % = más válvula |
 | **Medidor** | Entrada, Compresión o Salida, con la lectura en número |
+
+> Desde esta versión el threshold está calibrado de nuevo: una sesión vieja con el mismo número comprime unos 12 dB más. Los presets ya vienen corregidos.
 
 > El color está modelado matemáticamente. Top Blue Comp es un diseño propio y no está afiliado a ningún fabricante.
 

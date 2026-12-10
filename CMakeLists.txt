@@ -1262,7 +1262,7 @@ if(TVC_BUILD_TESTS)
                    TopComp/Source/TopCompEditor.cpp Source/UI/RackWidgets.cpp)
     target_include_directories(TopCompTest PRIVATE Source TopComp/Source)
     target_compile_definitions(TopCompTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Blue Comp")
-    target_link_libraries(TopCompTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    target_link_libraries(TopCompTest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopChoirTest PRODUCT_NAME "TopChoirTest")
     target_sources(TopChoirTest PRIVATE tests/TopChoirTest.cpp TopChoir/Source/TopChoirProcessor.cpp
                    TopChoir/Source/TopChoirEditor.cpp TopChoir/Source/ChoirEngine.cpp)
