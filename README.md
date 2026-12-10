@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y siete plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime** y **Top Mix Check**.
+Este repositorio contiene **treinta y ocho plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check** y **Top Supernova**.
 
 ---
 
@@ -489,6 +489,39 @@ Ecualizador paramétrico de **24 bandas** de AnalogHM con dinámica por banda, *
 - Auto Gain, Gain Scale (0-200 %), Output, 9 presets.
 
 Medido con `tests/TopSpectraTest.cpp` (25 pruebas, todas OK): Low Cut de 96 dB/oct = -96.3 dB una octava abajo. La fase lineal es simétrica a -240 dB. La dinámica da -6.0 dB con señal fuerte y 0 con suave. La espectral baja **-11 dB** una resonancia de 5 kHz y deja el resto de la banda en 0.0 dB. Una banda Side no toca lo mono. No hay clics al mover las perillas. CPU con 8 bandas (2 dinámicas, 1 espectral): 11x tiempo real en Zero Latency y 8x en Linear High.
+
+## Top Supernova
+
+Saturador de **5 estilos** con diseño espacial propio: una estrella a punto de explotar. El medidor es el **núcleo** de la estrella, que crece y pasa de azul a blanco, dorado y rojo cuanto más empujas el Drive. Los estilos son astros en una órbita. El orden de las etapas y los valores fijos salen del **manual público de una referencia de software que eligió el usuario**; los estilos son curvas propias.
+
+| Control | Qué hace |
+|---|---|
+| **Drive** (0 a 10) | Cuánto empujas la señal hacia la saturación (0 a +36 dB). También sube el volumen: compénsalo con Salida o Auto |
+| **Big Bang** | 20 dB más de Drive, para llevarlo al extremo |
+| **Estilo** | **Luna** (tubo suave, 2o armónico), **Cometa** (graves gruesos y aire arriba), **Saturno** (germanio: graves pesados y medios enfocados), **Púlsar** (triodo: muchos armónicos pares, con golpe; reacciona a la dinámica) y **Quásar** (pentodo: armónicos impares, agresivo) |
+| **Corte bajo** + **Gravedad** | Quita graves **antes** de saturar (20 Hz a 1 kHz, 12 dB/oct). Gravedad suma ~4 dB de graves justo en el corte |
+| **Tono** | Inclina el color **antes** de saturar: oscuro (+5 dB graves / −5 dB agudos) a brillante |
+| **Corte alto** + **Horizonte** | Quita agudos **después** de saturar (1 a 20 kHz): 6 dB/oct, o 30 dB/oct con Horizonte (para guitarra, 4 a 5 kHz) |
+| **Salida** + **Auto** | Salida −24 a +6 dB. Auto baja el volumen a medida que subes el Drive para que suene igual de fuerte (calculado con ruido rosa a −18 dBFS); la perilla queda como ajuste fino |
+| **Mezcla** | Original con saturada (en paralelo), sin desfase |
+
+- Saturación con sobremuestreo 4x (menos aliasing). Latencia de 69 muestras, compensada por el DAW.
+- 11 presets: Calor en la voz, Bombo con peso, Caja agresiva, Bajo gordo, Triodo con golpe, Guitarra con horizonte, Radio vieja, Paralelo en batería, Brillo de cinta y Big Bang total.
+- Ventana redimensionable.
+
+Qué se comprobó (`tests/TopSupernovaTest.cpp`, 20 pruebas):
+
+| Prueba | Resultado |
+|---|---|
+| Big Bang | +20.00 dB antes de saturar |
+| Corte bajo 200 Hz | −3.0 dB en 200 Hz, −12.3 dB en 100 Hz; Gravedad +4.0 dB |
+| Corte alto 5 kHz | −3.1 dB en 5 kHz; 10 kHz: −8.2 dB (6 dB/oct) y −35.8 dB con Horizonte (30 dB/oct) |
+| Tono | oscuro +4.8 / −5.4 dB, brillante −5.1 / +4.6 dB (50 Hz / 12 kHz) |
+| Carácter | Púlsar: 2o armónico 6 dB sobre el 3o; Quásar: 3o armónico 34 dB sobre el 2o |
+| Auto | el volumen queda a menos de 1.2 dB con Drive de 0 a 10 en los 5 estilos |
+| Mezcla 0 % y apagado | idénticos al original |
+
+Aproximación: no se midió el sonido de la referencia, solo se siguió su manual. Para igualarlo se puede medir como Top Console E.
 
 ## Descargar los plugins compilados
 

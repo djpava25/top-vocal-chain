@@ -562,6 +562,37 @@ target_link_libraries(TopTune2
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP SUPERNOVA: saturador de 5 estilos con diseno espacial propio
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopSupernova
+    VERSION                     1.0.0
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.topsupernova"
+    PRODUCT_NAME                "Top Supernova"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tsnv
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Distortion
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopSupernova PRIVATE
+    TopSupernova/Source/TopSupernovaProcessor.cpp
+    TopSupernova/Source/TopSupernovaEditor.cpp
+)
+target_include_directories(TopSupernova PRIVATE TopSupernova/Source)
+target_compile_definitions(TopSupernova PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopSupernova
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # TOP METER: medidor de sonoridad LUFS, True Peak, VU, goniometro y espectro
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopMeter
@@ -1280,6 +1311,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopTune2Test PRIVATE Source TopTune2/Source)
     target_compile_definitions(TopTune2Test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Tune 2")
     target_link_libraries(TopTune2Test PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopSupernovaTest PRODUCT_NAME "TopSupernovaTest")
+    target_sources(TopSupernovaTest PRIVATE tests/TopSupernovaTest.cpp TopSupernova/Source/TopSupernovaProcessor.cpp TopSupernova/Source/TopSupernovaEditor.cpp)
+    target_include_directories(TopSupernovaTest PRIVATE TopSupernova/Source)
+    target_compile_definitions(TopSupernovaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Supernova")
+    target_link_libraries(TopSupernovaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopMeterTest PRODUCT_NAME "TopMeterTest")
     target_sources(TopMeterTest PRIVATE tests/TopMeterTest.cpp TopMeter/Source/TopMeterProcessor.cpp TopMeter/Source/TopMeterEditor.cpp)
     target_include_directories(TopMeterTest PRIVATE Source TopMeter/Source)
