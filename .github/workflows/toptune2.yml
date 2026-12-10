@@ -1,0 +1,19 @@
+# Top Tune 2: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Tune 2
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopTune2/**'
+      - 'tests/TopTune2Test.cpp'
+      - 'tests/TopTune2Ref.h'
+      - '.github/workflows/toptune2.yml'
+  workflow_dispatch:
+
+jobs:
+  toptune2:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopTune2
+      product: Top Tune 2
