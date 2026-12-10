@@ -1,0 +1,18 @@
+# Top Supernova: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Supernova
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopSupernova/**'
+      - 'tests/TopSupernovaTest.cpp'
+      - '.github/workflows/topsupernova.yml'
+  workflow_dispatch:
+
+jobs:
+  topsupernova:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopSupernova
+      product: Top Supernova
