@@ -1,0 +1,19 @@
+# Top Console E: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Console E
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopConsoleE/**'
+      - 'tests/TopConsoleETest.cpp'
+      - 'tests/TopConsoleERef.h'
+      - '.github/workflows/topconsolee.yml'
+  workflow_dispatch:
+
+jobs:
+  topconsolee:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopConsoleE
+      product: Top Console E
