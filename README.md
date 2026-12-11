@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y ocho plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check** y **Top Supernova**.
+Este repositorio contiene **treinta y nueve plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check**, **Top Supernova** y **Top Expansion**.
 
 ---
 
@@ -522,6 +522,28 @@ Qué se comprobó (`tests/TopSupernovaTest.cpp`, 20 pruebas):
 | Mezcla 0 % y apagado | idénticos al original |
 
 Aproximación: no se midió el sonido de la referencia, solo se siguió su manual. Para igualarlo se puede medir como Top Console E.
+
+---
+
+## Top Expansion
+
+Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial propio: al centro, una singularidad muestra la forma de la curva, el punto donde está tu señal y cuántos dB más fuerte suena.
+
+- Una curva sube la parte media de la señal y redondea los picos: suena más fuerte sin que el pico pase de 0 dBFS.
+- Sobremuestreo 4x para que los agudos fuertes no generen aliasing.
+- Primera versión con forma propia; se calibra con las mediciones de una referencia de software que eligió el usuario.
+
+| Control | Qué hace |
+|---|---|
+| **Entrada** | Cuánto empujas la señal hacia la curva (-6 a +12 dB) |
+| **Expansión** | Mezcla la señal original con la curva (0 a 100 %) |
+| **Curva** | -50 más transparente (solo redondea los picos), +50 más cuerpo en lo suave |
+| **Techo 0 dB** | La entrada no pasa de 0 dBFS antes de la curva; apagado deja hasta +6 dB de margen |
+| **Tres bandas** | Graves, medios y agudos por separado (cruces en 240 Hz y 2.4 kHz) |
+| **Salida** | Volumen final (-12 a 0 dB) |
+| **Encendido** | Apagado = señal original, para comparar |
+
+---
 
 ## Descargar los plugins compilados
 

@@ -43,6 +43,9 @@ on:
       - 'TopSupernova/**'
       - 'tests/TopSupernovaTest.cpp'
       - '.github/workflows/topsupernova.yml'
+      - 'TopExpansion/**'
+      - 'tests/TopExpansionTest.cpp'
+      - '.github/workflows/topexpansion.yml'
       - 'Top73/**'
       - 'tests/Top73Test.cpp'
       - '.github/workflows/top73.yml'
@@ -101,6 +104,7 @@ jobs:
           Copy-Item -Recurse "build/TopTune_artefacts/Release/VST3/Top Tune.vst3" dist/
           Copy-Item -Recurse "build/TopTune2_artefacts/Release/VST3/Top Tune 2.vst3" dist/
           Copy-Item -Recurse "build/TopSupernova_artefacts/Release/VST3/Top Supernova.vst3" dist/
+          Copy-Item -Recurse "build/TopExpansion_artefacts/Release/VST3/Top Expansion.vst3" dist/
           Copy-Item -Recurse "build/TopSumming_artefacts/Release/VST3/Top Summing.vst3" dist/
           Copy-Item -Recurse "build/TopStrip_artefacts/Release/VST3/Top Strip 737.vst3" dist/
           Copy-Item -Recurse "build/TopStrip2_artefacts/Release/VST3/Top Strip 737 V2.vst3" dist/
@@ -158,6 +162,8 @@ jobs:
           cp -R "build/TopTune2_artefacts/Release/AU/Top Tune 2.component" dist/
           cp -R "build/TopSupernova_artefacts/Release/VST3/Top Supernova.vst3" dist/
           cp -R "build/TopSupernova_artefacts/Release/AU/Top Supernova.component" dist/
+          cp -R "build/TopExpansion_artefacts/Release/VST3/Top Expansion.vst3" dist/
+          cp -R "build/TopExpansion_artefacts/Release/AU/Top Expansion.component" dist/
           cp -R "build/TopSumming_artefacts/Release/VST3/Top Summing.vst3" dist/
           cp -R "build/TopSumming_artefacts/Release/AU/Top Summing.component" dist/
           cp -R "build/TopStrip_artefacts/Release/VST3/Top Strip 737.vst3" dist/
