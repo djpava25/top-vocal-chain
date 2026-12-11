@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y nueve plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check**, **Top Supernova** y **Top Expansion**.
+Este repositorio contiene **cuarenta plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check**, **Top Supernova**, **Top Expansion** y **Top Eclipse**.
 
 ---
 
@@ -542,6 +542,37 @@ Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial pro
 | **Tres bandas** | Graves, medios y agudos por separado (cruces en 240 Hz y 2.4 kHz) |
 | **Salida** | Volumen final (-12 a 0 dB) |
 | **Encendido** | Apagado = señal original, para comparar |
+
+---
+
+## Top Eclipse
+
+Abre espacio para la voz en el beat (VST3 Windows/macOS + AU en macOS). Se pone en la pista del **beat** y la **voz entra por sidechain**. Mientras alguien canta, baja en el beat solo las frecuencias que tapan la voz, y solo lo necesario. Cuando nadie canta, el beat suena completo.
+
+- Analiza beat y voz en 40 bandas (escala del oído) y calcula, con un modelo de enmascaramiento, en qué frecuencias el beat tapa la voz. Solo corta ahí.
+- Trabaja en Medio/Lados: el centro (donde vive la voz) se abre más que los lados, para que el beat no pierda anchura.
+- Latencia fija (2048 muestras a 44,1/48 kHz), avisada al DAW para que quede alineado.
+- **Mapa del eclipse**: la voz es una línea dorada, el beat una nebulosa, y los puntos rojos marcan dónde choca. Dice en palabras qué instrumento tapa la voz y en qué frecuencia (por ejemplo "el cuerpo del 808 tapa la voz en 200 Hz").
+- **Índice de claridad** (0 a 100): cuánto se entienden las palabras sobre el beat, sin y con Top Eclipse.
+- **Copiloto IA local**: escucha unos segundos de la canción, nombra los instrumentos que chocan según el género (reguetón, dembow, bachata, trap latino, salsa/merengue, pop, R&B, afrobeat) y propone ajustes que se aplican con un botón.
+- **Claude (opcional)**: con tu propia clave API, le pasa el análisis a Claude para una segunda opinión con ajustes.
+
+| Control | Qué hace |
+|---|---|
+| **Espacio** | Cuánto del corte se aplica (0 a 100 %) |
+| **Claridad** | Cuántos dB quieres que la voz quede por encima del beat en cada frecuencia (0 a 12 dB) |
+| **Profundidad** | Corte máximo en una frecuencia (0 a 24 dB) |
+| **Ataque / Liberación** | Qué tan rápido baja el beat cuando entra la voz y qué tan rápido vuelve |
+| **Lados** | Cuánto del corte se aplica también a los lados (0 % = los lados quedan intactos) |
+| **Desde / Hasta** | Rango de frecuencias donde puede cortar; también se arrastran en el mapa |
+| **Suavidad** | Une los cortes de bandas vecinas para que suene más natural |
+| **Sensibilidad** | Desde qué nivel de voz se considera que alguien canta |
+| **Escuchar lo que se quita** | Deja oír solo lo que se le quita al beat |
+| **Salida / Encendido** | Volumen final y bypass (con la misma latencia, para comparar) |
+
+**En FL Studio:** pon Top Eclipse en la pista del beat. Selecciona esa pista, haz clic derecho en la flecha de envío de la pista de la voz y elige **Sidechain to this track**. Si hace falta, en la rueda del plugin → *Processing* elige esa entrada como sidechain. Cuando la voz llega, arriba sale **Voz conectada**.
+
+Presets: Inicial, Reguetón, Dembow, Bachata, Trap latino, Salsa y merengue, Pop/balada, R&B, Afrobeat, Sutil, Agresivo, Coros y ad-libs y Solo medios.
 
 ---
 

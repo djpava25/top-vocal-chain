@@ -1,0 +1,38 @@
+# Top Eclipse: compilacion propia (solo este plugin) + sus pruebas en Linux.
+# Se lanza al cambiar sus archivos (en main o en la rama topeclipse) o a mano desde Actions.
+name: Top Eclipse
+
+on:
+  push:
+    branches: [ main, topeclipse ]
+    paths:
+      - 'TopEclipse/**'
+      - 'tests/TopEclipseTest.cpp'
+      - '.github/workflows/topeclipse.yml'
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    name: Top Eclipse - pruebas (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev ninja-build
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-linux-tests
+      - name: Configurar
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTVC_BUILD_TESTS=ON
+      - name: Compilar pruebas
+        run: cmake --build build --target TopEclipseTest
+      - name: Ejecutar pruebas
+        run: ./build/TopEclipseTest_artefacts/Release/TopEclipseTest
+
+  topeclipse:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopEclipse
+      product: Top Eclipse
