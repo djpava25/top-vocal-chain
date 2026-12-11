@@ -140,10 +140,34 @@ static void snapshot (const char* path)
     std::printf ("Imagen guardada en %s\n", path);
 }
 
+// Modo --bench: 15 copias en una mezcla, mide cuanto tiempo de CPU gasta cada una
+static void bench()
+{
+    const double sec = juce::SystemStats::getEnvironmentVariable ("BENCH_SEC", "20").getDoubleValue();
+    const int roles[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 6, 7, 1 };
+    std::vector<Proc> ps; std::vector<TopConstellationProcessor*> raw; std::vector<Vec> in;
+    for (int t = 0; t < 15; ++t)
+    {
+        ps.push_back (make (roles[t], cst::defaultPriority (roles[t])));
+        raw.push_back (ps.back().get());
+        const double f0 = 50.0 * std::pow (1.35, t);
+        in.push_back (add (tones ({ f0, f0 * 2.01, f0 * 3.02 }, -18.0, sec, t * 0.3), noise (-40.0, sec, t + 1)));
+    }
+    for (int round = 0; round < 2; ++round)
+    {
+        // cuanto se aparta cada pista en esta mezcla: la mitad del tiempo con cortes
+        const auto t0 = juce::Time::getHighResolutionTicks();
+        runAll (raw, in);
+        const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+        std::printf ("15 copias, %.0f s de audio estereo a 48 kHz: %.3f s de CPU -> %.2f %% de un nucleo por copia\n", sec, s, 100.0 * s / sec / 15.0);
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (argc >= 3 && juce::String (argv[1]) == "--snapshot") { snapshot (argv[2]); return 0; }
+    if (argc >= 2 && juce::String (argv[1]) == "--bench") { bench(); return 0; }
 
     // 1) sola: la salida es la entrada exacta, retrasada la latencia informada
     {
@@ -154,6 +178,18 @@ int main (int argc, char** argv)
         double err = 0.0;
         for (size_t i = (size_t) L + 4096; i < x.size(); ++i) err = std::max (err, (double) std::abs (y[i] - x[i - (size_t) L]));
         report ("1) Sola: salida = entrada exacta (con latencia)", err < 1.0e-4, "latencia " + juce::String (L) + ", error " + juce::String (err, 7));
+    }
+    // 1b) a 96 kHz la latencia informada al DAW sigue siendo exacta (para la compensacion de FL Studio)
+    {
+        SR = 96000.0;
+        auto p = make (11, 5);
+        const int L = p->getLatencySamples();
+        Vec x = add (noise (-20.0, 1.0, 1), tones ({ 100.0, 1000.0 }, -20.0, 1.0));
+        auto y = runAll ({ p.get() }, { x })[0];
+        double err = 0.0;
+        for (size_t i = (size_t) L + 8192; i < x.size(); ++i) err = std::max (err, (double) std::abs (y[i] - x[i - (size_t) L]));
+        report ("1b) A 96 kHz la latencia informada tambien es exacta", err < 1.0e-4 && L == 4096, "latencia " + juce::String (L) + ", error " + juce::String (err, 7));
+        SR = 48000.0;
     }
     // 2) las copias se encuentran solas
     {
@@ -187,6 +223,19 @@ int main (int argc, char** argv)
         setP (*gtr, "give", 0.0f);
         runAll ({ vox.get(), gtr.get() }, { v, g });
         report ("   Ceder 0 %: la guitarra no cede", maxCutAll (*gtr) < 0.05f, "corte " + dB (maxCutAll (*gtr)));
+    }
+    // 4b) Liberacion: cuando el choque termina, una liberacion larga devuelve la pista despacio
+    {
+        auto relAfter = [] (float releaseMs)
+        {
+            auto vox = make (0, 10), gtr = make (6, 5, { { "harm", 0.0f }, { "release", releaseMs } });
+            Vec v = tones ({ 2200.0 }, -18.0, 2.0), g = tones ({ 2250.0 }, -18.0, 2.4);
+            v.resize (g.size(), 0.0);                 // la voz se calla a los 2 s
+            runAll ({ vox.get(), gtr.get() }, { v, g });
+            return maxCutNear (*gtr, 1800.0f, 2700.0f);
+        };
+        const float fast = relAfter (60.0f), slow = relAfter (1500.0f);
+        report ("4b) Liberacion corta suelta rapido; larga, despacio", fast < 0.3f && slow > 1.0f, "0,4 s despues: corta " + dB (fast) + ", larga " + dB (slow));
     }
     // 5) la zona del otro importa: el bajo no se aparta en 2 kHz para el bombo (su golpe esta en 3 kHz, no aqui)
     //    pero la guitarra si se aparta en 2 kHz para la voz (es el centro de la voz)
@@ -248,12 +297,14 @@ int main (int argc, char** argv)
             auto y = runAll ({ kick.get(), bass.get() }, { k, b });
             return std::array<double, 4> { levelAt (y[1], 70.0), levelAt (y[1], 140.0), levelAt (y[1], 210.0), levelAt (b, 70.0) };
         };
-        const auto off = run9 (0.0f, 35.0f), on = run9 (40.0f, 35.0f), warm = run9 (100.0f, 0.0f), bright = run9 (100.0f, 100.0f);
+        const auto off = run9 (0.0f, 35.0f), on = run9 (40.0f, 35.0f), warm = run9 (100.0f, 0.0f), bright = run9 (100.0f, 100.0f), subtle = run9 (10.0f, 35.0f);
         report ("9) Sin relleno: no hay armonicos nuevos", off[1] < -70.0 && off[2] < -70.0, "140 Hz " + dB (off[1]) + ", 210 Hz " + dB (off[2]));
         report ("   Con relleno: aparecen 2o y 3o armonico", on[1] > -50.0 && on[2] > -55.0, "140 Hz " + dB (on[1]) + ", 210 Hz " + dB (on[2]));
         const double removed = on[3] - on[0];
         report ("   Son sutiles (mas bajos que la nota que se quito)", on[1] < on[3] - 12.0 && removed > 2.0, "quitado " + dB (removed) + ", 2o " + dB (on[1] - on[3]) + " de la nota");
         report ("   La fundamental no cambia por el relleno", std::abs (on[0] - off[0]) < 0.5, dB (on[0] - off[0]));
+        report ("   Relleno al 10 %: muy sutil (unos 12 dB menos que al 40 %)", subtle[1] > -75.0 && on[1] - subtle[1] > 9.0 && on[1] - subtle[1] < 15.0,
+                "2o " + dB (subtle[1] - subtle[3]) + " de la nota");
         report ("   Color calido = mas pares; brillante = mas impares", warm[1] - warm[2] > 3.0 && bright[2] - bright[1] > 3.0,
                 "calido 2o-3o " + dB (warm[1] - warm[2]) + ", brillante 3o-2o " + dB (bright[2] - bright[1]));
     }

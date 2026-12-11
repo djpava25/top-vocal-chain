@@ -19,6 +19,8 @@ const std::vector<Preset>& presets()
         { "Bachata / balada: suave y natural",               { { "give", 70 }, { "target", 3 }, { "depth", 6 }, { "attack", 14 }, { "release", 260 }, { "harm", 35 }, { "colour", 25 } } },
         { "Relleno c\xc3\xa1lido (pares)",                   { { "harm", 60 }, { "colour", 0 } } },
         { "Relleno brillante (impares)",                     { { "harm", 50 }, { "colour", 85 } } },
+        { "Solo ceder (sin relleno)",                        { { "harm", 0 } } },
+        { "Limpio y lento (ac\xc3\xbastico)",                { { "give", 70 }, { "target", 3 }, { "depth", 6 }, { "attack", 25 }, { "release", 700 }, { "harm", 12 }, { "colour", 25 } } },
     };
     return p;
 }
@@ -39,9 +41,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopConstellationProcessor::c
     F ("give",    "Ceder",                    { 0.0f, 100.0f, 0.1f }, 90.0f, "%");
     F ("target",  "Claridad",                 { 0.0f, 12.0f, 0.1f }, 4.0f, "dB");
     F ("depth",   U ("Profundidad m\xc3\xa1x"), { 0.0f, 18.0f, 0.1f }, 8.0f, "dB");
-    F ("attack",  "Ataque",                   skew (1.0f, 50.0f, 10.0f), 10.0f, "ms");
-    F ("release", U ("Liberaci\xc3\xb3n"),    skew (20.0f, 800.0f, 160.0f), 180.0f, "ms");
-    F ("harm",    U ("Arm\xc3\xb3nicos"),     { 0.0f, 100.0f, 0.1f }, 40.0f, "%");
+    F ("attack",  "Ataque",                   skew (0.5f, 100.0f, 10.0f), 10.0f, "ms");
+    F ("release", U ("Liberaci\xc3\xb3n"),    skew (20.0f, 2000.0f, 200.0f), 180.0f, "ms");
+    F ("harm",    U ("Arm\xc3\xb3nicos"),     skew (0.0f, 100.0f, 25.0f), 40.0f, "%");     // mas recorrido en lo sutil
     F ("colour",  "Color",                    { 0.0f, 100.0f, 0.1f }, 35.0f, "%");
     F ("out",     "Salida",                   { -12.0f, 12.0f, 0.01f }, 0.0f, "dB");
     ps.push_back (std::make_unique<AudioParameterBool> (ParameterID { "power", 1 }, "Encendido", true));

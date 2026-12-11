@@ -290,8 +290,8 @@ public:
                    U ("Qu\xc3\xa9 tan r\xc3\xa1pido se aparta cuando empieza el choque.")),
           release (p.apvts, "release", U ("Liberaci\xc3\xb3n"), C::violet, [] (float v) { return juce::String (juce::roundToInt (v)) + " ms"; },
                    U ("Qu\xc3\xa9 tan r\xc3\xa1pido vuelve a sonar completa cuando el choque termina.")),
-          harm    (p.apvts, "harm", U ("Arm\xc3\xb3nicos"), C::mint, [] (float v) { return juce::String (juce::roundToInt (v)) + " %"; },
-                   U ("Relleno: donde la pista se aparta se crean arm\xc3\xb3nicos sutiles de lo que se quit\xc3\xb3, para que no quede hueca.")),
+          harm    (p.apvts, "harm", U ("Arm\xc3\xb3nicos"), C::mint, [] (float v) { return v < 0.05f ? U ("Apagado") : num (v, v < 10.0f ? 1 : 0) + " %"; },
+                   U ("Relleno (0 % = apagado; la mitad de la perilla cubre de 0 a 25 %, para dejarlo muy sutil): donde la pista se aparta se crean arm\xc3\xb3nicos sutiles de lo que se quit\xc3\xb3, para que no quede hueca.")),
           colour  (p.apvts, "colour", "Color", C::star, [] (float v) { return v < 34.0f ? U ("C\xc3\xa1lido") : v < 67.0f ? U ("Mixto") : U ("Brillante"); },
                    U ("C\xc3\xa1lido = arm\xc3\xb3nicos pares (redondo). Brillante = impares (con m\xc3\xa1s filo).")),
           out     (p.apvts, "out", "Salida", C::ice, [] (float v) { return (v > 0 ? "+" : "") + num (v, 1) + " dB"; }, U ("Volumen de salida de esta pista."))

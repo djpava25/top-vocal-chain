@@ -1,4 +1,5 @@
 #pragma once
+#include <complex>
 
 // TOP CONSTELLATION: motor de reparto de frecuencias entre pistas (AnalogHM / Dj Pava Hm Music).
 //
@@ -165,9 +166,14 @@ public:
         for (int i = 0; i < N; ++i)
             win[(size_t) i] = std::sqrt (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) N));
         olaScale = 0.5f;          // 4 ventanas Hann solapadas suman 2
+        w2.assign ((size_t) N, 0.0f);
+        for (int i = 0; i < N; ++i) w2[(size_t) i] = win[(size_t) i] * olaScale;     // ventana de sintesis ya escalada
         inL.assign ((size_t) N, 0.0f); inR.assign ((size_t) N, 0.0f);
         outL.assign ((size_t) N, 0.0f); outR.assign ((size_t) N, 0.0f);
-        fL.assign ((size_t) N * 2, 0.0f); fR.assign ((size_t) N * 2, 0.0f); fX.assign ((size_t) N * 2, 0.0f);
+        fL.assign ((size_t) N + 2, 0.0f); fR.assign ((size_t) N + 2, 0.0f);
+        for (auto& x : fX) x.assign ((size_t) N + 2, 0.0f);
+        tL.assign ((size_t) N, 0.0f); tR.assign ((size_t) N, 0.0f);
+        cIn.assign ((size_t) N, {}); cOut.assign ((size_t) N, {});
         for (auto& r : outRem) r.assign ((size_t) N, 0.0f);
         wp = 0; rp = 0; cnt = 0;
         buildBands();
@@ -205,14 +211,19 @@ public:
             float ol = outL[(size_t) rp], orr = outR[(size_t) rp];
             outL[(size_t) rp] = 0.0f; outR[(size_t) rp] = 0.0f;
             float h = 0.0f;
-            for (int z = 0; z < numRegions; ++z)
+            if (hGain > 0.0f || p.listen == 2)
             {
-                const float x = outRem[(size_t) z][(size_t) rp];
-                outRem[(size_t) z][(size_t) rp] = 0.0f;
-                const float hz = harmGen[(size_t) z].process (x, even, odd) * hGain;
-                harmAcc[(size_t) z] += (double) hz * hz;
-                h += hz;
+                for (int z = 0; z < numRegions; ++z)
+                {
+                    const float x = outRem[(size_t) z][(size_t) rp];
+                    outRem[(size_t) z][(size_t) rp] = 0.0f;
+                    const float hz = harmGen[(size_t) z].process (x, even, odd) * hGain;
+                    harmAcc[(size_t) z] += (double) hz * hz;
+                    h += hz;
+                }
             }
+            else
+                for (auto& o : outRem) o[(size_t) rp] = 0.0f;
             ++harmCount;
             rp = (rp + 1) % N;
             if (p.listen == 2) { ol = h; orr = h; }
@@ -229,7 +240,9 @@ private:
     int order = 11, N = 2048, hop = 512, wp = 0, rp = 0, cnt = 0;
     float olaScale = 0.5f;
     std::unique_ptr<juce::dsp::FFT> fft;
-    std::vector<float> win, inL, inR, outL, outR, fL, fR, fX, gain;
+    std::vector<float> win, w2, inL, inR, outL, outR, tL, tR, fL, fR, gain;
+    std::array<std::vector<float>, numRegions> fX;
+    std::vector<std::complex<float>> cIn, cOut;
     std::array<std::vector<float>, numRegions> outRem;
     std::array<std::vector<float>, numRegions> regionW;           // peso de cada bin en cada zona armonica
     std::array<int, numBands> b0 {}, b1 {};
@@ -289,16 +302,22 @@ private:
 
     void processFrame (const Params& p, int me)
     {
-        // 1) ventana + FFT de L y R
+        // 1) ventana + una sola FFT compleja para L y R juntos (L = parte real, R = imaginaria)
         for (int i = 0; i < N; ++i)
         {
             const int k = (wp + i) % N;
             const float w = win[(size_t) i];
-            fL[(size_t) i] = inL[(size_t) k] * w; fR[(size_t) i] = inR[(size_t) k] * w;
+            tL[(size_t) i] = inL[(size_t) k] * w; tR[(size_t) i] = inR[(size_t) k] * w;
+            cIn[(size_t) i] = { tL[(size_t) i], tR[(size_t) i] };
         }
-        std::fill (fL.begin() + N, fL.end(), 0.0f); std::fill (fR.begin() + N, fR.end(), 0.0f);
-        fft->performRealOnlyForwardTransform (fL.data(), true);
-        fft->performRealOnlyForwardTransform (fR.data(), true);
+        fft->perform (cIn.data(), cOut.data(), false);
+        for (int k = 0; k <= N / 2; ++k)
+        {
+            const auto z = cOut[(size_t) k], zc = std::conj (cOut[(size_t) ((N - k) & (N - 1))]);
+            const auto a = (z + zc) * 0.5f, b = (z - zc) * std::complex<float> (0.0f, -0.5f);
+            fL[(size_t) (2 * k)] = a.real(); fL[(size_t) (2 * k + 1)] = a.imag();
+            fR[(size_t) (2 * k)] = b.real(); fR[(size_t) (2 * k + 1)] = b.imag();
+        }
 
         const float dt = (float) hop / (float) sr;
         const double norm = 4.0 / ((double) N * (double) N);
@@ -333,6 +352,7 @@ private:
             s.priority.store (p.priority, std::memory_order_relaxed);
             s.lastMs.store (now, std::memory_order_relaxed);
         }
+        const float myLevel = toDb (tot);
         // 4) mi umbral de enmascaramiento (lo que tapo en cada banda, contando las vecinas)
         std::array<float, numBands> myMask {}, myRel {};
         for (int b = 0; b < numBands; ++b)
@@ -356,7 +376,9 @@ private:
                 {
                     const int op = o.priority.load (std::memory_order_relaxed);
                     const auto& oz = zone[(size_t) juce::jlimit (0, numRoles - 1, o.role.load (std::memory_order_relaxed))];
-                    if (op >= p.priority)
+                    // si la otra pista se calla (o suena muchisimo mas baja que esta), ceder no sirve: se suelta enseguida
+                    const float useful = smoothstep (myLevel - 45.0f, myLevel - 33.0f, o.levelDb.load (std::memory_order_relaxed));
+                    if (op >= p.priority && useful > 0.0f)
                     {
                         std::array<float, numBands> od {};
                         float oPeak = -100.0f;
@@ -369,7 +391,7 @@ private:
                             const float w = op > p.priority ? 1.0f : 0.5f * smoothstep (-3.0f, 3.0f, me_[(size_t) b] - L_o);
                             const float deficit = myMask[(size_t) b] + p.target - L_o;
                             if (deficit <= 0.0f || w <= 0.0f) continue;
-                            const float c = w * oz[(size_t) b] * rel * myRel[(size_t) b] * (1.0f - 0.25f * myZone[(size_t) b])
+                            const float c = w * useful * oz[(size_t) b] * rel * myRel[(size_t) b] * (1.0f - 0.25f * myZone[(size_t) b])
                                           * depth * std::tanh (deficit / depth);
                             need[(size_t) b] = std::max (need[(size_t) b], c);
                             if (c > yMax) { yMax = c; yBand = b; }
@@ -420,7 +442,7 @@ private:
         }
 
         // 6) ganancias por bin, aplicadas igual a L y R (la imagen estereo no se mueve)
-        for (int k = 0; k <= N / 2; ++k)
+        for (int k = 0; k <= N / 2 && cutMax > 0.0f; ++k)
         {
             const int b = binLo[(size_t) k]; const float fr = binFrac[(size_t) k];
             const float cdb = cut[(size_t) b] + (cut[(size_t) b + 1] - cut[(size_t) b]) * fr;
@@ -433,25 +455,43 @@ private:
             for (int z = 0; z < numRegions; ++z)
             {
                 const auto& rw = regionW[(size_t) z];
+                auto& x = fX[(size_t) z];
                 for (int k = 0; k <= N / 2; ++k)
                 {
                     const float q = 0.5f * (1.0f - gain[(size_t) k]) * rw[(size_t) k];
-                    fX[(size_t) (2 * k)] = (fL[(size_t) (2 * k)] + fR[(size_t) (2 * k)]) * q;
-                    fX[(size_t) (2 * k + 1)] = (fL[(size_t) (2 * k + 1)] + fR[(size_t) (2 * k + 1)]) * q;
+                    x[(size_t) (2 * k)] = (fL[(size_t) (2 * k)] + fR[(size_t) (2 * k)]) * q;
+                    x[(size_t) (2 * k + 1)] = (fL[(size_t) (2 * k + 1)] + fR[(size_t) (2 * k + 1)]) * q;
                 }
-                inverseAndOverlap (fX, outRem[(size_t) z]);
             }
+            inverse2AndOverlap (fX[0], &fX[1], outRem[0], outRem[1]);      // dos zonas en una sola FFT
+            inverse2AndOverlap (fX[2], nullptr, outRem[2], outRem[2]);
         }
         // 8) aplicar y reconstruir
         const bool delta = p.listen == 1, silence = p.listen == 2;
-        for (int k = 0; k <= N / 2; ++k)
+        if (silence || (delta && cutMax <= 0.0f))
         {
-            const float g = silence ? 0.0f : delta ? 1.0f - gain[(size_t) k] : gain[(size_t) k];
-            fL[(size_t) (2 * k)] *= g; fL[(size_t) (2 * k + 1)] *= g;
-            fR[(size_t) (2 * k)] *= g; fR[(size_t) (2 * k + 1)] *= g;
+            // nada que sumar: la salida de esta ventana es silencio
         }
-        inverseAndOverlap (fL, outL);
-        inverseAndOverlap (fR, outR);
+        else if (cutMax <= 0.0f)
+        {
+            // sin cortes: la ventana pasa tal cual, sin FFT inversa (ahorra la mayor parte de la CPU)
+            for (int i = 0; i < N; ++i)
+            {
+                const int k = (rp + i) & (N - 1);
+                outL[(size_t) k] += tL[(size_t) i] * w2[(size_t) i];
+                outR[(size_t) k] += tR[(size_t) i] * w2[(size_t) i];
+            }
+        }
+        else
+        {
+            for (int k = 0; k <= N / 2; ++k)
+            {
+                const float g = delta ? 1.0f - gain[(size_t) k] : gain[(size_t) k];
+                fL[(size_t) (2 * k)] *= g; fL[(size_t) (2 * k + 1)] *= g;
+                fR[(size_t) (2 * k)] *= g; fR[(size_t) (2 * k + 1)] *= g;
+            }
+            inverse2AndOverlap (fL, &fR, outL, outR);                  // L y R en una sola FFT
+        }
 
         // 9) lecturas para la interfaz
         float hTot = 0.0f;
@@ -479,18 +519,24 @@ private:
         ++frameCounter;
     }
 
-    void inverseAndOverlap (std::vector<float>& spec, std::vector<float>& out)
+    // Dos espectros de senales reales (a y b) se reconstruyen con una sola FFT compleja: y = a + i*b
+    void inverse2AndOverlap (const std::vector<float>& a, const std::vector<float>* b, std::vector<float>& outA, std::vector<float>& outB)
     {
-        for (int k = N / 2 + 1; k < N; ++k)     // espejo conjugado
+        for (int k = 0; k <= N / 2; ++k)
         {
-            spec[(size_t) (2 * k)] = spec[(size_t) (2 * (N - k))];
-            spec[(size_t) (2 * k + 1)] = -spec[(size_t) (2 * (N - k) + 1)];
+            const std::complex<float> A (a[(size_t) (2 * k)], a[(size_t) (2 * k + 1)]);
+            const std::complex<float> B = b != nullptr ? std::complex<float> ((*b)[(size_t) (2 * k)], (*b)[(size_t) (2 * k + 1)]) : std::complex<float>();
+            const std::complex<float> I (0.0f, 1.0f);
+            cIn[(size_t) k] = A + I * B;
+            if (k > 0 && k < N / 2) cIn[(size_t) (N - k)] = std::conj (A) + I * std::conj (B);
         }
-        fft->performRealOnlyInverseTransform (spec.data());
+        fft->perform (cIn.data(), cOut.data(), true);
         for (int i = 0; i < N; ++i)
         {
-            const int k = (rp + i) % N;
-            out[(size_t) k] += spec[(size_t) i] * win[(size_t) i] * olaScale;
+            const int k = (rp + i) & (N - 1);
+            const float w = win[(size_t) i] * olaScale;
+            outA[(size_t) k] += cOut[(size_t) i].real() * w;
+            if (b != nullptr) outB[(size_t) k] += cOut[(size_t) i].imag() * w;
         }
     }
 };
