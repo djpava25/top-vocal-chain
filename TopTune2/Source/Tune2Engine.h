@@ -91,6 +91,7 @@ public:
     void prepare (double sampleRate, bool direct, bool stabiliser)
     {
         sr = sampleRate; directMode = direct; stabOn = stabiliser && ! direct;
+        unisonDwell = (int) std::ceil (sr * 0.040);
         transitionRadius = (int) std::ceil (sr * 0.008);
         blendStep = (float) (1.0 / std::max (1.0, sr * 0.004));
         det.setHopDivision (16);
@@ -136,7 +137,7 @@ public:
         now = 0; recCount = 0; ctrlIdx = 0; lastCtrlT = -1; lastVal = 0.0f; lastPer = 0.0f;
         corr = 0.0; held = -1; hold = 0.0; susU = 0.0; kick = 0.0; passing = false;
         voiced = prevRecVoiced = false; voicedRun = unvoicedRun = octaveRun = 0; lastM = 0.0f; voicedSince = 0;
-        lfoA = 0.0; lfoB = 0.37; histTick = 0.0; tunedBlend = 0.0f; nearUnison = false;
+        lfoA = 0.0; lfoB = 0.37; histTick = 0.0; tunedBlend = 0.0f; nearUnison = false; unisonSamples = 0;
     }
 
     int getLatency() const noexcept { return latency; }
@@ -195,7 +196,13 @@ public:
             // Do not re-grain a pitch already at its destination. Hysteresis
             // prevents blend chatter on the edge of the one-cent region.
             const float displacement = std::abs (valueAt (dr, ringC));
-            nearUnison = displacement < (nearUnison ? 0.012f : 0.005f);
+            // A glide crosses unison briefly. Keep synthesizing until the
+            // singer has actually settled, rather than splicing twice there.
+            if (period > 0 && displacement < (nearUnison ? 0.012f : 0.005f))
+                unisonSamples = std::min (unisonDwell, unisonSamples + 1);
+            else
+                unisonSamples = 0;
+            nearUnison = unisonSamples >= unisonDwell;
             const bool needsTuning = s.amount > 0.0 && period > 0.0f && ! jump && ! nearUnison;
             tunedBlend = std::clamp (tunedBlend + (needsTuning ? blendStep : -blendStep), 0.0f, 1.0f);
             if (tunedBlend < 1.0f)
@@ -391,7 +398,7 @@ private:
     }
 
     bool nearUnison = false;
-    int transitionRadius = 0;
+    int transitionRadius = 0, unisonDwell = 1, unisonSamples = 0;
     float tunedBlend = 0.0f, blendStep = 1.0f;
     double sr = 48000.0;
     bool directMode = false, stabOn = false;
