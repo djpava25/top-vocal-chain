@@ -1110,7 +1110,7 @@ struct AssistPanel : juce::Component
             g.setColour (C::space); g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * proc.analysis.progress()), 5);
             return;
         }
-        if (proc.analysis.isReady() && ! shown) { rep = proc.analysis.computeReport(); shown = true; }
+        if (proc.analysis.isReady() && ! shown) { rep = proc.makeAssistReport(); shown = true; }
         if (! shown) return;
         if (! rep.valid)
         {

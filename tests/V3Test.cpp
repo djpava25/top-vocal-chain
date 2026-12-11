@@ -246,6 +246,37 @@ int main (int argc, char** argv)
         const double la = toneDb (a, 100, 20000, 60000), lb = toneDb (b, 100, 20000, 60000);
         report ("FLT POST filtra despues del SFX", lb < la - 6, juce::String::formatted ("100 Hz: %.1f -> %.1f dB", la, lb));
     }
+    // AI ASSIST: escucha una voz cantada y propone ajustes con los modulos de Galaxy
+    {
+        TopVocalChainProcessor p; p.setPlayConfigDetails (2, 2, 48000, 512); p.prepareToPlay (48000, 512);
+        set (p, "comp_on", 0); set (p, "eq_on", 0);
+        p.startAnalysis();
+        juce::Random rnd (3);
+        juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; double ph = 0; int blocks = 0;
+        const double fs = 48000.0;
+        while (p.analysis.isActive() && blocks < (int) (30 * fs / 512))
+        {
+            for (int i = 0; i < 512; ++i)
+            {
+                const double t = (blocks * 512 + i) / fs;
+                const double f0 = 196.0 * std::pow (2.0, (std::floor (t / 0.8) == 3 ? 2.0 : 0.0) / 12.0) * (1.0 + 0.006 * std::sin (6.28318 * 5.5 * t));
+                ph += f0 / fs; ph -= std::floor (ph);
+                double v = 0; for (int h = 1; h <= 12; ++h) v += std::sin (6.283185307 * h * ph) / h;
+                const double cyc = std::fmod (t, 2.0), env = cyc < 1.6 ? std::sin (3.14159 * cyc / 1.6) : 0.0;   // frases con pausas
+                const float x = (float) (0.12 * v * env + 0.0008 * (rnd.nextFloat() * 2 - 1));
+                b.setSample (0, i, x); b.setSample (1, i, x);
+            }
+            p.processBlock (b, m); ++blocks;
+        }
+        const auto rep = p.makeAssistReport();
+        report ("AI ASSIST escucha la voz", p.analysis.isReady() && rep.valid,
+                juce::String::formatted ("%.1f s de audio, voz %s, %d recomendaciones", blocks * 512 / fs, rep.registro.toRawUTF8(), rep.recommendations.size()));
+        p.applyReport (rep);
+        const bool applied = p.apvts.getRawParameterValue ("comp_on")->load() > 0.5f && p.apvts.getRawParameterValue ("eq_on")->load() > 0.5f
+                             && std::abs (p.apvts.getRawParameterValue ("x_comp")->load() - rep.xComp) < 0.5f;
+        report ("AI ASSIST aplica con DYNAMICS y TONE", applied, juce::String::formatted ("COMP %.0f %%, DE-ESS %.0f %%, entrada %+.1f dB",
+                p.apvts.getRawParameterValue ("x_comp")->load(), p.apvts.getRawParameterValue ("x_deess")->load(), p.apvts.getRawParameterValue ("in_gain")->load()));
+    }
     // Editor V3 y captura
     {
         TopVocalChainProcessor p; p.setPlayConfigDetails (2, 2, 48000, 512); p.prepareToPlay (48000, 512);

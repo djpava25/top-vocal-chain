@@ -163,6 +163,7 @@ public:
     tvc::VoiceAnalysis analysis;
     void startAnalysis() { analysis.start(); }
     void applyReport (const tvc::VoiceAnalysis::Report&);
+    tvc::VoiceAnalysis::Report makeAssistReport() const;   // informe de la IA (en Galaxy, con sus modulos)
     static const juce::StringArray& reverbTypeNames();
 
     // Curva del compresor (para dibujarla): reduccion en dB para un nivel de entrada

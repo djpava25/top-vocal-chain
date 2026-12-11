@@ -489,6 +489,36 @@ bool TopVocalChainProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
     return true;
 }
 
+tvc::VoiceAnalysis::Report TopVocalChainProcessor::makeAssistReport() const
+{
+    auto r = analysis.computeReport();
+   #if TVC_V3
+    if (! r.valid) return r;
+    // Galaxy: las recomendaciones hablan de sus modulos DYNAMICS y TONE (no tiene afinador ni EQ parametrico)
+    auto U = [] (const char* t) { return juce::String::fromUTF8 (t); };
+    auto hz = [] (float f) { return f >= 1000.0f ? juce::String (f / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (f)) + " Hz"; };
+    juce::StringArray rec;
+    if (r.noiseDb > -50.0f) rec.add (U ("Ruido de fondo alto (") + juce::String (juce::roundToInt (r.noiseDb)) + U (" dBFS): graba en un lugar m\xc3\xa1s silencioso."));
+    if (std::abs (r.inGain) > 2.0f)
+        rec.add ((r.inGain > 0 ? U ("Subir") : U ("Bajar")) + U (" la entrada ") + juce::String (std::abs (r.inGain), 1) + U (" dB (nivel ideal ~ -20 dBFS)."));
+    r.xComp = r.dynRange > 14.0f ? 65.0f : r.dynRange > 8.0f ? 50.0f : 35.0f;
+    rec.add (U ("DYNAMICS: COMP al ") + juce::String ((int) r.xComp) + U (" % (din\xc3\xa1mica ") + r.dynLabel.toLowerCase() + ").");
+    r.xDeess = r.sibLabel == "Alta" ? 60.0f : r.sibLabel == "Moderada" ? 35.0f : 0.0f;
+    if (r.xDeess > 0.0f) rec.add (U ("DE-ESS al ") + juce::String ((int) r.xDeess) + U (" % (sibilancia ") + r.sibLabel.toLowerCase() + U (" en ") + hz (r.sibHz) + ").");
+    if (r.cutResonance && r.resonanceHz >= 250.0f && r.resonanceHz <= 2500.0f)
+    {
+        r.xMid = -juce::jlimit (10.0f, 30.0f, r.resonanceDb * 8.0f);
+        rec.add (U ("TONE: MID ") + juce::String ((int) r.xMid) + U (" % (resonancia en ") + hz (r.resonanceHz) + ").");
+    }
+    r.xHigh = r.presenceLabel == "Poca" ? 30.0f : r.presenceLabel == "Mucha" ? -15.0f : 0.0f;
+    if (r.xHigh != 0.0f) rec.add (U ("TONE: HIGH ") + (r.xHigh > 0 ? "+" : "") + juce::String ((int) r.xHigh) + U (" % (") + (r.xHigh > 0 ? U ("poca") : U ("mucha")) + U (" presencia)."));
+    r.xLc = r.lowLabel != "Correctos" ? r.lowCut : 0.0f;
+    if (r.xLc > 0.0f) rec.add (U ("TONE: Low Cut en ") + juce::String ((int) r.xLc) + U (" Hz (graves de m\xc3\xa1s para un ") + r.registro.toLowerCase() + ").");
+    r.recommendations = rec;
+   #endif
+    return r;
+}
+
 void TopVocalChainProcessor::applyReport (const tvc::VoiceAnalysis::Report& r)
 {
     if (! r.valid) return;
@@ -497,6 +527,17 @@ void TopVocalChainProcessor::applyReport (const tvc::VoiceAnalysis::Report& r)
     {
         if (auto* prm = apvts.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (prm->getNormalisableRange().snapToLegalValue (v)));
     };
+   #if TVC_V3
+    // Galaxy: entrada + DYNAMICS (COMP, DE-ESS) + TONE (MID, HIGH, Low Cut); enciende los dos modulos
+    set ("in_gain", r.inGain);
+    set ("x_comp", r.xComp);
+    if (r.xDeess > 0.0f) set ("x_deess", std::max (r.xDeess, p ("x_deess")));
+    if (r.xMid != 0.0f) set ("x_mid", r.xMid);
+    if (r.xHigh != 0.0f) set ("x_high", r.xHigh);
+    if (r.xLc > 0.0f) set ("x_lc", r.xLc);
+    set ("comp_on", 1.0f); set ("eq_on", 1.0f);
+    return;
+   #endif
     set ("in_gain", r.inGain);
     if (r.cutResonance) { set ("eq_mid_freq", r.midFreq); set ("eq_mid_gain", r.midGain); set ("eq_mid_q", r.midQ); }
     set ("eq_pres_gain", r.presGain);
@@ -912,6 +953,24 @@ void TopVocalChainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     {
         for (int i = 0; i < n; ++i) monoBuffer[i] = R ? 0.5f * (L[i] + R[i]) : L[i];
         analysis.push (monoBuffer.get(), n);
+       #if TVC_V3
+        // Galaxy no tiene afinador: la IA necesita su propio detector de tono para saber cuanto se canta
+        detector.setThreshold (0.12f);
+        for (int i = 0; i < n; ++i)
+        {
+            ++samplesSinceEstimate;
+            if (detector.push (monoBuffer[i]))
+            {
+                const double secs = samplesSinceEstimate / sr;
+                samplesSinceEstimate = 0;
+                if (detector.isVoiced())
+                {
+                    const float hz = detector.getFrequency();
+                    analysis.addPitch (69.0f + 12.0f * std::log2 (hz / 440.0f), hz, secs, detector.getConfidence());
+                }
+            }
+        }
+       #endif
     }
 
     // --- Ganancia de entrada (+ ajuste IA de gain staging)

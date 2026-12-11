@@ -33,6 +33,8 @@ public:
         float inGain = 0.0f, lowCut = 80.0f, midFreq = 1000.0f, midGain = 0.0f, midQ = 1.0f,
               presGain = 2.0f, compThr = -18.0f, compRatio = 4.0f;
         bool cutResonance = false;
+        // Top Vocal Galaxy: valores para sus modulos DYNAMICS y TONE (en %, y Low Cut en Hz; 0 = no tocar)
+        float xComp = 50.0f, xDeess = 0.0f, xHigh = 0.0f, xMid = 0.0f, xLc = 0.0f;
     };
 
     void prepare (double sampleRate)
