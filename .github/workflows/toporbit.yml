@@ -1,0 +1,18 @@
+# Top Orbit: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Orbit
+
+on:
+  push:
+    branches: [ main, toporbit ]
+    paths:
+      - 'TopOrbit/**'
+      - 'tests/TopOrbitTest.cpp'
+      - '.github/workflows/toporbit.yml'
+  workflow_dispatch:
+
+jobs:
+  toporbit:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopOrbit
+      product: Top Orbit

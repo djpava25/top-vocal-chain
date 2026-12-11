@@ -624,6 +624,37 @@ target_link_libraries(TopExpansion
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP ORBIT: imagen estereo multibanda (ancho por banda, expansor de mono, radar) con diseno espacial
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopOrbit
+    VERSION                     1.0.0
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.toporbit"
+    PRODUCT_NAME                "Top Orbit"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Torb
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Spatial
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopOrbit PRIVATE
+    TopOrbit/Source/TopOrbitProcessor.cpp
+    TopOrbit/Source/TopOrbitEditor.cpp
+)
+target_include_directories(TopOrbit PRIVATE TopOrbit/Source)
+target_compile_definitions(TopOrbit PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopOrbit
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # TOP METER: medidor de sonoridad LUFS, True Peak, VU, goniometro y espectro
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopMeter
@@ -1352,6 +1383,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopExpansionTest PRIVATE TopExpansion/Source)
     target_compile_definitions(TopExpansionTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Expansion")
     target_link_libraries(TopExpansionTest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopOrbitTest PRODUCT_NAME "TopOrbitTest")
+    target_sources(TopOrbitTest PRIVATE tests/TopOrbitTest.cpp TopOrbit/Source/TopOrbitProcessor.cpp TopOrbit/Source/TopOrbitEditor.cpp)
+    target_include_directories(TopOrbitTest PRIVATE TopOrbit/Source)
+    target_compile_definitions(TopOrbitTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Orbit")
+    target_link_libraries(TopOrbitTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopMeterTest PRODUCT_NAME "TopMeterTest")
     target_sources(TopMeterTest PRIVATE tests/TopMeterTest.cpp TopMeter/Source/TopMeterProcessor.cpp TopMeter/Source/TopMeterEditor.cpp)
     target_include_directories(TopMeterTest PRIVATE Source TopMeter/Source)

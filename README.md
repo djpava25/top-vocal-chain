@@ -1,6 +1,6 @@
 # Top Vocal Chain + Top Tune + Top Summing
 
-Este repositorio contiene **treinta y nueve plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check**, **Top Supernova** y **Top Expansion**.
+Este repositorio contiene **cuarenta plugins** (VST3 para Windows y macOS, + AU en macOS): **Top Vocal Chain**, **Top Vocal Chain V2**, **Top Vocal Galaxy** (antes Top Vocal Chain V3), **Top Tune**, **Top Tune 2**, **Top Summing**, **Top Strip 737**, **Top Strip 737 V2**, **Top Strip 737 V3**, **Top Drums**, **Top Blue Comp**, **Top Choir**, **Top Voice MIDI**, **Top Note Editor**, **Top Smooth**, **Top Master**, **Top Rack**, **Top Console B**, **Top Console E**, **Top Meter**, **Top Mini CH**, **Top Mic Collection**, **Top Locker**, **Top EQ-1A**, **Top 73**, **Top 73 V2**, **Top VoxStrips** (antes 6961P), **Top 3A**, **Top 76**, **Top Spectra EQ**, **Top Furia**, **Top Taller**, **Top Bus Bot**, **Top Vox Bot**, **Top Multibanda**, **Top Vox Prime**, **Top Mix Check**, **Top Supernova**, **Top Expansion** y **Top Orbit**.
 
 ---
 
@@ -542,6 +542,28 @@ Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial pro
 | **Tres bandas** | Graves, medios y agudos por separado (cruces en 240 Hz y 2.4 kHz) |
 | **Salida** | Volumen final (-12 a 0 dB) |
 | **Encendido** | Apagado = señal original, para comparar |
+
+## Top Orbit
+
+Imagen estéreo multibanda (VST3 Windows/macOS + AU en macOS) con diseño espacial propio: un mapa de órbitas muestra lo ancho que suena cada frecuencia como una nebulosa, y un radar (vectorscopio) muestra la salida.
+
+- Todo trabaja en Medio/Lados. El ancho solo cambia los Lados, así que la suma en mono queda igual.
+- Hasta 4 bandas con cortes Linkwitz-Riley de 4.º orden; las bandas se compensan en fase y con ancho 0 suman plano.
+- Sin latencia.
+
+| Control | Qué hace |
+|---|---|
+| **Bandas 1 a 4** | Cuántas bandas usar. Los cortes se arrastran en el mapa (doble clic = valor inicial) |
+| **Ancho** (por banda) | -100 = mono, 0 = como entra, +100 = el doble de lados. Rueda del ratón sobre el mapa también lo cambia |
+| **Activa / Solo** | Apagar una banda la deja pasar sin cambios; Solo escucha solo esa banda (o varias) |
+| **Unir bandas** | Al mover el ancho de una banda, las demás se mueven lo mismo |
+| **Expansor de mono** | Crea estéreo en fuentes mono o estrechas sin cambiar la suma en mono. **Cometa**: copia retrasada (11 ms) del centro a los lados. **Nebulosa**: gira la fase del centro distinto en cada frecuencia, más natural y respeta los golpes. **Cantidad** 0 a 100 % |
+| **Gravedad** | Todo lo que está por debajo de la frecuencia elegida (40 a 400 Hz) queda en mono |
+| **Radar** | Vectorscopio en tres vistas: **Puntos**, **Rayos** (hacia dónde va la energía) y **Lissajous**; barra de correlación (+1 a -1) y balance L/R |
+| **Salida** | Volumen final (-12 a +12 dB) |
+| **Encendido** | Apagado = señal original, para comparar |
+
+Presets: Voz principal centrada, Coros envolventes, Master ancho y seguro, Graves en mono, Pad gigante, Mono a estéreo (Nebulosa), Guitarra doblada (Cometa), Brillo abierto, Estrechar agudos, Batería con aire y Revisar en mono.
 
 ---
 
