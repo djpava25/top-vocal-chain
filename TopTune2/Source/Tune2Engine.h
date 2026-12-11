@@ -191,7 +191,9 @@ public:
             // Two semitones in 16 ms marks a new pitch epoch. Follow the
             // aligned articulation while pulse marks settle on the new period.
             constexpr float jumpRatio = 1.122462f;
-            const bool jump = before > 0 && after > 0
+            // Keep scale correction engaged while crossing a forbidden note.
+            const bool jump = std::abs (valueAt (dr, ringC)) < 0.45f
+                           && before > 0 && after > 0
                            && std::max (before, after) > jumpRatio * std::min (before, after);
             // Do not re-grain a pitch already at its destination. Hysteresis
             // prevents blend chatter on the edge of the one-cent region.
