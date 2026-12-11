@@ -1,0 +1,18 @@
+# Top Expansion: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Expansion
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'TopExpansion/**'
+      - 'tests/TopExpansionTest.cpp'
+      - '.github/workflows/topexpansion.yml'
+  workflow_dispatch:
+
+jobs:
+  topexpansion:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopExpansion
+      product: Top Expansion
