@@ -506,14 +506,14 @@ public:
     EclipseMap map;
     ClarityRing ring;
     Knob amount, target, depth, attack, release, sides, low, high, smooth, sens, out;
-    Pill power { "Encendido" }, delta { "Escuchar lo que se quita" }, tabLocal { "IA local", false }, tabClaude { "Claude", false };
-    Action apply { "Aplicar sugerencias" }, renew { U ("Nuevo an\xc3\xa1lisis") }, ask { "Preguntar a Claude" }, key { "Clave API" };
+    Pill power { "Encendido" }, delta { "Escuchar lo que se quita" };
+    Action apply { "Aplicar sugerencias" }, renew { U ("Nuevo an\xc3\xa1lisis") };
     std::unique_ptr<APVTS::ButtonAttachment> powAtt, deltaAtt;
     juce::ComboBox presets, genreBox;
     std::unique_ptr<APVTS::ComboBoxAttachment> genreAtt;
     juce::TextEditor tipsBox;
     ecl::Advice advice;
-    int tab = 0, adviceTimer = 0;
+    int adviceTimer = 0;
     juce::String shownText;
     const juce::Rectangle<float> mapR { 20, 70, 700, 300 }, nowR { 20, 378, 700, 40 }, knobsR { 20, 426, 700, 158 },
                                  footR { 20, 592, 700, 72 }, copR { 732, 70, 328, 594 };
@@ -547,30 +547,18 @@ public:
         for (juce::Component* c : { (juce::Component*) &amount, (juce::Component*) &target, (juce::Component*) &depth, (juce::Component*) &attack,
                                     (juce::Component*) &release, (juce::Component*) &sides, (juce::Component*) &low, (juce::Component*) &high,
                                     (juce::Component*) &smooth, (juce::Component*) &sens, (juce::Component*) &out, (juce::Component*) &power,
-                                    (juce::Component*) &delta, (juce::Component*) &tabLocal, (juce::Component*) &tabClaude, (juce::Component*) &apply,
-                                    (juce::Component*) &renew, (juce::Component*) &ask, (juce::Component*) &key })
+                                    (juce::Component*) &delta, (juce::Component*) &apply, (juce::Component*) &renew })
             addAndMakeVisible (c);
         power.acc = C::sun; delta.acc = C::rose;
-        tabLocal.lamp = tabClaude.lamp = false; tabLocal.acc = C::sun; tabClaude.acc = C::corona;
         apply.primary = true;
         power.setTooltip (U ("Apagado = beat original (con el mismo retraso, para comparar sin saltos)."));
         delta.setTooltip (U ("Escucha solo lo que se le quita al beat. Si oyes la melod\xc3\xad" "a clara, est\xc3\xa1s quitando demasiado."));
         powAtt = std::make_unique<APVTS::ButtonAttachment> (p.apvts, "power", power);
         deltaAtt = std::make_unique<APVTS::ButtonAttachment> (p.apvts, "delta", delta);
-        tabLocal.onClick = [this] { setTab (0); };
-        tabClaude.onClick = [this] { setTab (1); };
         apply.setTooltip (U ("Pone en el plugin los ajustes que propone el Copiloto."));
         renew.setTooltip (U ("Borra lo escuchado y empieza a escuchar de nuevo (por ejemplo, en otra parte de la canci\xc3\xb3n)."));
-        ask.setTooltip (U ("Env\xc3\xad" "a el an\xc3\xa1lisis a Claude por internet y te devuelve consejos (necesita tu clave de API de Anthropic)."));
-        key.setTooltip (U ("Pega tu clave de API de Anthropic (console.anthropic.com). Se guarda solo en este ordenador."));
-        apply.onClick = [this]
-        {
-            if (tab == 0) proc.applySettings (advice.settings);
-            else proc.applySettings (proc.getClaudeSettings());
-        };
+        apply.onClick = [this] { proc.applySettings (advice.settings); };
         renew.onClick = [this] { proc.resetAnalysis(); adviceTimer = 0; };
-        ask.onClick = [this] { proc.askClaude(); };
-        key.onClick = [this] { askForKey(); };
 
         for (int i = 0; i < p.getNumPrograms(); ++i) presets.addItem (p.getProgramName (i), i + 1);
         presets.setSelectedId (p.getCurrentProgram() + 1, juce::dontSendNotification);
@@ -587,57 +575,22 @@ public:
         tipsBox.setFont (sans (13.5f)); tipsBox.setIndents (2, 2);
         addAndMakeVisible (tipsBox);
         setSize (W, H);
-        setTab (0);
         refreshAdvice();
-    }
-
-    void setTab (int t)
-    {
-        tab = t;
-        tabLocal.setToggleState (tab == 0, juce::dontSendNotification);
-        tabClaude.setToggleState (tab == 1, juce::dontSendNotification);
-        ask.setVisible (tab == 1); key.setVisible (tab == 1); renew.setVisible (tab == 0);
-        updateText();
-    }
-
-    void askForKey()
-    {
-        auto* w = new juce::AlertWindow (U ("Clave de API de Anthropic"),
-                                         U ("Crea una clave en console.anthropic.com (se paga aparte, por uso) y p\xc3\xa9gala aqu\xc3\xad.\nSe guarda solo en este ordenador."),
-                                         juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("key", TopEclipseProcessor::loadApiKey(), "sk-ant-...", true);
-        w->addButton ("Guardar", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        w->addButton ("Cancelar", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([w] (int r)
-        {
-            if (r == 1) TopEclipseProcessor::saveApiKey (w->getTextEditorContents ("key"));
-        }), true);
     }
 
     void refreshAdvice() { advice = proc.localAdvice(); updateText(); }
 
     juce::String currentText() const
     {
-        if (tab == 0)
-        {
-            juce::String t;
-            for (auto& s : advice.tips) t << U ("\xe2\x80\xa2 ") << s << "\n\n";
-            return t.trimEnd();
-        }
-        switch (proc.askState.load())
-        {
-            case TopEclipseProcessor::AskState::running: return U ("Pensando... (Claude est\xc3\xa1 revisando el an\xc3\xa1lisis)");
-            case TopEclipseProcessor::AskState::idle:
-                return U ("Opcional: pulsa Clave API una vez y luego Preguntar a Claude. Claude recibe el an\xc3\xa1lisis del Copiloto (no el audio) "
-                          "y te devuelve consejos para la mezcla y ajustes que puedes aplicar.");
-            default: return proc.getClaudeText();
-        }
+        juce::String t;
+        for (auto& s : advice.tips) t << U ("\xe2\x80\xa2 ") << s << "\n\n";
+        return t.trimEnd();
     }
     void updateText()
     {
         const auto t = currentText();
         if (t != shownText) { shownText = t; tipsBox.setText (t, false); }
-        apply.setEnabled (tab == 0 ? ! advice.settings.empty() : ! proc.getClaudeSettings().empty());
+        apply.setEnabled (! advice.settings.empty());
     }
 
     void resized() override
@@ -655,15 +608,11 @@ public:
         out.setBounds ((int) footR.getRight() - 150, (int) footR.getY() + 6, 144, 60);
         // copiloto
         const int cx = (int) copR.getX(), cy = (int) copR.getY(), cw = (int) copR.getWidth();
-        tabLocal.setBounds (cx + cw - 172, cy + 10, 78, 26);
-        tabClaude.setBounds (cx + cw - 90, cy + 10, 78, 26);
         ring.setBounds (cx + 14, cy + 44, 150, 150);
         genreBox.setBounds (cx + 16, cy + 228, cw - 32, 30);
         tipsBox.setBounds (cx + 14, cy + 292, cw - 28, 226);
         apply.setBounds (cx + 14, cy + 530, cw - 28, 28);
         renew.setBounds (cx + 14, cy + 562, cw - 28, 24);
-        ask.setBounds (cx + 14, cy + 562, (cw - 34) / 2 + 30, 24);
-        key.setBounds (cx + 14 + (cw - 34) / 2 + 36, cy + 562, (cw - 34) / 2 - 30, 24);
     }
 
     void tick()
@@ -740,6 +689,15 @@ public:
         g.setColour (juce::Colours::white); g.fillPath (star);
         g.setFont (sans (15.0f, true)); g.setColour (C::text);
         g.drawText ("Copiloto IA", juce::Rectangle<float> (x + 38, y + 12, 120, 22), juce::Justification::left, false);
+        // sello: la IA vive dentro del plugin
+        {
+            const auto badge = juce::Rectangle<float> (x + w - 150, y + 13, 136, 22);
+            g.setColour (C::mint.withAlpha (0.10f)); g.fillRoundedRectangle (badge, 11.0f);
+            g.setColour (C::mint.withAlpha (0.55f)); g.drawRoundedRectangle (badge, 11.0f, 1.0f);
+            g.setColour (C::mint); g.fillEllipse (badge.getX() + 9, badge.getCentreY() - 3, 6, 6);
+            g.setFont (sans (11.0f, true)); g.setColour (C::mint.brighter (0.3f));
+            g.drawText (U ("Propia \xe2\x80\xa2 sin internet"), badge.withTrimmedLeft (20), juce::Justification::centredLeft, false);
+        }
         // claridad
         g.setFont (sans (13.0f, true)); g.setColour (C::text);
         g.drawText ("Claridad de la voz", juce::Rectangle<float> (x + 172, y + 62, w - 184, 18), juce::Justification::left, false);
@@ -765,8 +723,7 @@ public:
         g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (bar, 2.0f);
         g.setColour ((prog >= 1.0f ? C::mint : C::sun).withAlpha (0.85f)); g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * prog), 2.0f);
         g.setFont (sans (11.5f)); g.setColour (C::dim);
-        juce::String st = tab == 1 ? U ("Consejos de Claude (por internet, opcional)")
-                        : (prog < 1.0f ? U ("Escuchando la voz: ") + juce::String (juce::roundToInt (snap.voiceSec)) + U (" de 8 s")
+        juce::String st = (prog < 1.0f ? U ("Escuchando la voz: ") + juce::String (juce::roundToInt (snap.voiceSec)) + U (" de 8 s")
                                        : U ("Escuch\xc3\xa9 ") + juce::String (juce::roundToInt (snap.voiceSec)) + U (" s de voz \xe2\x80\xa2 ") + advice.summary);
         g.drawFittedText (st, juce::Rectangle<int> ((int) x + 16, (int) y + 276, (int) w - 32, 14), juce::Justification::left, 1);
     }

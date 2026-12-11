@@ -1,6 +1,6 @@
 // Pruebas de Top Eclipse: reconstruccion exacta (latencia informada), corte solo donde la voz choca y solo
 // mientras se canta, "solo lo necesario", rango Desde/Hasta, Lados, Delta, limite de Profundidad, indice de
-// claridad, Copiloto IA (zonas en palabras y ajustes), respuesta de Claude, presets, estado e interfaz.
+// claridad, Copiloto IA (zonas en palabras y ajustes), presets, estado e interfaz.
 // Modo --snapshot <png>: dibuja la interfaz con un beat y una voz de prueba.
 #include "TopEclipseProcessor.h"
 #include "TopEclipseEditor.h"
@@ -247,21 +247,6 @@ int main (int argc, char** argv)
         run (*p, s);
         auto adv = p->localAdvice();
         report ("Sin voz en el sidechain: el Copiloto lo avisa", ! p->sidechainActive() && adv.tips.size() == 1 && adv.tips[0].contains ("Sidechain to this track"), adv.summary);
-    }
-    // 13) respuesta de Claude
-    {
-        juce::String text; std::map<juce::String, float> st;
-        const juce::String body = R"({"content":[{"type":"text","text":"```json\n{\"consejos\":[\"Baja el 808 2 dB\",\"Sube Claridad\"],\"ajustes\":{\"target\":6,\"depth\":40,\"release\":120}}\n```"}]})";
-        const bool ok = TopEclipseProcessor::parseClaudeReply (body, text, st);
-        report ("Claude: lee consejos y ajustes (con limites)", ok && text.contains ("808") && st["target"] == 6.0f && st["depth"] == 24.0f && st["release"] == 120.0f, juce::String ((int) st.size()) + " ajustes");
-        juce::String t2; std::map<juce::String, float> s2;
-        const bool bad = TopEclipseProcessor::parseClaudeReply (R"({"type":"error","error":{"message":"invalid x-api-key"}})", t2, s2);
-        report ("Claude: error de la API se muestra", ! bad && t2.contains ("invalid"), t2);
-        auto p = make ({});
-        Sig s { beat, beat, vox }; run (*p, s);
-        const auto req = juce::JSON::parse (p->buildClaudeRequest (p->localAdvice()));
-        report ("Claude: pedido con modelo, sistema y mensaje", req.getProperty ("model", {}).toString().startsWith ("claude-") && req.getProperty ("messages", {}).size() == 1
-                && req.getProperty ("messages", {})[0].getProperty ("content", {}).toString().contains ("Hz"), req.getProperty ("model", {}).toString());
     }
     // 14) presets y estado
     {

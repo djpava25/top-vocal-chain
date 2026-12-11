@@ -64,7 +64,7 @@ TopEclipseProcessor::TopEclipseProcessor()
     engine.prepare (48000.0);
 }
 
-TopEclipseProcessor::~TopEclipseProcessor() { pool.removeAllJobs (true, 35000); }
+TopEclipseProcessor::~TopEclipseProcessor() = default;
 
 bool TopEclipseProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
@@ -169,133 +169,6 @@ void TopEclipseProcessor::applySettings (const std::map<juce::String, float>& s)
             rp->endChangeGesture();
         }
 }
-
-static juce::File settingsFile()
-{
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-               .getChildFile ("Top Vocal Chain").getChildFile ("TopEclipse.settings");
-}
-
-juce::String TopEclipseProcessor::loadApiKey()
-{
-    if (auto xml = juce::XmlDocument::parse (settingsFile())) return xml->getStringAttribute ("apiKey");
-    return {};
-}
-
-void TopEclipseProcessor::saveApiKey (const juce::String& key)
-{
-    auto f = settingsFile();
-    f.getParentDirectory().createDirectory();
-    juce::XmlElement x ("TopEclipseSettings");
-    x.setAttribute ("apiKey", key.trim());
-    x.writeTo (f);
-}
-
-juce::String TopEclipseProcessor::buildClaudeRequest (const ecl::Advice& a)
-{
-    const auto s = ecl::Snapshot::from (engine);
-    juce::DynamicObject::Ptr cur = new juce::DynamicObject();
-    for (auto* id : { "amount", "target", "depth", "attack", "release", "low", "high", "sides", "smooth", "sens", "out" })
-        cur->setProperty (id, p (id));
-
-    String info;
-    info << U ("G\xc3\xa9nero: ") << ecl::genreNames()[genre()] << "\n";
-    info << "Segundos de voz analizados: " << String (s.voiceSec, 1) << U ("; s\xc3\xadlabas por segundo: ") << String (s.onsetsPerSec, 1) << "\n";
-    info << "Indice de claridad de la voz (0-100) sin el plugin: " << String (s.clarBefore, 0) << "; con el plugin: " << String (s.clarAfter, 0) << "\n";
-    info << "Zonas donde el beat tapa la voz (frecuencia, instrumento probable, % del tiempo que se canta, dB que falta):\n";
-    for (auto& z : a.zones)
-        info << "- " << ecl::hzWords (z.hz) << ", " << z.who << ", " << String (z.pct, 0) << " %, " << String (z.deficit, 1) << " dB\n";
-    if (a.zones.empty()) info << "- ninguna zona importante\n";
-    info << "Voz menos beat por banda (dB, promedio cuando se canta): ";
-    for (int b = 0; b < ecl::numBands; b += 3) info << ecl::hzWords (s.centre[(size_t) b]) << "=" << String (s.snr[(size_t) b], 0) << "; ";
-    info << "\nAjustes actuales del plugin (JSON): " << juce::JSON::toString (juce::var (cur.get()), true) << "\n";
-
-    const String system = U (
-        "Eres un ingeniero de mezcla experto en m\xc3\xbasica latina (reguet\xc3\xb3n, dembow, bachata, trap latino, salsa). "
-        "Ayudas a un productor que usa Top Eclipse en la pista del beat: el plugin escucha la voz por sidechain y baja en el beat "
-        "solo las frecuencias que tapan la voz, solo mientras se canta. Responde en espa\xc3\xb1ol, muy sencillo, con 3 a 6 consejos cortos "
-        "(qu\xc3\xa9 instrumento choca, qu\xc3\xa9 cambiar en el plugin y qu\xc3\xa9 cambiar en la mezcla). "
-        "Par\xc3\xa1metros v\xc3\xa1lidos y rangos: amount 0..100 (Espacio, %), target 0..12 (Claridad: dB que la voz debe quedar sobre el beat), "
-        "depth 0..24 (corte m\xc3\xa1ximo en dB), attack 1..50 ms, release 20..800 ms, low 20..1000 Hz y high 1000..20000 Hz (rango donde act\xc3\xba" "a), "
-        "sides 0..100 (cu\xc3\xa1nto corte reciben los lados del beat), smooth 0..100 (suavidad entre bandas), sens -70..-20 dBFS (nivel m\xc3\xadnimo de voz), out -12..12 dB. "
-        "Devuelve SOLO un JSON con esta forma: {\"consejos\": [\"...\"], \"ajustes\": {\"id\": valor}}. En 'ajustes' pon solo lo que conviene cambiar.");
-
-    juce::DynamicObject::Ptr msg = new juce::DynamicObject();
-    msg->setProperty ("role", "user");
-    msg->setProperty ("content", info + U ("\xc2\xbfQu\xc3\xa9 me recomiendas para que la voz se entienda mejor sobre este beat?"));
-    juce::DynamicObject::Ptr body = new juce::DynamicObject();
-    body->setProperty ("model", "claude-sonnet-5-5");
-    body->setProperty ("max_tokens", 1024);
-    body->setProperty ("system", system);
-    body->setProperty ("messages", juce::Array<juce::var> { juce::var (msg.get()) });
-    return juce::JSON::toString (juce::var (body.get()), true);
-}
-
-bool TopEclipseProcessor::parseClaudeReply (const juce::String& body, juce::String& text, std::map<juce::String, float>& settings)
-{
-    const auto v = juce::JSON::parse (body);
-    String reply;
-    if (auto* content = v.getProperty ("content", {}).getArray())
-        for (auto& block : *content)
-            if (block.getProperty ("type", {}).toString() == "text") reply << block.getProperty ("text", {}).toString();
-    if (reply.isEmpty())
-    {
-        const auto err = v.getProperty ("error", {}).getProperty ("message", {}).toString();
-        text = err.isNotEmpty() ? "Error de la API: " + err : String (U ("Respuesta vac\xc3\xad" "a de la API."));
-        return false;
-    }
-    const int a = reply.indexOfChar ('{'), b = reply.lastIndexOfChar ('}');
-    const auto j = (a >= 0 && b > a) ? juce::JSON::parse (reply.substring (a, b + 1)) : juce::var();
-    juce::StringArray tips;
-    if (auto* arr = j.getProperty ("consejos", {}).getArray())
-        for (auto& t : *arr) tips.add (t.toString());
-    if (auto* obj = j.getProperty ("ajustes", {}).getDynamicObject())
-        for (auto& pr : obj->getProperties())
-            if (pr.value.isDouble() || pr.value.isInt() || pr.value.isInt64())
-                settings[pr.name.toString()] = ecl::clampSetting (pr.name.toString(), (float) (double) pr.value);
-    text = tips.isEmpty() ? reply.trim() : "- " + tips.joinIntoString ("\n- ");
-    return true;
-}
-
-void TopEclipseProcessor::askClaude()
-{
-    if (askState.load() == AskState::running) return;
-    const auto key = loadApiKey();
-    if (key.isEmpty())
-    {
-        const juce::ScopedLock sl (claudeLock);
-        claudeText = U ("Falta tu clave de API. Pulsa Clave API y pega la clave que creaste en console.anthropic.com.");
-        claudeSettings.clear();
-        askState.store (AskState::error);
-        return;
-    }
-    const auto request = buildClaudeRequest (localAdvice());
-    askState.store (AskState::running);
-    pool.addJob ([this, key, request]
-    {
-        int status = 0;
-        const String headers = "x-api-key: " + key + "\r\nanthropic-version: 2023-06-01\r\ncontent-type: application/json";
-        auto url = juce::URL ("https://api.anthropic.com/v1/messages").withPOSTData (request);
-        auto stream = url.createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inPostData)
-                                                 .withExtraHeaders (headers)
-                                                 .withConnectionTimeoutMs (30000)
-                                                 .withStatusCode (&status));
-        String text; std::map<juce::String, float> settings;
-        bool ok = false;
-        if (stream == nullptr) text = U ("No se pudo conectar con Claude. Revisa tu internet.");
-        else
-        {
-            ok = parseClaudeReply (stream->readEntireStreamAsString(), text, settings);
-            if (status == 401) { ok = false; text = U ("La clave de API no es v\xc3\xa1lida. Pulsa Clave API y vuelve a pegarla."); }
-        }
-        const juce::ScopedLock sl (claudeLock);
-        claudeText = text; claudeSettings = settings;
-        askState.store (ok ? AskState::done : AskState::error);
-    });
-}
-
-juce::String TopEclipseProcessor::getClaudeText() { const juce::ScopedLock sl (claudeLock); return claudeText; }
-std::map<juce::String, float> TopEclipseProcessor::getClaudeSettings() { const juce::ScopedLock sl (claudeLock); return claudeSettings; }
 
 //==============================================================================
 int TopEclipseProcessor::getNumPrograms() { return (int) presets().size(); }

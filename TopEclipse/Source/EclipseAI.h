@@ -234,7 +234,7 @@ inline Advice advise (const Snapshot& s, int genre, bool sidechainOk)
     return a;
 }
 
-// Ajustes seguros: limita lo que venga de la IA (local o Claude) al rango de cada control
+// Ajustes seguros: limita lo que venga de la IA (Copiloto o presets) al rango de cada control
 inline float clampSetting (const juce::String& id, float v)
 {
     if (id == "amount" || id == "sides" || id == "smooth") return juce::jlimit (0.0f, 100.0f, v);

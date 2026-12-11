@@ -7,7 +7,7 @@
 
 //==============================================================================
 // TOP ECLIPSE: espacio para la voz. Va en la pista del BEAT; la VOZ entra por el sidechain.
-// Baja en el beat solo lo que tapa la voz, solo mientras se canta. Copiloto IA local + Claude opcional.
+// Baja en el beat solo lo que tapa la voz, solo mientras se canta. Copiloto IA propio, dentro del plugin (sin internet).
 class TopEclipseProcessor : public juce::AudioProcessor
 {
 public:
@@ -48,17 +48,6 @@ public:
     void resetAnalysis() { engine.resetStats.store (true); }
     bool sidechainActive() const { return scSeen.load() > 0; }          // llega voz por el sidechain
 
-    // Claude online (opcional): clave de API de Anthropic guardada solo en este ordenador
-    enum class AskState { idle, running, done, error };
-    std::atomic<AskState> askState { AskState::idle };
-    void askClaude();
-    juce::String getClaudeText();
-    std::map<juce::String, float> getClaudeSettings();
-    static juce::String loadApiKey();
-    static void saveApiKey (const juce::String&);
-    juce::String buildClaudeRequest (const ecl::Advice&);               // JSON del pedido (publico para las pruebas)
-    static bool parseClaudeReply (const juce::String& body, juce::String& text, std::map<juce::String, float>& settings);
-
     ecl::Engine engine;
     std::atomic<float> outDb { -90.0f }, inDb { -90.0f };
 
@@ -74,10 +63,6 @@ private:
     int currentProgram = 0;
     std::atomic<int> scSeen { 0 };       // bloques que quedan "con voz vista" (se renueva al llegar senal)
     juce::LinearSmoothedValue<float> outGain;
-    juce::ThreadPool pool { 1 };
-    juce::CriticalSection claudeLock;
-    juce::String claudeText;
-    std::map<juce::String, float> claudeSettings;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopEclipseProcessor)
 };

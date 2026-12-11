@@ -554,8 +554,7 @@ Abre espacio para la voz en el beat (VST3 Windows/macOS + AU en macOS). Se pone 
 - Latencia fija (2048 muestras a 44,1/48 kHz), avisada al DAW para que quede alineado.
 - **Mapa del eclipse**: la voz es una línea dorada, el beat una nebulosa, y los puntos rojos marcan dónde choca. Dice en palabras qué instrumento tapa la voz y en qué frecuencia (por ejemplo "el cuerpo del 808 tapa la voz en 200 Hz").
 - **Índice de claridad** (0 a 100): cuánto se entienden las palabras sobre el beat, sin y con Top Eclipse.
-- **Copiloto IA local**: escucha unos segundos de la canción, nombra los instrumentos que chocan según el género (reguetón, dembow, bachata, trap latino, salsa/merengue, pop, R&B, afrobeat) y propone ajustes que se aplican con un botón.
-- **Claude (opcional)**: con tu propia clave API, le pasa el análisis a Claude para una segunda opinión con ajustes.
+- **Copiloto IA propio** (vive dentro del plugin, sin internet ni clave): escucha unos segundos de la canción, nombra los instrumentos que chocan según el género (reguetón, dembow, bachata, trap latino, salsa/merengue, pop, R&B, afrobeat) y propone ajustes que se aplican con un botón.
 
 | Control | Qué hace |
 |---|---|
