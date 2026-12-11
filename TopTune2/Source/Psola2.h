@@ -25,6 +25,7 @@ public:
         while (size < (int) (L + 3 * G + 16)) size <<= 1;
         inL.assign ((size_t) size, 0.0f); inR.assign ((size_t) size, 0.0f);
         outL.assign ((size_t) size, 0.0f); outR.assign ((size_t) size, 0.0f);
+        weight.assign ((size_t) size, 0.0f);
         mask = size - 1;
         scores.reserve ((size_t) (2 * (int) (G * 0.125) + 8));
         envCoef = (float) (1.0 - std::exp (-1.0 / (0.025 * sr)));
@@ -36,6 +37,7 @@ public:
     {
         std::fill (inL.begin(), inL.end(), 0.0f);  std::fill (inR.begin(), inR.end(), 0.0f);
         std::fill (outL.begin(), outL.end(), 0.0f); std::fill (outR.begin(), outR.end(), 0.0f);
+        std::fill (weight.begin(), weight.end(), 0.0f);
         t = 0; nextSynth = 0.0; mark = 0.0; havePrev = false; haveMeas = false; measT = 0.0;
         pIn = pOut = 0.0f; lvl = 1.0f;
     }
@@ -111,6 +113,7 @@ public:
                 const double tmp = cr * rr - ci * ri; ci = cr * ri + ci * rr; cr = tmp;
                 const double src = mark + (double) k * formant;
                 const size_t o = (size_t) ((c + k) & mask);
+                weight[o] += w;
                 outL[o] += w * read (inL, src);
                 if (stereo) outR[o] += w * read (inR, src);
             }
@@ -118,7 +121,11 @@ public:
         }
 
         const size_t idx = (size_t) (t & mask);
-        float ol = outL[idx], orr = stereo ? outR[idx] : 0.0f;
+        // At a note change, adjacent Hann grains have different lengths and
+        // spacings. Normalize their actual overlap on the synthesis timeline.
+        const float norm = 1.0f / std::max (0.35f, weight[idx]);
+        weight[idx] = 0.0f;
+        float ol = outL[idx] * norm, orr = stereo ? outR[idx] * norm : 0.0f;
         outL[idx] = 0.0f; if (stereo) outR[idx] = 0.0f;
         if (keepLevel)
         {
@@ -161,13 +168,17 @@ private:
         const int range = std::max (1, (int) (T * 0.125));
         const int halfLen = std::max (4, (int) (T * 0.5));
         const int step = halfLen > 64 ? 2 : 1;
+        // Every candidate must inspect real samples, including the fractional
+        // read's right neighbour. Beyond t the ring still holds an older cycle.
+        const int end = std::min (halfLen, (int) std::floor ((double) t - predicted) - range);
+        if (end <= 0) return predicted;
         double sc[3] { -1.0e30, -1.0e30, -1.0e30 };
         double best = -1.0e30; int bestD = 0;
         std::vector<double>& s = scores; s.assign ((size_t) (2 * range + 1), -1.0e30);
         for (int d = -range; d <= range; ++d)
         {
             double num = 0.0, e = 1.0e-9;
-            for (int j = -halfLen; j < halfLen; j += step)
+            for (int j = -halfLen; j < end; j += step)
             {
                 const float a = read (inL, prev + j), b = read (inL, predicted + d + j);
                 num += (double) a * b; e += (double) b * b;
@@ -200,7 +211,7 @@ private:
     double measT = 0.0;
     float pIn = 0.0f, pOut = 0.0f, lvl = 1.0f, envCoef = 0.001f, gainCoef = 0.001f;
     double sr = 44100.0, G = 630.0, L = 1160.0;
-    std::vector<float> inL, inR, outL, outR;
+    std::vector<float> inL, inR, outL, outR, weight;
     mutable std::vector<double> scores;
     long long t = 0, mask = 0;
     double nextSynth = 0.0, mark = 0.0;

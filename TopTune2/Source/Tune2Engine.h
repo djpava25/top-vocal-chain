@@ -91,6 +91,7 @@ public:
     void prepare (double sampleRate, bool direct, bool stabiliser)
     {
         sr = sampleRate; directMode = direct; stabOn = stabiliser && ! direct;
+        transitionRadius = (int) std::ceil (sr * 0.008);
         blendStep = (float) (1.0 / std::max (1.0, sr * 0.004));
         det.setHopDivision (16);
         det.setThreshold (0.15f);
@@ -135,7 +136,7 @@ public:
         now = 0; recCount = 0; ctrlIdx = 0; lastCtrlT = -1; lastVal = 0.0f; lastPer = 0.0f;
         corr = 0.0; held = -1; hold = 0.0; susU = 0.0; kick = 0.0; passing = false;
         voiced = prevRecVoiced = false; voicedRun = unvoicedRun = octaveRun = 0; lastM = 0.0f; voicedSince = 0;
-        lfoA = 0.0; lfoB = 0.37; histTick = 0.0; tunedBlend = 0.0f;
+        lfoA = 0.0; lfoB = 0.37; histTick = 0.0; tunedBlend = 0.0f; nearUnison = false;
     }
 
     int getLatency() const noexcept { return latency; }
@@ -182,7 +183,20 @@ public:
             }
             // Use the aligned input for aperiodic material. Let voiced grains ring
             // into the transition for four milliseconds to avoid a hard splice.
-            const bool needsTuning = s.amount > 0.0 && valueAt (dr, ringP) > 0.0f;
+            const auto period = valueAt (dr, ringP);
+            const auto end = std::min (dr + transitionRadius, lastCtrlT);
+            const auto before = valueAt (end - 2 * transitionRadius, ringP);
+            const auto after = valueAt (end, ringP);
+            // Two semitones in 16 ms marks a new pitch epoch. Follow the
+            // aligned articulation while pulse marks settle on the new period.
+            constexpr float jumpRatio = 1.122462f;
+            const bool jump = before > 0 && after > 0
+                           && std::max (before, after) > jumpRatio * std::min (before, after);
+            // Do not re-grain a pitch already at its destination. Hysteresis
+            // prevents blend chatter on the edge of the one-cent region.
+            const float displacement = std::abs (valueAt (dr, ringC));
+            nearUnison = displacement < (nearUnison ? 0.012f : 0.005f);
+            const bool needsTuning = s.amount > 0.0 && period > 0.0f && ! jump && ! nearUnison;
             tunedBlend = std::clamp (tunedBlend + (needsTuning ? blendStep : -blendStep), 0.0f, 1.0f);
             if (tunedBlend < 1.0f)
             {
@@ -376,6 +390,8 @@ private:
         }
     }
 
+    bool nearUnison = false;
+    int transitionRadius = 0;
     float tunedBlend = 0.0f, blendStep = 1.0f;
     double sr = 48000.0;
     bool directMode = false, stabOn = false;

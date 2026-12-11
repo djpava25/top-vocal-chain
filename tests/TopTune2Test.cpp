@@ -307,6 +307,24 @@ static void testDirect()
             juce::String (r.latency * 1000.0 / SR, 1) + " ms, nota " + juce::String (fin, 2) + " cents");
 }
 
+// A constant input isolates overlap modulation from the source waveform.
+static void testChangingGrainOverlap()
+{
+    tt2::Psola2 shifter;
+    shifter.configure (70.0, 1.0, true);
+    shifter.prepare (SR);
+    float worst = 0.0f;
+    for (int i = 0; i < 24000; ++i)
+    {
+        const bool high = (i / 2400) % 2 != 0;
+        float l = 0.2f, r = -0.1f;
+        shifter.process (l, r, true, high ? 190.0 : 250.0, high ? 1.08 : 0.95, 1.0);
+        if (i > 4000)
+            worst = std::max (worst, std::max (std::abs (l - 0.2f), std::abs (r + 0.1f)));
+    }
+    report ("Grain overlap at pitch transitions", worst < 0.002f, juce::String (worst, 6));
+}
+
 static void testVocalTracking()
 {
     Voice soft; silence (soft, 0.1); sing (soft, hold (A3, 1.2, 32));
@@ -454,6 +472,7 @@ int main (int argc, char** argv)
     testStabiliser();
     testDirect();
     testVocalTracking();
+    testChangingGrainOverlap();
     testDouble();
     testStateAndUi();
     std::printf ("\n%s (%d fallos)\n", fails == 0 ? "TODAS LAS PRUEBAS PASARON" : "HAY FALLOS", fails);
