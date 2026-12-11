@@ -80,7 +80,7 @@ bool TopTune2Processor::isBusesLayoutSupported (const BusesLayout& layouts) cons
 void TopTune2Processor::rebuildEngine()
 {
     engineDirect = p ("direct") > 0.5f;
-    engineStab = (int) p ("stab") > 0;
+    engineStab = ! engineDirect && (int) p ("stab") > 0;
     engine.prepare (sr, engineDirect, engineStab);
     setLatencySamples (engine.getLatency());
 }
@@ -125,7 +125,8 @@ void TopTune2Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     if (numIn == 1 && numOut > 1) buffer.copyFrom (1, 0, buffer, 0, 0, n);
 
     // Directo y Estabilizador cambian la latencia: se rearma el motor
-    if ((p ("direct") > 0.5f) != engineDirect || ((int) p ("stab") > 0) != engineStab) rebuildEngine();
+    const bool direct = p ("direct") > 0.5f;
+    if (direct != engineDirect || (! direct && (int) p ("stab") > 0) != engineStab) rebuildEngine();
 
     tt2::Settings s;
     s.speedMs = p ("speed");

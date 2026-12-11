@@ -1,19 +1,35 @@
-# Top Tune 2: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
 name: Top Tune 2
-
 on:
   push:
-    branches: [ main ]
+    branches: [ main, personal/toptune2-vocal ]
     paths:
       - 'TopTune2/**'
       - 'tests/TopTune2Test.cpp'
       - 'tests/TopTune2Ref.h'
       - '.github/workflows/toptune2.yml'
   workflow_dispatch:
-
 jobs:
   toptune2:
+    if: github.ref != 'refs/heads/personal/toptune2-vocal'
     uses: ./.github/workflows/plugin-build.yml
     with:
       target: TopTune2
       product: Top Tune 2
+  vocal:
+    if: github.ref == 'refs/heads/personal/toptune2-vocal'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -A x64 -DTVC_BUILD_TESTS=ON
+      - run: cmake --build build --config Release --target TopTune2_VST3 TopTune2Test --parallel 4
+      - name: Run tuning and tracking measurements
+        shell: pwsh
+        run: |
+          $test = Get-ChildItem build -Recurse -Filter TopTune2Test.exe | Select-Object -First 1
+          & $test.FullName
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TopTune2-Vocal-Windows
+          path: build/TopTune2_artefacts/Release/VST3/
+          if-no-files-found: error

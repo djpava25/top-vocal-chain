@@ -307,6 +307,24 @@ static void testDirect()
             juce::String (r.latency * 1000.0 / SR, 1) + " ms, nota " + juce::String (fin, 2) + " cents");
 }
 
+static void testVocalTracking()
+{
+    Voice soft; silence (soft, 0.1); sing (soft, hold (A3, 1.2, 32));
+    for (auto& x : soft.x) x *= 0.014f;
+    std::unique_ptr<TopTune2Processor> p;
+    fresh (p, { { "speed", 20.0f } });
+    const auto quiet = run (*p, soft);
+    const double shift = medianOf (trackCents (quiet.L, soft.f0), 0.4, 1.0);
+    report ("Quiet voiced tail", std::abs (shift + 32) < 2.0, juce::String (shift, 2));
+
+    fresh (p, { { "amount", 0.0f } });
+    const auto dry = run (*p, soft);
+    double peakDiff = 0;
+    for (size_t i = 0; i < soft.x.size(); ++i)
+        peakDiff = std::max (peakDiff, (double) std::abs (dry.L[i] - soft.x[i]));
+    report ("Zero amount preserves aligned source", peakDiff < 1e-6, juce::String (peakDiff, 8));
+}
+
 static double rms (const std::vector<float>& x, double t0, double t1) { double s = 0; long n = 0; for (long i = (long) (t0 * SR); i < (long) (t1 * SR); ++i, ++n) s += (double) x[(size_t) i] * x[(size_t) i]; return std::sqrt (s / std::max (1L, n)); }
 static void testDouble()
 {
@@ -435,6 +453,7 @@ int main (int argc, char** argv)
     testScaleAndSwitching();
     testStabiliser();
     testDirect();
+    testVocalTracking();
     testDouble();
     testStateAndUi();
     std::printf ("\n%s (%d fallos)\n", fails == 0 ? "TODAS LAS PRUEBAS PASARON" : "HAY FALLOS", fails);

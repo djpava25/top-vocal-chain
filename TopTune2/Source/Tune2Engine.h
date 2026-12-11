@@ -90,7 +90,8 @@ public:
 
     void prepare (double sampleRate, bool direct, bool stabiliser)
     {
-        sr = sampleRate; directMode = direct; stabOn = stabiliser;
+        sr = sampleRate; directMode = direct; stabOn = stabiliser && ! direct;
+        blendStep = (float) (1.0 / std::max (1.0, sr * 0.004));
         det.setHopDivision (16);
         det.setThreshold (0.15f);
         det.prepare (sr);
@@ -134,7 +135,7 @@ public:
         now = 0; recCount = 0; ctrlIdx = 0; lastCtrlT = -1; lastVal = 0.0f; lastPer = 0.0f;
         corr = 0.0; held = -1; hold = 0.0; susU = 0.0; kick = 0.0; passing = false;
         voiced = prevRecVoiced = false; voicedRun = unvoicedRun = octaveRun = 0; lastM = 0.0f; voicedSince = 0;
-        lfoA = 0.0; lfoB = 0.37; histTick = 0.0;
+        lfoA = 0.0; lfoB = 0.37; histTick = 0.0; tunedBlend = 0.0f;
     }
 
     int getLatency() const noexcept { return latency; }
@@ -178,6 +179,15 @@ public:
                 const long long u = now - preDelay - psola.getLookahead();
                 const double ratio = std::exp2 ((double) valueAt (u, ringC) / 12.0);
                 psola.process (l, r, R != nullptr, (double) valueAt (u, ringP), ratio, 1.0);
+            }
+            // Use the aligned input for aperiodic material. Let voiced grains ring
+            // into the transition for four milliseconds to avoid a hard splice.
+            const bool needsTuning = s.amount > 0.0 && valueAt (dr, ringP) > 0.0f;
+            tunedBlend = std::clamp (tunedBlend + (needsTuning ? blendStep : -blendStep), 0.0f, 1.0f);
+            if (tunedBlend < 1.0f)
+            {
+                l = dl + tunedBlend * (l - dl);
+                r = drr + tunedBlend * (r - drr);
             }
             if (! R) r = l;
 
@@ -366,6 +376,7 @@ private:
         }
     }
 
+    float tunedBlend = 0.0f, blendStep = 1.0f;
     double sr = 48000.0;
     bool directMode = false, stabOn = false;
     PitchDetector2 det;

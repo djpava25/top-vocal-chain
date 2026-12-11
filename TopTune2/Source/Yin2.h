@@ -93,8 +93,11 @@ private:
         }
 
         const float rms = (float) std::sqrt (energy / frameSize);
-        if (rms < 0.003f) { voiced = false; confidence = 0.0f; return; }   // ~ -50 dBFS
+        if (rms < 0.00063f) { voiced = false; confidence = 0.0f; return; }   // ~ -64 dBFS
 
+        // Quiet vowels may fall below the normal tracking floor. Demand a
+        // stronger periodic match there to avoid latching onto breath noise.
+        const float threshold = rms < 0.003f ? std::min (yinThreshold, 0.075f) : yinThreshold;
         const int W = frameSize - tauMax;
         diff[0] = 1.0f;
         float running = 0.0f;
@@ -115,7 +118,7 @@ private:
 
         for (int tau = tauMin; tau < tauMax; ++tau)
         {
-            if (diff[(size_t) tau] < yinThreshold)
+            if (diff[(size_t) tau] < threshold)
             {
                 while (tau + 1 < tauMax && diff[(size_t) tau + 1] < diff[(size_t) tau]) ++tau;
                 bestTau = tau;
