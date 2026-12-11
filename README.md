@@ -545,6 +545,17 @@ Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial pro
 
 ---
 
+## Top Constellation
+
+Plugin para **cualquier instrumento** que reparte las frecuencias entre todas las pistas. Pones el mismo plugin en la voz, el bajo, el bombo, la guitarra, el piano... y las copias se encuentran solas: cada una ve el espectro de las demás, detecta dónde tapa a una pista más importante y se aparta **solo en esa zona y solo mientras chocan**.
+
+- **Rol y prioridad:** cada pista dice qué es (Voz principal, Coros, Bajo/808, Bombo, Batería, Percusión/güira, Guitarra, Piano, Sintetizador, Metales, Pad, Otro). El rol pone una prioridad típica (la voz 10, el bombo 9, el bajo 8...) que puedes cambiar. Cede la de menos prioridad; si tienen la misma, cede la que suena más fuerte en esa zona.
+- **Relleno armónico:** donde una pista se aparta, el plugin crea armónicos sutiles (2.º y 3.º) de lo que quitó, en tres zonas (graves, medios y brillo), para que la pista no suene hueca. **Color** elige entre cálido (pares) y brillante (impares).
+- **Constelaciones:** solo se reparten el espacio las pistas de la misma constelación (8 grupos), por si quieres separar buses o canciones.
+- **Escuchar:** normal, lo que se quita, o solo los armónicos de relleno.
+- **Mapa de la constelación:** cada pista es una estrella (izquierda a derecha: graves a brillo; abajo a arriba: prioridad) y una línea de luz muestra quién le abre espacio a quién, cuánto y en qué frecuencia.
+- Latencia fija de 2048 muestras (el DAW la compensa). Las copias solo se ven dentro del mismo proceso del DAW: si el plugin corre en modo puenteado (*bridged*) o en un proceso aparte, esa copia no ve a las demás.
+
 ## Descargar los plugins compilados
 
 Cada vez que se sube código, GitHub Actions compila para Windows y macOS automáticamente:
