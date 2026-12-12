@@ -45,9 +45,13 @@ void TopChoirEditor::LnF::drawButtonText (juce::Graphics& g, juce::TextButton& b
 TopChoirEditor::TopChoirEditor (TopChoirProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
     setLookAndFeel (&lnf);
+    addAndMakeVisible (surface);
+    surface.setSize (W, H);
+    surface.painter = [this] (juce::Graphics& g) { drawUi (g); };
+    surface.addMouseListener (this, false);   // arrastrar el coro al DAW desde el panel
     for (auto* b : { &startOver, &gear, &play, &mixBtn, &clearBtn, &browseBtn, &modelL, &modelR, &micL, &micR, &octUp, &octDown, &keyBtn, &scaleBtn,
                      &thirdUp, &thirdDown, &fifthUp, &fifthDown, &stereoBtn, &create, &openFolder })
-        addAndMakeVisible (b);
+        surface.addAndMakeVisible (b);
     keyBtn.getProperties().set ("red", true); scaleBtn.getProperties().set ("red", true);
     for (auto* b : { &keyBtn, &scaleBtn }) b->getProperties().set ("size", 20.0);
     create.getProperties().set ("size", 22.0);
@@ -97,7 +101,20 @@ TopChoirEditor::TopChoirEditor (TopChoirProcessor& p) : AudioProcessorEditor (&p
     openFolder.onClick = [] { TopChoirProcessor::outputFolder().createDirectory(); TopChoirProcessor::outputFolder().startAsProcess(); };
     stereoBtn.setTooltip (U ("ST = coro abierto en estéreo · MONO = todo al centro"));
     create.setTooltip (U ("Genera el coro y lo guarda como WAV (Documentos/Top Choir)"));
-    setSize (W, H);
+    layout();
+    // la ventana se puede agrandar o achicar a cualquier tamano (manteniendo la forma); recuerda el ultimo tamano
+    setResizable (true, true);
+    setResizeLimits (W * 2 / 5, H * 2 / 5, W * 5 / 2, H * 5 / 2);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) W / (double) H);
+    double scale = (double) proc.apvts.state.getProperty ("uiScale", 0.0);
+    if (scale < 0.4 || scale > 2.5)
+    {
+        scale = 1.0;   // la primera vez: que quepa en la pantalla
+        if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            scale = juce::jlimit (0.4, 1.0, (d->userArea.getHeight() - 80) / (double) H);
+    }
+    setSize (juce::roundToInt (W * scale), juce::roundToInt (H * scale));
+    ready = true;
     startTimerHz (20);
 }
 
@@ -105,6 +122,14 @@ TopChoirEditor::~TopChoirEditor() { stopTimer(); setLookAndFeel (nullptr); }
 
 
 void TopChoirEditor::resized()
+{
+    const float s = std::min ((float) getWidth() / (float) W, (float) getHeight() / (float) H);
+    const float x = ((float) getWidth() - W * s) * 0.5f, y = ((float) getHeight() - H * s) * 0.5f;
+    surface.setTransform (juce::AffineTransform::scale (s).translated (x, y));
+    if (ready) proc.apvts.state.setProperty ("uiScale", (double) s, nullptr);
+}
+
+void TopChoirEditor::layout()
 {
     startOver.setBounds (20, 20, 118, 44); gear.setBounds (384, 24, 38, 38);
     play.setBounds (20, 104, 42, 40); mixBtn.setBounds (20, 152, 42, 40);
@@ -138,7 +163,9 @@ void TopChoirEditor::buildPeaks()
     if (mx > 0) for (auto& v : peaks) v /= mx;
 }
 
-void TopChoirEditor::paint (juce::Graphics& g)
+void TopChoirEditor::paint (juce::Graphics& g) { g.fillAll (bg); }
+
+void TopChoirEditor::drawUi (juce::Graphics& g)
 {
     g.fillAll (bg);
     auto section = [&] (int y0, int y1, juce::Colour c) { g.setColour (c); g.fillRect (0, y0, W, y1 - y0); g.setColour (line); g.fillRect (0, y1 - 3, W, 3); };

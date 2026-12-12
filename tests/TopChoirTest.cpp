@@ -88,11 +88,22 @@ int main (int argc, char** argv)
         juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; float mx = 0;
         for (int k = 0; k < 100; ++k) { b.clear(); p.processBlock (b, m); mx = std::max (mx, b.getMagnitude (0, 0, 512)); }
         report ("Se escucha desde el plugin", mx > 0.05f, juce::String::formatted ("pico %.2f", mx));
+        {
+            // la ventana se agranda o achica a cualquier tamano y el panel se escala sin deformarse
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+            ed->setSize (660, 1350);
+            const float big = ed->getChildComponent (0)->getTransform().mat00;
+            ed->setSize (264, 540);
+            const float small = ed->getChildComponent (0)->getTransform().mat00;
+            report ("Ventana de cualquier tamano (se escala)", ed->isResizable() && std::abs (big - 1.5f) < 0.01f && std::abs (small - 0.6f) < 0.01f,
+                    juce::String::formatted ("x%.2f y x%.2f", big, small));
+        }
         if (argc > 2 && juce::String (argv[1]) == "--snapshot")
         {
             std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
             ed->setVisible (true);
             if (auto* te = dynamic_cast<TopChoirEditor*> (ed.get())) te->tickNow();
+            if (argc > 3) ed->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[3]).getIntValue() * TopChoirEditor::H / TopChoirEditor::W);
             auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
             juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
             out.deleteFile(); juce::FileOutputStream os (out); juce::PNGImageFormat().writeImageToStream (img, os);

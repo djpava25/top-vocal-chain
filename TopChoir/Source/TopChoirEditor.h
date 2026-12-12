@@ -16,9 +16,18 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void tickNow() { timerCallback(); }
-    static constexpr int W = 440, H = 900;
+    static constexpr int W = 440, H = 900;   // tamano de diseno; la ventana se agranda o achica manteniendo la forma
 private:
     void timerCallback() override;
+    void layout();
+    void drawUi (juce::Graphics&);
+    // todo el panel se dibuja a 440 x 900 y se escala al tamano de la ventana
+    struct Surface : juce::Component
+    {
+        std::function<void (juce::Graphics&)> painter;
+        void paint (juce::Graphics& g) override { if (painter) painter (g); }
+    } surface;
+    bool ready = false;
     void buildPeaks();
     void browse();
     void showSettings();
