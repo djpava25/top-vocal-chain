@@ -200,6 +200,22 @@ int main (int argc, char** argv)
             report ("Concierto: murmullo por debajo del canto", diff > 10 && diff < 25, juce::String::formatted ("%.1f dB", diff));
         }
     }
+    // 4c2. Publico de personas distintas: hombres, mujeres, voces nasales y roncas, cada una con su timbre
+    {
+        const int ci = choir::crowdModelIndex();
+        const auto cast = choir::crowdCast (ci, 0, true);
+        bool kinds[6] {}; float fmin = 9, fmax = 0; int down = 0, up = 0, off = 0, vib = 0, late = 0;
+        for (auto& p : cast) { kinds[p.kind] = true; fmin = std::min (fmin, p.formant); fmax = std::max (fmax, p.formant);
+                               down += p.octave < 0; up += p.octave > 0; off += p.offKey != 0; vib += p.vibCents > 10; late += p.lateMs > 0; }
+        int nk = 0; for (bool k : kinds) nk += k;
+        const auto again = choir::crowdCast (ci, 0, true);
+        const auto other = choir::crowdCast (ci, 1, false);
+        const bool same = again.size() == cast.size() && again[3].formant == cast[3].formant;
+        const bool differentPart = other.size() == cast.size() && other[0].formant != cast[0].formant;
+        juce::String who; for (size_t i = 0; i < std::min<size_t> (6, cast.size()); ++i) who << choir::crowdKindName (cast[i].kind) << (i < 5 ? ", " : "");
+        report ("Concierto: personas distintas, no copias", nk == 6 && fmax / fmin > 1.3f && down >= 3 && up >= 1 && off >= 2 && vib >= 3 && same && differentPart,
+                juce::String::formatted ("%d tipos, garganta %.2f a %.2f, %d abajo, %d arriba, %d desafinan, %d vibrato, %d tarde | ", nk, fmin, fmax, down, up, off, vib, late) + who);
+    }
     // 4d. Armonia estable: con vibrato que cruza entre dos notas no salta de intervalo en intervalo
     {
         const auto phrase = makePhrase (6.0);   // 12 silabas por vuelta (6 s = ~23 silabas, ~16 cambios reales de nota)
@@ -209,6 +225,10 @@ int main (int argc, char** argv)
         auto res = choir::renderParts (phrase, SR, s, prog, cancel);
         int clicks = 0; for (auto& st : res.stems) clicks += countClicks (st.audio, 0) + countClicks (st.audio, 1);
         report ("Sin clics en el coro creado (frase cantada)", clicks == 0, juce::String::formatted ("%d golpes (voz original: %d)", clicks, countClicks (phrase, 0)));
+        choir::Settings c = s; c.model = choir::crowdModelIndex(); c.thirdUp = false; c.octDown = false;
+        auto crowd = choir::renderParts (phrase, SR, c, prog, cancel);
+        int cc = 0; for (auto& st : crowd.stems) cc += countClicks (st.audio, 0) + countClicks (st.audio, 1);
+        report ("Sin clics en el publico (frase cantada)", cc == 0, juce::String::formatted ("%d golpes", cc));
     }
     // 5. Plugin completo: carga WAV, crea voces y guarda el archivo
     {

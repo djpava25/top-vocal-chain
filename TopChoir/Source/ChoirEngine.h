@@ -39,6 +39,26 @@ juce::AudioBuffer<float> render (const juce::AudioBuffer<float>& voice, double s
                                  std::atomic<float>& progress, const std::atomic<bool>& cancel);
 
 int crowdModelIndex();
+
+// Modelo de publico: cada cantante es una persona distinta (no una copia de la voz original):
+// hombre grave, hombre, mujer, mujer aguda, voz nasal o voz ronca, cada una con su timbre, su aire,
+// su afinacion, su vibrato y su forma de entrar a las notas.
+struct CrowdSinger
+{
+    int kind = 0;                 // 0 hombre grave, 1 hombre, 2 mujer, 3 mujer aguda, 4 nasal, 5 ronca
+    float formant = 1.0f;         // largo de su garganta frente a la voz original (<1 mas grave, >1 mas aguda)
+    float octave = 0.0f;          // en el unisono: canta la melodia una octava abajo o arriba
+    float chestHz = 250, chestDb = 0, mouthHz = 900, mouthDb = 0, presHz = 3000, presDb = 0;   // color de su voz
+    float nasalDb = 0;            // resonancia nasal (cerca de 1.2 kHz)
+    float breath = 0;             // aire en la voz
+    float offKey = 0;             // cuanto desafina siempre (cents)
+    float vibCents = 0, vibRate = 5;
+    float lateMs = 0;             // gente que entra tarde
+    float gain = 1, cutoff = 6000, drive = 1, scoopDepth = -30, scoopMs = 50, wanderRate = 0.2f, wanderPhase = 0, pan = 0;
+};
+const char* crowdKindName (int kind);
+// Las personas del publico para una parte (partIndex 0 = unisono). Siempre las mismas para el mismo modelo y parte.
+std::vector<CrowdSinger> crowdCast (int model, int partIndex, bool unison);
 // Para las pruebas: cuantas veces cambia el intervalo de una armonia (steps grados) a lo largo de la voz
 int harmonyJumps (const juce::AudioBuffer<float>& voice, double sampleRate, int key, int scale, int steps);
 

@@ -815,6 +815,7 @@ Crea un **coro a partir de una sola voz** (VST3 Windows/macOS + AU en macOS), di
 1. **Arrastra tu voz** (WAV, AIFF, FLAC o MP3) o pulsa **Buscar archivo**.
 2. Elige el **Modelo** de coro: Gospel, Pop, Clasico, Urbano, Etereo, Iglesia o **Concierto** (cuántas voces, cuánto se desafinan entre ellas, diferencia de tiempo, vibrato, formantes y sala).
    - **Concierto** suena como el público coreando en un concierto: 24 personas por parte, cada una algo desafinada, entrando un poco tarde y desde abajo a la nota, parte del público una octava abajo o arriba (hombres y mujeres), voces gritadas y lejanas en una arena grande, más una parte de **Ambiente** con el murmullo de la gente.
+   - Cada cantante del público es **otra persona**, no una copia de tu voz: hombres graves, hombres, mujeres, mujeres agudas, voces nasales y voces roncas, cada una con su garganta, su color, su aire, su vibrato, su afinación y su momento de entrar.
 3. Elige el **Micrófono**: Tubo Clasico, Condensador Estudio, Ribbon, Dinamico Broadcast o Valvula Vintage (color de EQ).
 4. Añade **Octava Arriba / Abajo** y **Armonías**: **Tercera** y **Quinta**, arriba o abajo, **dentro de la tonalidad** (Tono + Escala; en el botón de Tono puedes **detectar la tonalidad** de tu voz).
 5. **ST / MONO** y **Crear Voces**: genera el coro y lo guarda como WAV de 24 bits en *Documentos/Top Choir*. Además guarda **cada voz por separado** (Unísono, Octava arriba, Tercera abajo…, y Ambiente en Concierto) en la carpeta *…_partes*, todas del mismo largo y empezando en el mismo punto.

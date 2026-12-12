@@ -275,6 +275,62 @@ static juce::AudioBuffer<float> crowdAmbience (const std::vector<float>& mono, i
     return amb;
 }
 
+const char* crowdKindName (int kind)
+{
+    static const char* n[] { "hombre grave", "hombre", "mujer", "mujer aguda", "voz nasal", "voz ronca" };
+    return n[juce::jlimit (0, 5, kind)];
+}
+
+std::vector<CrowdSinger> crowdCast (int model, int partIndex, bool unison)
+{
+    const auto& M = models()[(size_t) juce::jlimit (0, (int) models().size() - 1, model)];
+    juce::Random r (4321 + model * 13 + partIndex * 101);
+    auto range = [&r] (float a, float b) { return a + (b - a) * r.nextFloat(); };
+    // reparte los tipos de persona: todos aparecen, en orden mezclado
+    std::vector<int> kinds;
+    for (int v = 0; v < M.voices; ++v) kinds.push_back (v % 6);
+    for (int i = (int) kinds.size() - 1; i > 0; --i) std::swap (kinds[(size_t) i], kinds[(size_t) r.nextInt (i + 1)]);
+
+    std::vector<CrowdSinger> cast;
+    for (int v = 0; v < M.voices; ++v)
+    {
+        CrowdSinger p; p.kind = kinds[(size_t) v];
+        float octChanceDown = 0, octChanceUp = 0;
+        switch (p.kind)
+        {
+            case 0: p.formant = range (0.84f, 0.90f); p.chestDb = range (2.5f, 4.5f); p.chestHz = range (180, 260); p.presDb = range (-3.0f, 0.0f); p.breath = range (0.02f, 0.06f); octChanceDown = 0.8f; break;
+            case 1: p.formant = range (0.90f, 0.97f); p.chestDb = range (1.0f, 3.0f);  p.chestHz = range (220, 320); p.presDb = range (-1.0f, 2.0f); p.breath = range (0.03f, 0.08f); octChanceDown = 0.4f; break;
+            case 2: p.formant = range (1.08f, 1.16f); p.chestDb = range (-2.5f, 0.0f); p.chestHz = range (250, 350); p.presDb = range (1.5f, 4.0f);  p.presHz = range (2800, 3600); p.breath = range (0.05f, 0.12f); octChanceUp = 0.2f; break;
+            case 3: p.formant = range (1.15f, 1.24f); p.chestDb = range (-4.0f, -1.5f); p.chestHz = range (280, 400); p.presDb = range (2.5f, 5.0f); p.presHz = range (3200, 4200); p.breath = range (0.10f, 0.22f); octChanceUp = 0.5f; break;
+            case 4: p.formant = range (0.96f, 1.06f); p.nasalDb = range (4.0f, 7.0f); p.presDb = range (-2.0f, 1.0f); p.breath = range (0.02f, 0.05f); break;
+            default: p.formant = range (0.88f, 0.98f); p.chestDb = range (0.5f, 2.5f); p.presDb = range (0.0f, 3.0f); p.presHz = range (1800, 2600); p.breath = range (0.12f, 0.25f); octChanceDown = 0.3f; break;
+        }
+        p.mouthHz = range (600, 1300); p.mouthDb = range (-3.0f, 3.0f);                        // color de las vocales de cada uno
+        if (p.kind != 0 && p.kind != 1 && p.kind != 5) p.presHz = std::max (p.presHz, 2600.0f);
+        else if (p.presHz == 3000) p.presHz = range (2200, 3200);
+        if (unison)
+        {
+            const float o = r.nextFloat();
+            if (o < octChanceDown) { p.octave = -12.0f; }
+            else if (o < octChanceDown + octChanceUp) { p.octave = 12.0f; }
+        }
+        else r.nextFloat();
+        p.offKey = r.nextFloat() < 0.25f ? range (20.0f, 45.0f) * (r.nextBool() ? 1.0f : -1.0f) : 0.0f;   // los que desafinan siempre
+        if (r.nextFloat() < 0.35f) { p.vibCents = range (12.0f, 35.0f); p.vibRate = range (4.5f, 6.5f); }  // los que hacen vibrato
+        else { p.vibCents = range (0.0f, 4.0f); p.vibRate = range (4.0f, 6.0f); }
+        p.lateMs = r.nextFloat() < 0.2f ? range (40.0f, 90.0f) : 0.0f;                                   // los que entran tarde
+        p.gain = 0.35f + 0.65f * r.nextFloat();
+        p.cutoff = 2500.0f + r.nextFloat() * 6500.0f;                                                    // gente cerca y lejos
+        p.drive = (0.7f + 1.0f * r.nextFloat()) * (p.kind == 5 ? 1.8f : 1.0f);                          // cuanto grita
+        p.scoopDepth = -(15.0f + 55.0f * r.nextFloat());
+        p.scoopMs = 30.0f + 60.0f * r.nextFloat();
+        p.wanderRate = 0.08f + 0.3f * r.nextFloat(); p.wanderPhase = r.nextFloat() * 6.28f;
+        p.pan = juce::jlimit (-1.0f, 1.0f, r.nextFloat() * 2.0f - 1.0f);
+        cast.push_back (p);
+    }
+    return cast;
+}
+
 Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Settings& s,
                     std::atomic<float>& progress, const std::atomic<bool>& cancel)
 {
@@ -306,7 +362,6 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
     const int length = n + tail;
     Result res;
     juce::Random rnd (1234 + s.model * 77);
-    juce::Random crowdRnd (4321 + s.model * 13);           // solo lo usa el modelo de publico (los demas suenan igual que antes)
     const int totalVoices = (int) parts.size() * M.voices;
     int done = 0;
     const int lat = [&] { toptune::Psola p; p.prepare (sr); return p.getLatency(); }();
@@ -316,6 +371,7 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
         juce::AudioBuffer<float> out (2, length);
         out.clear();
         const auto shiftTrack = part.diatonic ? harmonyShift (tr, s.key, s.scale, part.amount, sr) : std::vector<float>();
+        const auto cast = M.crowd ? crowdCast (s.model, (int) res.stems.size(), ! part.diatonic && part.amount == 0) : std::vector<CrowdSinger>();
         for (int v = 0; v < M.voices; ++v)
         {
             if (cancel.load()) return {};
@@ -329,39 +385,46 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
             const float driftRate = 0.15f + rnd.nextFloat() * 0.3f, driftPhase = rnd.nextFloat() * 6.28f;
             float pan = s.stereo ? (M.voices == 1 ? 0.0f : -0.85f + 1.7f * ((v + 0.5f) / (float) M.voices) + (rnd.nextFloat() - 0.5f) * 0.15f) : 0.0f;
 
-            // --- publico: cada persona canta a su manera
+            // --- publico: cada cantante es otra persona (su garganta, su color, su aire, su afinacion)
             float octave = 0.0f, lpCoef = 1.0f, drive = 0.0f, scoopDepth = 0.0f, scoopDecay = 0.0f, wanderRate = 0.0f, wanderPhase = 0.0f;
+            float breath = 0.0f, offKey = 0.0f, vibCents = 18.0f * M.vibrato, personVib = vibRate;
+            int extraDelay = 0;
+            tvc::Biquad chest, mouth, pres, nasal, nasalDip, airHp, airLp;
             if (M.crowd)
             {
-                // en el unisono, parte del publico canta la melodia una octava abajo o arriba (hombres y mujeres)
-                const float who = crowdRnd.nextFloat();
-                if (! part.diatonic && part.amount == 0)
-                {
-                    if (who < 0.22f)      { octave = -12.0f; formant *= 1.07f; }
-                    else if (who < 0.34f) { octave = 12.0f;  formant *= 0.93f; }
-                }
-                gain = part.gain * (0.35f + 0.65f * crowdRnd.nextFloat()) / std::sqrt ((float) M.voices) * (octave != 0.0f ? 0.7f : 1.0f);
-                const float cutoff = 2500.0f + crowdRnd.nextFloat() * 6500.0f;                 // gente cerca y lejos
-                lpCoef = 1.0f - std::exp (-6.2832f * cutoff / (float) sr);
-                drive = (0.7f + 1.0f * crowdRnd.nextFloat()) / voicePeak;                     // cuanto grita (segun el nivel de la voz)
-                scoopDepth = -(15.0f + 55.0f * crowdRnd.nextFloat());                          // entra a la nota desde abajo
-                scoopDecay = std::exp (-1.0f / (float) (sr * 0.001 * (30.0 + 60.0 * crowdRnd.nextFloat())));
-                wanderRate = 0.08f + 0.3f * crowdRnd.nextFloat(); wanderPhase = crowdRnd.nextFloat() * 6.28f;
-                if (s.stereo) pan = juce::jlimit (-1.0f, 1.0f, crowdRnd.nextFloat() * 2.0f - 1.0f);
+                const auto& P = cast[(size_t) v];
+                octave = P.octave; formant = P.formant;
+                gain = part.gain * P.gain / std::sqrt ((float) M.voices) * (octave != 0.0f ? 0.7f : 1.0f);
+                lpCoef = 1.0f - std::exp (-6.2832f * P.cutoff / (float) sr);
+                drive = P.drive / voicePeak;
+                scoopDepth = P.scoopDepth;
+                scoopDecay = std::exp (-1.0f / (float) (sr * 0.001 * P.scoopMs));
+                wanderRate = P.wanderRate; wanderPhase = P.wanderPhase;
+                breath = P.breath; offKey = P.offKey; vibCents = P.vibCents; personVib = P.vibRate;
+                extraDelay = (int) (sr * 0.001 * P.lateMs);
+                chest.setPeak (sr, P.chestHz, 0.9, P.chestDb);
+                mouth.setPeak (sr, P.mouthHz, 1.4, P.mouthDb);
+                pres.setPeak (sr, P.presHz, 1.1, P.presDb);
+                if (P.nasalDb > 0.0f) { nasal.setPeak (sr, 1150, 3.0, P.nasalDb); nasalDip.setPeak (sr, 380, 1.5, -0.5f * P.nasalDb); }
+                else { nasal.setIdentity(); nasalDip.setIdentity(); }
+                airHp.setHighPass (sr, 1800, 0.707); airLp.setLowPass (sr, 7500, 0.707);
+                if (s.stereo) pan = P.pan;
             }
             const float gl = gain * std::cos ((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * 1.414f;
             const float gr = gain * std::sin ((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * 1.414f;
-            float lp = 0.0f, scoop = 0.0f, prevMidi = 0.0f;
+            float lp = 0.0f, scoop = 0.0f, prevMidi = 0.0f, env = 0.0f;
+            const float envUp = 1.0f - std::exp (-1.0f / (float) (sr * 0.004)), envDown = 1.0f - std::exp (-1.0f / (float) (sr * 0.05));
+            juce::Random airRnd (9000 + v * 31 + (int) res.stems.size() * 977);
             bool wasVoiced = false;
             for (int i = 0; i < n + lat; ++i)
             {
-                const int src = i - delay;
+                const int src = i - delay - extraDelay;
                 float x = (src >= 0 && src < n) ? mono[(size_t) src] : 0.0f, dummy = 0.0f;
                 const int ti = juce::jlimit (0, n - 1, src);
                 const float period = tr.period[(size_t) ti];
                 const float semis = part.diatonic ? shiftTrack[(size_t) ti] : (float) part.amount;
                 const float t = (float) i / (float) sr;
-                float cents = det + 18.0f * M.vibrato * std::sin (6.2832f * vibRate * t + vibPhase) + 6.0f * std::sin (6.2832f * driftRate * t + driftPhase);
+                float cents = det + offKey + vibCents * std::sin (6.2832f * personVib * t + vibPhase) + 6.0f * std::sin (6.2832f * driftRate * t + driftPhase);
                 if (M.crowd)
                 {
                     const bool voiced = period > 0.0f;
@@ -376,6 +439,10 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
                 ps.process (x, dummy, false, period, ratio, formant);
                 if (M.crowd)
                 {
+                    x = nasalDip.process (nasal.process (pres.process (mouth.process (chest.process (x)))));   // su timbre
+                    const float a = std::abs (x);
+                    env += (a > env ? envUp : envDown) * (a - env);
+                    x += airLp.process (airHp.process (airRnd.nextFloat() * 2.0f - 1.0f)) * env * breath * 4.0f;  // su aire
                     lp += lpCoef * (x - lp);                         // distancia
                     x = std::tanh (lp * drive) / drive;              // voz gritada
                 }
