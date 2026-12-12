@@ -530,16 +530,16 @@ Aproximación: no se midió el sonido de la referencia, solo se siguió su manua
 Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial propio: al centro, una singularidad muestra la forma de la curva, el punto donde está tu señal y cuántos dB más fuerte suena.
 
 - Una curva sube la parte media de la señal y redondea los picos: suena más fuerte sin que el pico pase de 0 dBFS.
-- Sobremuestreo 4x para que los agudos fuertes no generen aliasing.
-- Primera versión con forma propia; se calibra con las mediciones de una referencia de software que eligió el usuario.
+- Calibrado con las mediciones de una referencia de software que eligió el usuario: las curvas, el techo y las tres bandas dan lo mismo que sus renders (en música, menos de 0.2 dB de diferencia en casi todos los ajustes).
+- Sobremuestreo 4x para que los agudos fuertes no generen aliasing, y un techo con 1 ms de anticipación para que el pico siga sin pasar de 0 dBFS (latencia de 117 muestras a 48 kHz, compensada por el DAW).
 
 | Control | Qué hace |
 |---|---|
 | **Entrada** | Cuánto empujas la señal hacia la curva (-6 a +12 dB) |
 | **Expansión** | Mezcla la señal original con la curva (0 a 100 %) |
-| **Curva** | -50 más transparente (solo redondea los picos), +50 más cuerpo en lo suave |
-| **Techo 0 dB** | La entrada no pasa de 0 dBFS antes de la curva; apagado deja hasta +6 dB de margen |
-| **Tres bandas** | Graves, medios y agudos por separado (cruces en 240 Hz y 2.4 kHz) |
+| **Curva** | -50 más transparente (lo suave queda igual, solo redondea los picos), 0 sube lo suave +3.5 dB, +50 más cuerpo (+6 dB en lo suave) |
+| **Techo 0 dB** | La entrada no pasa de 0 dBFS antes de la curva; apagado, lo que pasa de 0 dBFS (hasta +6 dB) vuelve a bajar por la curva |
+| **Tres bandas** | Graves, medios y agudos por separado, con cruces suaves en 250 Hz y 2.2 kHz (cerca de los cruces sube un poco más) |
 | **Salida** | Volumen final (-12 a 0 dB) |
 | **Encendido** | Apagado = señal original, para comparar |
 
