@@ -1,4 +1,5 @@
 #include "ChoirEngine.h"
+#include <climits>
 
 namespace choir
 {
@@ -34,45 +35,152 @@ struct Track { std::vector<float> period, midi; };
 
 static Track trackPitch (const std::vector<float>& mono, double sr)
 {
-    Track t; t.period.assign (mono.size(), 0.0f); t.midi.assign (mono.size(), 0.0f);
+    const size_t N = mono.size();
+    Track t; t.period.assign (N, 0.0f); t.midi.assign (N, 0.0f);
     tvc::PitchDetector det; det.prepare (sr);
-    float curP = 0.0f, curM = 0.0f;
-    std::vector<float> rawP (mono.size(), 0.0f), rawM (mono.size(), 0.0f);
-    for (size_t i = 0; i < mono.size(); ++i)
-    {
+    // 1) estimaciones del detector (una cada ~11 ms). El detector mira ~46 ms hacia atras: cada estimacion
+    //    corresponde al centro de su ventana (media ventana antes)
+    struct Est { double pos; float midi; bool voiced; };
+    std::vector<Est> est;
+    const double shift = sr * 0.023;
+    for (size_t i = 0; i < N; ++i)
         if (det.push (mono[i]))
         {
-            if (det.isVoiced() && det.getFrequency() > 60.0f) { curP = (float) (sr / det.getFrequency()); curM = 69.0f + 12.0f * std::log2 (det.getFrequency() / 440.0f); }
-            else { curP = 0.0f; }
+            const bool v = det.isVoiced() && det.getFrequency() > 60.0f;
+            est.push_back ({ (double) i - shift, v ? 69.0f + 12.0f * std::log2 (det.getFrequency() / 440.0f) : 0.0f, v });
         }
-        rawP[i] = curP; rawM[i] = curP > 0 ? curM : 0.0f;
-    }
-    // el detector mira ~46 ms hacia atras: se adelanta media ventana para alinear la nota con el audio
-    const size_t shift = (size_t) (sr * 0.023);
-    for (size_t i = 0; i < mono.size(); ++i)
+    const int E = (int) est.size();
+    if (E == 0) return t;
+
+    // 2) limpiar: errores de octava, notas sueltas de un instante y huecos cortos (son los que causan clics)
+    for (int k = 0; k < E; ++k)
+        if (est[(size_t) k].voiced)
+        {
+            std::vector<float> nb;
+            for (int d = -3; d <= 3; ++d) if (d != 0 && k + d >= 0 && k + d < E && est[(size_t) (k + d)].voiced) nb.push_back (est[(size_t) (k + d)].midi);
+            if (nb.size() >= 2)
+            {
+                std::nth_element (nb.begin(), nb.begin() + (long) nb.size() / 2, nb.end());
+                const float med = nb[nb.size() / 2];
+                float& m = est[(size_t) k].midi;
+                if (std::abs (m - 12.0f - med) < 1.5f) m -= 12.0f;          // salto de octava hacia arriba
+                else if (std::abs (m + 12.0f - med) < 1.5f) m += 12.0f;     // salto de octava hacia abajo
+            }
+        }
     {
-        const size_t j = std::min (mono.size() - 1, i + shift);
-        t.period[i] = rawP[j]; t.midi[i] = rawM[j];
+        // mediana de 3 sobre los tramos con voz (quita picos de una sola estimacion)
+        std::vector<float> m2 ((size_t) E);
+        for (int k = 0; k < E; ++k)
+        {
+            m2[(size_t) k] = est[(size_t) k].midi;
+            if (k > 0 && k + 1 < E && est[(size_t) (k - 1)].voiced && est[(size_t) k].voiced && est[(size_t) (k + 1)].voiced)
+            {
+                float a = est[(size_t) (k - 1)].midi, b = est[(size_t) k].midi, c = est[(size_t) (k + 1)].midi;
+                m2[(size_t) k] = std::max (std::min (a, b), std::min (std::max (a, b), c));
+            }
+        }
+        for (int k = 0; k < E; ++k) est[(size_t) k].midi = m2[(size_t) k];
+    }
+    // huecos sin voz de hasta 3 estimaciones (~35 ms) entre dos tramos con voz parecidos: se rellenan
+    for (int k = 0; k < E; )
+    {
+        if (est[(size_t) k].voiced) { ++k; continue; }
+        int e = k; while (e < E && ! est[(size_t) e].voiced) ++e;
+        if (k > 0 && e < E && e - k <= 3 && std::abs (est[(size_t) (k - 1)].midi - est[(size_t) e].midi) < 3.0f)
+            for (int j = k; j < e; ++j)
+            {
+                const float f = (float) (j - k + 1) / (float) (e - k + 1);
+                est[(size_t) j].voiced = true;
+                est[(size_t) j].midi = est[(size_t) (k - 1)].midi + f * (est[(size_t) e].midi - est[(size_t) (k - 1)].midi);
+            }
+        k = e;
+    }
+    // islas con voz de 1-2 estimaciones: falsas
+    for (int k = 0; k < E; )
+    {
+        if (! est[(size_t) k].voiced) { ++k; continue; }
+        int e = k; while (e < E && est[(size_t) e].voiced) ++e;
+        if (e - k <= 2) for (int j = k; j < e; ++j) est[(size_t) j].voiced = false;
+        k = e;
+    }
+
+    // 3) por muestra: la nota se interpola suave entre estimaciones (sin escalones cada 11 ms)
+    for (int k = 0; k < E; ++k)
+    {
+        const double p0 = est[(size_t) k].pos, p1 = k + 1 < E ? est[(size_t) (k + 1)].pos : (double) N;
+        const long long a = std::max (0LL, (long long) std::ceil (p0)), b = std::min ((long long) N, (long long) std::ceil (p1));
+        // antes de la primera estimacion: se usa la primera
+        const long long from = k == 0 ? 0 : a;
+        const bool v0 = est[(size_t) k].voiced, v1 = k + 1 < E && est[(size_t) (k + 1)].voiced;
+        for (long long i = from; i < b; ++i)
+        {
+            if (! v0) continue;
+            float m = est[(size_t) k].midi;
+            if (v1) { const double f = juce::jlimit (0.0, 1.0, ((double) i - p0) / std::max (1.0, p1 - p0)); m += (float) f * (est[(size_t) (k + 1)].midi - m); }
+            t.midi[(size_t) i] = m;
+            t.period[(size_t) i] = (float) (sr / (440.0 * std::pow (2.0, (m - 69.0) / 12.0)));
+        }
     }
     return t;
 }
 
-// Intervalo diatonico: cuantos semitonos hay que mover la nota cantada para subir/bajar 'steps' grados en la escala
-static float diatonicShift (float midi, int key, int scale, int steps)
+// Nota de la escala mas cercana a lo cantado (por distancia real, no por redondeo)
+static int nearestScaleNote (float midi, int key, int scale)
 {
     const auto& mask = tvc::Scales::mask (scale);
-    const int base = (int) std::round (midi);
-    // nota de la escala mas cercana a lo cantado
-    int note = base;
-    for (int d = 0; d < 7; ++d)
-    {
-        if (mask[(size_t) (((base + d) - key + 120) % 12)]) { note = base + d; break; }
-        if (mask[(size_t) (((base - d) - key + 120) % 12)]) { note = base - d; break; }
-    }
+    const int base = (int) std::floor (midi);
+    int best = base; float bestD = 1.0e9f;
+    for (int c = base - 6; c <= base + 7; ++c)
+        if (mask[(size_t) ((c - key + 120) % 12)] && std::abs ((float) c - midi) < bestD) { bestD = std::abs ((float) c - midi); best = c; }
+    return best;
+}
+
+// Intervalo diatonico: cuantos semitonos hay que mover la nota de la escala 'note' para subir/bajar 'steps' grados
+static float diatonicFrom (int note, int key, int scale, int steps)
+{
+    const auto& mask = tvc::Scales::mask (scale);
     int target = note, moved = 0;
     const int dir = steps > 0 ? 1 : -1;
     while (moved < std::abs (steps)) { target += dir; if (mask[(size_t) ((target - key + 120) % 12)]) ++moved; }
     return (float) (target - note);
+}
+
+// Desplazamiento de la armonia para cada muestra. Antes cambiaba en seco cada vez que el vibrato cruzaba la
+// frontera entre dos notas (la armonia "temblaba" entre dos intervalos y se oian golpes). Ahora:
+//  - la nota solo cambia si lo cantado se aleja mas de 0.7 semitonos de la nota actual (histeresis)
+//  - el cambio de intervalo se desliza en ~15 ms
+static std::vector<float> harmonyShift (const Track& tr, int key, int scale, int steps, double sr)
+{
+    const size_t N = tr.midi.size();
+    std::vector<float> sh (N, 0.0f);
+    int note = INT_MIN; float target = 0.0f, cur = 0.0f, firstTarget = 0.0f; bool first = true; size_t firstIdx = 0;
+    const float glide = 1.0f - std::exp (-1.0f / (float) (sr * 0.015));
+    for (size_t i = 0; i < N; ++i)
+    {
+        if (tr.period[i] > 0.0f)
+        {
+            const float m = tr.midi[i];
+            if (note == INT_MIN || std::abs (m - (float) note) > 0.7f) note = nearestScaleNote (m, key, scale);
+            target = diatonicFrom (note, key, scale, steps);
+            if (first) { cur = firstTarget = target; first = false; firstIdx = i; }
+        }
+        cur += glide * (target - cur);
+        sh[i] = cur;
+    }
+    // antes de la primera nota: el primer intervalo
+    for (size_t i = 0; i < firstIdx; ++i) sh[i] = firstTarget;
+    return sh;
+}
+
+int harmonyJumps (const juce::AudioBuffer<float>& voice, double sr, int key, int scale, int steps)
+{
+    std::vector<float> mono ((size_t) voice.getNumSamples());
+    for (int i = 0; i < voice.getNumSamples(); ++i) mono[(size_t) i] = voice.getSample (0, i);
+    const auto tr = trackPitch (mono, sr);
+    const auto sh = harmonyShift (tr, key, scale, steps, sr);
+    int jumps = 0, last = sh.empty() ? 0 : (int) std::lround (sh[0]);
+    for (float v : sh) if ((int) std::lround (v) != last) { ++jumps; last = (int) std::lround (v); }
+    return jumps;
 }
 
 // color del microfono elegido (EQ)
@@ -207,6 +315,7 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
     {
         juce::AudioBuffer<float> out (2, length);
         out.clear();
+        const auto shiftTrack = part.diatonic ? harmonyShift (tr, s.key, s.scale, part.amount, sr) : std::vector<float>();
         for (int v = 0; v < M.voices; ++v)
         {
             if (cancel.load()) return {};
@@ -242,7 +351,7 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
             }
             const float gl = gain * std::cos ((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * 1.414f;
             const float gr = gain * std::sin ((pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * 1.414f;
-            float lastShift = 0.0f, lp = 0.0f, scoop = 0.0f, prevMidi = 0.0f;
+            float lp = 0.0f, scoop = 0.0f, prevMidi = 0.0f;
             bool wasVoiced = false;
             for (int i = 0; i < n + lat; ++i)
             {
@@ -250,12 +359,7 @@ Result renderParts (const juce::AudioBuffer<float>& voice, double sr, const Sett
                 float x = (src >= 0 && src < n) ? mono[(size_t) src] : 0.0f, dummy = 0.0f;
                 const int ti = juce::jlimit (0, n - 1, src);
                 const float period = tr.period[(size_t) ti];
-                float semis = (float) part.amount;
-                if (part.diatonic)
-                {
-                    if (period > 0.0f) lastShift = diatonicShift (tr.midi[(size_t) ti], s.key, s.scale, part.amount);
-                    semis = lastShift;
-                }
+                const float semis = part.diatonic ? shiftTrack[(size_t) ti] : (float) part.amount;
                 const float t = (float) i / (float) sr;
                 float cents = det + 18.0f * M.vibrato * std::sin (6.2832f * vibRate * t + vibPhase) + 6.0f * std::sin (6.2832f * driftRate * t + driftPhase);
                 if (M.crowd)

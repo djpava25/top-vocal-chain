@@ -2,6 +2,7 @@
 #include "TopChoirProcessor.h"
 #include "TopChoirEditor.h"
 #include <cstdio>
+#include <thread>
 
 static int fails = 0;
 static void report (const char* n, bool ok, const juce::String& info) { if (! ok) ++fails; std::printf ("%-44s %s  %s\n", n, info.toRawUTF8(), ok ? "OK" : "FALLO"); }
@@ -32,11 +33,92 @@ static double bandDb (const juce::AudioBuffer<float>& b, int ch, double hz, doub
     return 20 * std::log10 (std::sqrt (re * re + im * im) / (e - a) + 1e-12);
 }
 
+
+// Frase cantada mas real: silabas "ri-qui-to" con consonantes (ruido corto), silencios, portamento entre notas,
+// vibrato y notas que cruzan entre dos semitonos. Todo por debajo de 5 kHz: lo que salga arriba de 7 kHz en golpes es un clic.
+static juce::AudioBuffer<float> makePhrase (double secs)
+{
+    juce::AudioBuffer<float> b (1, (int) (SR * secs));
+    const double notes[] { 69, 69, 71, 72, 71, 69, 67, 69.45, 72, 74, 72, 69 };   // 69.45: a medio camino (vibrato cruza la frontera)
+    const double syl = 0.26, gap = 0.05;
+    double ph = 0, midiNow = notes[0];
+    juce::Random rnd (99);
+    tvc::Biquad noiseLp, noiseLp2, bodyLp, bodyLp2;
+    noiseLp.setLowPass (SR, 1800, 0.707); noiseLp2.setLowPass (SR, 1800, 0.707); bodyLp.setLowPass (SR, 4000, 0.707); bodyLp2.setLowPass (SR, 4000, 0.707);
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double t = i / SR;
+        const int k = (int) (t / syl);
+        const double inSyl = t - k * syl;
+        const double target = notes[(size_t) (k % 12)];
+        midiNow += (target - midiNow) * (1.0 - std::exp (-1.0 / (SR * 0.025)));          // portamento
+        const double midi = midiNow + 0.35 * std::sin (6.283185307 * 5.6 * t) * std::min (1.0, inSyl / 0.12);
+        const double hz = 440.0 * std::pow (2.0, (midi - 69.0) / 12.0);
+        ph += hz / SR;
+        double v = 0; for (int h = 1; h <= 10; ++h) v += std::sin (6.283185307 * h * ph) / h * (h == 2 || h == 3 ? 1.4 : 1.0);
+        double env = 0.0;
+        if (inSyl > gap) env = std::min (1.0, std::min ((inSyl - gap) / 0.02, (syl - inSyl) / 0.03));
+        double cons = 0.0;
+        if (inSyl < gap && inSyl > 0.01) cons = 0.25 * (rnd.nextFloat() * 2.0 - 1.0);           // consonante
+        const double fade = std::min (1.0, std::min (t / 0.05, (secs - t) / 0.05));
+        b.setSample (0, i, (float) (fade * (bodyLp2.process (bodyLp.process ((float) (0.14 * v * env))) + noiseLp2.process (noiseLp.process ((float) cons)))));
+    }
+    return b;
+}
+// Cuenta golpes: tramos de 3 ms con energia arriba de 7 kHz mucho mayor que la de su alrededor
+static std::vector<double> clickTimes;
+static int countClicks (const juce::AudioBuffer<float>& b, int ch)
+{
+    clickTimes.clear();
+    tvc::Biquad h1, h2; h1.setHighPass (SR, 7000, 0.707); h2.setHighPass (SR, 7000, 0.707);
+    const int n = b.getNumSamples(), fr = (int) (SR * 0.003);
+    std::vector<double> e ((size_t) (n / fr), 0.0);
+    for (int i = 0; i < n; ++i) { const float y = h2.process (h1.process (b.getSample (ch, i))); if (i / fr < (int) e.size()) e[(size_t) (i / fr)] += y * y; }
+    double full = 0; for (int i = 0; i < n; ++i) full += (double) b.getSample (ch, i) * b.getSample (ch, i);
+    const double floorE = full / std::max (1, n) * fr * 1.0e-3;   // golpe audible: arriba de -30 dB del nivel medio
+    int clicks = 0;
+    for (size_t f = 0; f < e.size(); ++f)
+    {
+        std::vector<double> around;
+        for (int d = -30; d <= 30; ++d) if (std::abs (d) > 2 && f + d < e.size()) around.push_back (e[(size_t) (f + d)]);
+        if (around.empty()) continue;
+        std::nth_element (around.begin(), around.begin() + (long) around.size() / 2, around.end());
+        const double med = around[around.size() / 2];
+        if (e[f] > floorE && e[f] > 6.0 * med) { ++clicks; clickTimes.push_back ((double) f * fr / SR); }
+    }
+    return clicks;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     const auto voice = makeVoice (3.0);
     std::atomic<float> prog { 0 }; std::atomic<bool> cancel { false };
+    if (argc > 1 && juce::String (argv[1]) == "--clicks")
+    {
+        const auto phrase = makePhrase (6.0);
+        std::printf ("voz original: %d golpes\n", countClicks (phrase, 0));
+        for (int model : { 3, 0, 6 })
+        {
+            choir::Settings s; s.key = 9; s.scale = 1; s.model = model; s.thirdUp = true; s.octDown = true;
+            auto res = choir::renderParts (phrase, SR, s, prog, cancel);
+            juce::String line = choir::models()[(size_t) model].name + juce::String (":");
+            for (auto& st : res.stems) line << " " << st.tag << "=" << countClicks (st.audio, 0);
+            std::printf ("%s\n", line.toRawUTF8());
+            if (model == 3 && getenv ("CLICKDIAG"))
+            {
+                countClicks (res.stems[1].audio, 0);
+                for (size_t q = 0; q < std::min<size_t> (40, clickTimes.size()); ++q) std::printf ("  %.4f (silaba %.3f)\n", clickTimes[q], std::fmod (clickTimes[q], 0.26));
+            }
+            if (argc > 2)
+            {
+                auto f = juce::File (argv[2]).getChildFile (juce::String (choir::models()[(size_t) model].name) + ".wav"); f.deleteFile();
+                juce::WavAudioFormat wav; std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
+                std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), SR, 2, 24, {}, 0)); os.release(); w->writeFromAudioSampleBuffer (res.mix, 0, res.mix.getNumSamples());
+            }
+        }
+        return 0;
+    }
 
     // 1. Tonalidad detectada (A mayor / F# menor relativa: raiz A o F#)
     {
@@ -118,6 +200,16 @@ int main (int argc, char** argv)
             report ("Concierto: murmullo por debajo del canto", diff > 10 && diff < 25, juce::String::formatted ("%.1f dB", diff));
         }
     }
+    // 4d. Armonia estable: con vibrato que cruza entre dos notas no salta de intervalo en intervalo
+    {
+        const auto phrase = makePhrase (6.0);   // 12 silabas por vuelta (6 s = ~23 silabas, ~16 cambios reales de nota)
+        const int j = choir::harmonyJumps (phrase, SR, 9, 1, 2);
+        report ("Tercera estable con vibrato (sin temblor)", j <= 16, juce::String::formatted ("%d cambios de intervalo", j));
+        choir::Settings s; s.key = 9; s.scale = 1; s.model = 0; s.thirdUp = true; s.octDown = true;
+        auto res = choir::renderParts (phrase, SR, s, prog, cancel);
+        int clicks = 0; for (auto& st : res.stems) clicks += countClicks (st.audio, 0) + countClicks (st.audio, 1);
+        report ("Sin clics en el coro creado (frase cantada)", clicks == 0, juce::String::formatted ("%d golpes (voz original: %d)", clicks, countClicks (phrase, 0)));
+    }
     // 5. Plugin completo: carga WAV, crea voces y guarda el archivo
     {
         auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("voz_prueba.wav");
@@ -154,6 +246,31 @@ int main (int argc, char** argv)
         juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; float mx = 0;
         for (int k = 0; k < 100; ++k) { b.clear(); p.processBlock (b, m); mx = std::max (mx, b.getMagnitude (0, 0, 512)); }
         report ("Se escucha desde el plugin", mx > 0.05f, juce::String::formatted ("pico %.2f", mx));
+        {
+            // mientras suena, la ventana y la sesion leen archivos y partes sin parar: el audio no debe cortarse
+            std::atomic<bool> stop { false };
+            std::thread ui ([&] { while (! stop) { auto ps = p.getParts(); auto cf = p.getChoirFile(); juce::MemoryBlock mb; p.getStateInformation (mb); } });
+            const int before = p.droppedBlocks();
+            p.playing = true; p.playPos = 0.0;
+            for (int k = 0; k < 300 && p.playing.load(); ++k) { b.clear(); p.processBlock (b, m); }
+            stop = true; ui.join();
+            report ("Sin cortes al escuchar (ventana abierta)", p.droppedBlocks() == before, juce::String::formatted ("%d bloques cortados", p.droppedBlocks() - before));
+        }
+        {
+            // empezar y parar con fundido: ni golpe al arrancar ni corte en seco al pausar
+            juce::AudioBuffer<float> blk (2, 256);
+            p.playing = false; for (int k = 0; k < 20; ++k) { blk.clear(); p.processBlock (blk, m); }
+            p.playPos = 44100.0 * 0.6; p.playing = true;
+            blk.clear(); p.processBlock (blk, m);
+            const float firstStep = std::abs (blk.getSample (0, 0));
+            for (int k = 0; k < 10; ++k) { blk.clear(); p.processBlock (blk, m); }
+            const float lastBefore = blk.getSample (0, 255);
+            float maxStep = 0, prevS = lastBefore;
+            p.playing = false;
+            for (int k = 0; k < 4; ++k) { blk.clear(); p.processBlock (blk, m); for (int i = 0; i < 256; ++i) { maxStep = std::max (maxStep, std::abs (blk.getSample (0, i) - prevS)); prevS = blk.getSample (0, i); } }
+            report ("Empieza y para sin clic (fundido)", firstStep < 0.02f && maxStep < 0.08f && std::abs (prevS) < 1.0e-4f,
+                    juce::String::formatted ("arranque %.3f, salto max al parar %.3f, final %.5f", firstStep, maxStep, std::abs (prevS)));
+        }
         {
             // la ventana se agranda o achica a cualquier tamano y el panel se escala sin deformarse
             std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());

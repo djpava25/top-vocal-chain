@@ -39,6 +39,8 @@ juce::AudioBuffer<float> render (const juce::AudioBuffer<float>& voice, double s
                                  std::atomic<float>& progress, const std::atomic<bool>& cancel);
 
 int crowdModelIndex();
+// Para las pruebas: cuantas veces cambia el intervalo de una armonia (steps grados) a lo largo de la voz
+int harmonyJumps (const juce::AudioBuffer<float>& voice, double sampleRate, int key, int scale, int steps);
 
 // Detecta la tonalidad de la voz (raiz 0..11 y si es menor)
 bool detectKey (const juce::AudioBuffer<float>& voice, double sampleRate, int& root, bool& minor);

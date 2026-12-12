@@ -46,8 +46,11 @@ bool TopChoirProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 void TopChoirProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     hostRate = sampleRate;
-    tmp.assign ((size_t) samplesPerBlock * 8 + 64, 0.0f);
+    tmp.assign ((size_t) blockCap * 8 + 64, 0.0f);
+    for (auto& o : outTmp) o.assign ((size_t) blockCap, 0.0f);
     for (auto& i : interp) i.reset();
+    fade = 0.0f;
+    juce::ignoreUnused (samplesPerBlock);
 }
 
 juce::File TopChoirProcessor::outputFolder()
@@ -61,18 +64,17 @@ bool TopChoirProcessor::loadVoice (const juce::File& f)
     if (r == nullptr || r->lengthInSamples <= 0 || r->lengthInSamples > (juce::int64) (r->sampleRate * 60 * 10)) return false;
     juce::AudioBuffer<float> b ((int) std::min<juce::uint32> (2, r->numChannels), (int) r->lengthInSamples);
     r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    playing = false;
+    juce::AudioBuffer<float> oldVoice, oldChoir;   // se liberan fuera del lock
     {
         const juce::ScopedLock sl (lock);
-        playing = false;
-        voice = std::move (b);
-        voiceRate = r->sampleRate;
-        voiceFile = f;
         choirReady = false;
-        choirBuf.setSize (0, 0);
-        choirFile = juce::File();
-        parts.clear();
+        voiceRate = r->sampleRate;
+        std::swap (voice, b); oldVoice = std::move (b);
+        std::swap (choirBuf, oldChoir);
         playPos = 0.0;
     }
+    { const juce::ScopedLock sl (metaLock); voiceFile = f; choirFile = juce::File(); parts.clear(); }
     voiceLoaded = true;
     return true;
 }
@@ -80,10 +82,14 @@ bool TopChoirProcessor::loadVoice (const juce::File& f)
 void TopChoirProcessor::clearAll()
 {
     cancel = true;
-    const juce::ScopedLock sl (lock);
-    playing = false; voiceLoaded = false; choirReady = false;
-    voice.setSize (0, 0); choirBuf.setSize (0, 0);
-    voiceFile = juce::File(); choirFile = juce::File(); parts.clear();
+    playing = false;
+    juce::AudioBuffer<float> oldVoice, oldChoir;   // se liberan fuera del lock
+    {
+        const juce::ScopedLock sl (lock);
+        voiceLoaded = false; choirReady = false;
+        std::swap (voice, oldVoice); std::swap (choirBuf, oldChoir);
+    }
+    { const juce::ScopedLock sl (metaLock); voiceFile = juce::File(); choirFile = juce::File(); parts.clear(); }
 }
 
 bool TopChoirProcessor::autoDetectKey()
@@ -113,10 +119,14 @@ void TopChoirProcessor::createVocals()
     if (! hasVoice() || rendering.load()) return;
     cancel = false; rendering = true; progress = 0.0f; playing = false;
     const auto settings = currentSettings();
-    pool.addJob ([this, settings]
+    // copia de la voz aqui (hilo de la ventana, el mismo que la carga): el hilo de audio no tiene que esperar
+    auto srcPtr = std::make_shared<juce::AudioBuffer<float>>();
+    srcPtr->makeCopyOf (voice);
+    const double sr = voiceRate;
+    const juce::File vf = getVoiceFile();
+    pool.addJob ([this, settings, srcPtr, sr, vf]
     {
-        juce::AudioBuffer<float> src; double sr; juce::File vf;
-        { const juce::ScopedLock sl (lock); src.makeCopyOf (voice); sr = voiceRate; vf = voiceFile; }
+        const auto& src = *srcPtr;
         auto res = choir::renderParts (src, sr, settings, progress, cancel);
         auto& out = res.mix;
         if (cancel.load() || out.getNumSamples() == 0) { rendering = false; return; }
@@ -152,11 +162,10 @@ void TopChoirProcessor::createVocals()
         writeWav (file, out);
         {
             const juce::ScopedLock sl (lock);
-            choirBuf = std::move (out);
-            choirFile = file;
-            parts = std::move (newParts);
+            std::swap (choirBuf, out);   // el coro anterior queda en 'out' y se libera fuera del lock
             playPos = 0.0;
         }
+        { const juce::ScopedLock sl (metaLock); choirFile = file; parts = std::move (newParts); }
         choirReady = true;
         rendering = false;
     });
@@ -165,34 +174,62 @@ void TopChoirProcessor::createVocals()
 void TopChoirProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    const int n = buffer.getNumSamples();
-    if (! playing.load()) return;   // sin reproducir: el audio de la pista pasa tal cual
+    const bool want = playing.load();
+    if (! want && fade <= 0.0f) return;   // sin reproducir: el audio de la pista pasa tal cual
+    const int total = buffer.getNumSamples(), chans = std::min (2, buffer.getNumChannels());
+    const float step = (float) (1.0 / (0.008 * hostRate));   // fundido de 8 ms al empezar y al parar
     const juce::ScopedTryLock sl (lock);
-    if (! sl.isLocked()) return;
-    const bool useChoir = choirReady.load() && choirBuf.getNumSamples() > 0;
-    const auto& src = useChoir ? choirBuf : voice;
-    if (src.getNumSamples() == 0) { playing = false; return; }
+    const bool locked = sl.isLocked();
+    if (! locked) ++dropped;
+    const bool useChoir = locked && choirReady.load() && choirBuf.getNumSamples() > 0;
+    const auto* src = ! locked ? nullptr : useChoir ? &choirBuf : &voice;
+    const bool haveSrc = src != nullptr && src->getNumSamples() > 0;
     const double ratio = voiceRate / hostRate;   // reproducir con la velocidad correcta aunque el DAW use otra frecuencia
-    const double start = playPos.load();
-    const int needed = (int) std::ceil (n * ratio) + 8;
-    if ((int) tmp.size() < needed) return;
-    int used = 0;
-    for (int c = 0; c < std::min (2, buffer.getNumChannels()); ++c)
+    bool ended = false;
+
+    for (int off = 0; off < total; off += blockCap)
     {
-        const int sc = std::min (c, src.getNumChannels() - 1);
-        for (int i = 0; i < needed; ++i)
+        const int n = std::min (blockCap, total - off);
+        // 1) el coro (o la voz) de este tramo, a la frecuencia del DAW
+        for (auto& o : outTmp) std::fill (o.begin(), o.begin() + n, 0.0f);
+        if (haveSrc && ! ended)
         {
-            const int idx = (int) start + i;
-            float v = idx < src.getNumSamples() ? src.getSample (sc, idx) : 0.0f;
-            if (useChoir && mixLead.load() && idx < voice.getNumSamples()) v += 0.8f * voice.getSample (std::min (c, voice.getNumChannels() - 1), idx);
-            tmp[(size_t) i] = v;
+            const double start = playPos.load();
+            const int needed = (int) std::ceil (n * ratio) + 8;
+            int used = 0;
+            if ((int) tmp.size() >= needed)
+            {
+                for (int c = 0; c < chans; ++c)
+                {
+                    const int sc = std::min (c, src->getNumChannels() - 1);
+                    for (int i = 0; i < needed; ++i)
+                    {
+                        const int idx = (int) start + i;
+                        float v = idx < src->getNumSamples() ? src->getSample (sc, idx) : 0.0f;
+                        if (useChoir && mixLead.load() && idx < voice.getNumSamples()) v += 0.8f * voice.getSample (std::min (c, voice.getNumChannels() - 1), idx);
+                        tmp[(size_t) i] = v;
+                    }
+                    used = interp[c].process (ratio, tmp.data(), outTmp[c].data(), n);
+                }
+            }
+            const double next = start + used;
+            playPos = next;
+            if (next >= src->getNumSamples()) { ended = true; playing = false; playPos = 0.0; }
         }
-        used = interp[c].process (ratio, tmp.data(), buffer.getWritePointer (c), n);
+        // 2) mezcla con fundido: nunca hay un salto brusco entre el audio de la pista y el coro
+        const bool on = playing.load() && haveSrc;
+        for (int i = 0; i < n; ++i)
+        {
+            fade = on ? std::min (1.0f, fade + step) : std::max (0.0f, fade - step);
+            for (int c = 0; c < chans; ++c)
+            {
+                float* d = buffer.getWritePointer (c, off);
+                d[i] = d[i] * (1.0f - fade) + outTmp[c][(size_t) i] * fade;
+            }
+        }
     }
-    if (buffer.getNumChannels() > 2) for (int c = 2; c < buffer.getNumChannels(); ++c) buffer.clear (c, 0, n);
-    const double next = start + used;
-    playPos = next;
-    if (next >= src.getNumSamples()) { playing = false; playPos = 0.0; for (auto& i : interp) i.reset(); }
+    if (buffer.getNumChannels() > 2 && fade > 0.0f) for (int c = 2; c < buffer.getNumChannels(); ++c) buffer.clear (c, 0, total);
+    if (fade <= 0.0f && ! playing.load()) for (auto& i : interp) i.reset();
 }
 
 void TopChoirProcessor::getStateInformation (juce::MemoryBlock& dest)
@@ -224,8 +261,10 @@ void TopChoirProcessor::setStateInformation (const void* data, int size)
                 {
                     juce::AudioBuffer<float> b ((int) std::min<juce::uint32> (2, r->numChannels), (int) r->lengthInSamples);
                     r->read (&b, 0, b.getNumSamples(), 0, true, true);
-                    const juce::ScopedLock sl (lock);
-                    choirBuf = std::move (b); choirFile = cf; choirReady = true;
+                    { const juce::ScopedLock sl (lock); std::swap (choirBuf, b); }
+                    choirReady = true;
+                    const juce::ScopedLock ml (metaLock);
+                    choirFile = cf;
                     const auto names = juce::StringArray::fromLines (tree.getProperty ("partNames").toString());
                     const auto files = juce::StringArray::fromLines (tree.getProperty ("partFiles").toString());
                     parts.clear();

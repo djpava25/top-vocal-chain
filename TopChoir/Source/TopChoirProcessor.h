@@ -39,7 +39,7 @@ public:
     bool loadVoice (const juce::File&);
     void clearAll();
     bool hasVoice() const { return voiceLoaded.load(); }
-    juce::File getVoiceFile() const { return voiceFile; }
+    juce::File getVoiceFile() const { const juce::ScopedLock sl (metaLock); return voiceFile; }
     const juce::AudioBuffer<float>& getVoice() const { return voice; }
     double getVoiceRate() const { return voiceRate; }
     bool autoDetectKey();
@@ -49,11 +49,12 @@ public:
     bool isRendering() const { return rendering.load(); }
     float renderProgress() const { return progress.load(); }
     bool hasChoir() const { return choirReady.load(); }
-    juce::File getChoirFile() const { const juce::ScopedLock sl (lock); return choirFile; }
+    juce::File getChoirFile() const { const juce::ScopedLock sl (metaLock); return choirFile; }
     const juce::AudioBuffer<float>& getChoir() const { return choirBuf; }
     // cada parte del coro guardada en su propio WAV (mismo largo y mismo inicio que el coro completo)
     struct Part { juce::String name; juce::File file; };
-    std::vector<Part> getParts() const { const juce::ScopedLock sl (lock); return parts; }
+    std::vector<Part> getParts() const { const juce::ScopedLock sl (metaLock); return parts; }
+    int droppedBlocks() const { return dropped.load(); }   // bloques en que el audio no pudo leer el coro (para las pruebas)
     static juce::File outputFolder();
 
     // escuchar
@@ -73,7 +74,13 @@ private:
     std::vector<Part> parts;
     std::atomic<bool> voiceLoaded { false }, choirReady { false }, rendering { false }, cancel { false };
     std::atomic<float> progress { 0.0f };
-    juce::CriticalSection lock;
+    // lock: solo protege los buffers de audio, y solo se toma un instante para cambiarlos (asi el audio nunca espera).
+    // metaLock: nombres de archivos y partes, para la ventana y la sesion (el hilo de audio no lo toca).
+    juce::CriticalSection lock, metaLock;
+    std::atomic<int> dropped { 0 };
+    static constexpr int blockCap = 512;   // el audio se procesa en tramos de hasta 512 (sirve con cualquier tamano de bloque)
+    float fade = 0.0f;                 // fundido al empezar / parar de escuchar (evita el clic)
+    std::vector<float> outTmp[2];
     juce::ThreadPool pool { 1 };
     juce::LagrangeInterpolator interp[2];
     std::vector<float> tmp;
