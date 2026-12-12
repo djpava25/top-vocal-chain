@@ -92,6 +92,8 @@ private:
     void timerCallback() override { content.tick(); }
     tfur::Look look;
     tfur::Content content;
+    TopFuriaProcessor& proc;
+    bool ready = false;
     juce::TooltipWindow tips { this, 600 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopFuriaEditor)
 };

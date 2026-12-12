@@ -633,16 +633,31 @@ void Content::animate()
     if (std::abs (led1 - l1p) > 0.002f || std::abs (led3 - l3p) > 0.002f) repaint (Rectangle<float> (ledD1.x - 30, ledD1.y - 30, ledD3.x - ledD1.x + 60, 60).toNearestInt());
 }
 
-TopFuriaEditor::TopFuriaEditor (TopFuriaProcessor& p) : AudioProcessorEditor (p), content (p)
+TopFuriaEditor::TopFuriaEditor (TopFuriaProcessor& p) : AudioProcessorEditor (p), content (p), proc (p)
 {
     setLookAndFeel (&look);
     addAndMakeVisible (content);
     content.setBounds (0, 0, W, H);
+    // la ventana se agranda o achica a cualquier tamano (del 40 % al 200 %), sin deformarse; recuerda el ultimo tamano
     setResizable (true, true);
-    setResizeLimits (700, 180, W, H);
+    setResizeLimits (W * 2 / 5, H * 2 / 5, W * 2, H * 2);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) W / (double) H);
-    setSize (1120, 288);
+    double scale = (double) p.apvts.state.getProperty ("uiScale", 0.0);
+    if (scale < 0.4 || scale > 2.0)
+    {
+        scale = 0.8;   // la primera vez: 80 %, o lo que quepa en la pantalla
+        if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            scale = juce::jlimit (0.4, 0.8, (d->userArea.getWidth() - 40) / (double) W);
+    }
+    setSize (juce::roundToInt (W * scale), juce::roundToInt (H * scale));
+    ready = true;
     startTimerHz (60);
 }
 TopFuriaEditor::~TopFuriaEditor() { setLookAndFeel (nullptr); }
-void TopFuriaEditor::resized() { content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) W)); }
+void TopFuriaEditor::resized()
+{
+    const float s = std::min ((float) getWidth() / (float) W, (float) getHeight() / (float) H);
+    const float x = ((float) getWidth() - W * s) * 0.5f, y = ((float) getHeight() - H * s) * 0.5f;
+    content.setTransform (juce::AffineTransform::scale (s).translated (x, y));
+    if (ready) proc.apvts.state.setProperty ("uiScale", (double) s, nullptr);
+}

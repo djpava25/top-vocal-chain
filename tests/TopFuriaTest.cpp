@@ -91,6 +91,7 @@ int main (int argc, char** argv)
         { Run r (p); r.go (1.2, [] (int i, int) { return 0.40f * (float) std::sin (TWO_PI * 220.0 * i / SR) * (float) (0.6 + 0.4 * std::sin (TWO_PI * 1.3 * i / SR)); }); }
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
         ed->setVisible (true); if (argc > 4 && juce::String (argv[4]) == "full") ed->setSize (TopFuriaEditor::W, TopFuriaEditor::H);
+        if (argc > 4 && juce::String (argv[4]).containsOnly ("0123456789")) ed->setSize (juce::String (argv[4]).getIntValue(), juce::String (argv[4]).getIntValue() * TopFuriaEditor::H / TopFuriaEditor::W);
         if (auto* te = dynamic_cast<TopFuriaEditor*> (ed.get())) te->tickNow();
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
         juce::File f (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
@@ -277,7 +278,14 @@ int main (int argc, char** argv)
         TopFuriaProcessor b; b.setStateInformation (mb.getData(), (int) mb.getSize());
         bool same = true; for (int i = 0; i < a.getParameters().size(); ++i) if (std::abs (a.getParameters()[i]->getValue() - b.getParameters()[i]->getValue()) > 1e-4f) same = false;
         report ("Guardar y abrir el proyecto deja todo igual", same, "");
-        { TopFuriaProcessor p; Run r (p); std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor()); if (auto* te = dynamic_cast<TopFuriaEditor*> (ed.get())) te->tickNow(); report ("La ventana se abre", ed != nullptr, ""); }
+        { TopFuriaProcessor p; Run r (p); std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor()); if (auto* te = dynamic_cast<TopFuriaEditor*> (ed.get())) te->tickNow(); report ("La ventana se abre", ed != nullptr, "");
+          // se agranda y se achica a cualquier tamano sin deformarse, y recuerda el tamano
+          ed->setSize (2800, 720); const float big = ed->getChildComponent (0)->getTransform().mat00;
+          ed->setSize (560, 144);  const float small = ed->getChildComponent (0)->getTransform().mat00;
+          ed->setSize (2100, 540);
+          std::unique_ptr<juce::AudioProcessorEditor> ed2 (p.createEditor());
+          report ("Ventana de cualquier tamano (se escala y lo recuerda)", ed->isResizable() && std::abs (big - 2.0f) < 0.01f && std::abs (small - 0.4f) < 0.01f && ed2->getWidth() == 2100,
+                  juce::String::formatted ("x%.2f, x%.2f, reabre a %d px", big, small, ed2->getWidth())); }
     }
     std::printf ("\n%s (%d fallos)\n", fails == 0 ? "TODO OK" : "HAY FALLOS", fails);
     return fails == 0 ? 0 : 1;
