@@ -70,6 +70,7 @@ bool TopChoirProcessor::loadVoice (const juce::File& f)
         choirReady = false;
         choirBuf.setSize (0, 0);
         choirFile = juce::File();
+        parts.clear();
         playPos = 0.0;
     }
     voiceLoaded = true;
@@ -82,7 +83,7 @@ void TopChoirProcessor::clearAll()
     const juce::ScopedLock sl (lock);
     playing = false; voiceLoaded = false; choirReady = false;
     voice.setSize (0, 0); choirBuf.setSize (0, 0);
-    voiceFile = juce::File(); choirFile = juce::File();
+    voiceFile = juce::File(); choirFile = juce::File(); parts.clear();
 }
 
 bool TopChoirProcessor::autoDetectKey()
@@ -116,27 +117,44 @@ void TopChoirProcessor::createVocals()
     {
         juce::AudioBuffer<float> src; double sr; juce::File vf;
         { const juce::ScopedLock sl (lock); src.makeCopyOf (voice); sr = voiceRate; vf = voiceFile; }
-        auto out = choir::render (src, sr, settings, progress, cancel);
+        auto res = choir::renderParts (src, sr, settings, progress, cancel);
+        auto& out = res.mix;
         if (cancel.load() || out.getNumSamples() == 0) { rendering = false; return; }
-        // guardar WAV 24 bit
+        const int ch = settings.stereo ? 2 : 1;
+        auto writeWav = [sr, ch] (const juce::File& file, juce::AudioBuffer<float>& b)
+        {
+            auto stream = std::unique_ptr<juce::FileOutputStream> (file.createOutputStream());
+            if (stream == nullptr) return false;
+            juce::WavAudioFormat wav;
+            auto w = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (stream.get(), sr, (unsigned) ch, 24, {}, 0));
+            if (w == nullptr) return false;
+            stream.release();
+            if (ch == 1) { b.addFrom (0, 0, b, 1, 0, b.getNumSamples()); b.applyGain (0, 0, b.getNumSamples(), 0.5f); }
+            return w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        };
+        // guardar WAV 24 bit: el coro completo y, en una carpeta al lado, cada parte por separado
         auto folder = outputFolder(); folder.createDirectory();
         juce::String name = vf.getFileNameWithoutExtension() + "_coro_" + choir::models()[(size_t) settings.model].name;
         auto file = folder.getNonexistentChildFile (name, ".wav");
-        if (auto stream = std::unique_ptr<juce::FileOutputStream> (file.createOutputStream()))
+        std::vector<Part> newParts;
+        if (! res.stems.empty())
         {
-            juce::WavAudioFormat wav;
-            const int ch = settings.stereo ? 2 : 1;
-            if (auto w = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (stream.get(), sr, (unsigned) ch, 24, {}, 0)))
+            auto partsDir = folder.getChildFile (file.getFileNameWithoutExtension() + "_partes");
+            partsDir.createDirectory();
+            int k = 1;
+            for (auto& st : res.stems)
             {
-                stream.release();
-                if (ch == 1) { out.addFrom (0, 0, out, 1, 0, out.getNumSamples()); out.applyGain (0, 0, out.getNumSamples(), 0.5f); }
-                w->writeFromAudioSampleBuffer (out, 0, out.getNumSamples());
+                auto pf = partsDir.getChildFile (juce::String (k++).paddedLeft ('0', 2) + "_" + file.getFileNameWithoutExtension() + "_" + st.tag + ".wav");
+                pf.deleteFile();
+                if (writeWav (pf, st.audio)) newParts.push_back ({ st.name, pf });
             }
         }
+        writeWav (file, out);
         {
             const juce::ScopedLock sl (lock);
             choirBuf = std::move (out);
             choirFile = file;
+            parts = std::move (newParts);
             playPos = 0.0;
         }
         choirReady = true;
@@ -182,6 +200,12 @@ void TopChoirProcessor::getStateInformation (juce::MemoryBlock& dest)
     auto state = apvts.copyState();
     state.setProperty ("voiceFile", voiceFile.getFullPathName(), nullptr);
     state.setProperty ("choirFile", getChoirFile().getFullPathName(), nullptr);
+    {
+        juce::StringArray names, files;
+        for (auto& pt : getParts()) { names.add (pt.name); files.add (pt.file.getFullPathName()); }
+        state.setProperty ("partNames", names.joinIntoString ("\n"), nullptr);
+        state.setProperty ("partFiles", files.joinIntoString ("\n"), nullptr);
+    }
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -202,6 +226,11 @@ void TopChoirProcessor::setStateInformation (const void* data, int size)
                     r->read (&b, 0, b.getNumSamples(), 0, true, true);
                     const juce::ScopedLock sl (lock);
                     choirBuf = std::move (b); choirFile = cf; choirReady = true;
+                    const auto names = juce::StringArray::fromLines (tree.getProperty ("partNames").toString());
+                    const auto files = juce::StringArray::fromLines (tree.getProperty ("partFiles").toString());
+                    parts.clear();
+                    for (int i = 0; i < std::min (names.size(), files.size()); ++i)
+                        if (juce::File (files[i]).existsAsFile()) parts.push_back ({ names[i], juce::File (files[i]) });
                 }
         }
 }

@@ -69,6 +69,55 @@ int main (int argc, char** argv)
         bool finite = true; for (int i = 0; i < a.getNumSamples(); ++i) finite &= std::isfinite (a.getSample (0, i));
         report ("Coro estereo abierto / mono centrado", dS > 50 * dM + 1 && finite && pk < 0.75f && pk > 0.5f, juce::String::formatted ("dif L-R st %.1f, mono %.3f, pico %.2f", dS, dM, pk));
     }
+    // 4b. Voces separadas: una parte por voz, mismo largo, y juntas suman exactamente el coro completo
+    {
+        choir::Settings s; s.key = 9; s.scale = 1; s.model = 3; s.thirdUp = true; s.octDown = true;
+        auto res = choir::renderParts (voice, SR, s, prog, cancel);
+        bool sameLen = res.stems.size() == 3;
+        juce::AudioBuffer<float> sum (2, res.mix.getNumSamples()); sum.clear();
+        for (auto& st : res.stems) { sameLen &= st.audio.getNumSamples() == res.mix.getNumSamples(); if (sameLen) for (int c = 0; c < 2; ++c) sum.addFrom (c, 0, st.audio, c, 0, sum.getNumSamples()); }
+        float err = 0; if (sameLen) for (int c = 0; c < 2; ++c) for (int i = 0; i < sum.getNumSamples(); ++i) err = std::max (err, std::abs (sum.getSample (c, i) - res.mix.getSample (c, i)));
+        const juce::String names = sameLen ? res.stems[0].name + ", " + res.stems[1].name + ", " + res.stems[2].name : juce::String ("?");
+        report ("Partes separadas suman el coro", sameLen && err < 1.0e-4f && names == juce::String::fromUTF8 ("Unísono, Octava abajo, Tercera arriba"),
+                names + juce::String::formatted (" | error %.2g", err));
+        if (sameLen)
+        {
+            // la tercera esta en su parte y no en la del unisono
+            const double inThird = bandDb (res.stems[2].audio, 0, 554.37, 0.4, 1.3), inUnison = bandDb (res.stems[0].audio, 0, 554.37, 0.4, 1.3);
+            const double octInOwn = bandDb (res.stems[1].audio, 0, 220.0, 0.4, 1.3), octInThird = bandDb (res.stems[2].audio, 0, 220.0, 0.4, 1.3);
+            report ("Cada voz va sola en su parte", inThird > inUnison + 20 && octInOwn > octInThird + 20,
+                    juce::String::formatted ("C#5: tercera %.1f vs unisono %.1f | A3: octava %.1f vs tercera %.1f dB", inThird, inUnison, octInOwn, octInThird));
+        }
+    }
+    // 4c. Modelo Concierto: mucha gente, parte del publico una octava abajo, murmullo en su propia parte
+    {
+        const int ci = choir::crowdModelIndex();
+        choir::Settings s; s.key = 9; s.scale = 1; s.model = ci;
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        auto res = choir::renderParts (voice, SR, s, prog, cancel);
+        const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        choir::Settings u = s; u.model = 3;
+        auto urb = choir::renderParts (voice, SR, u, prog, cancel);
+        const bool two = res.stems.size() == 2 && res.stems[1].tag == "ambiente";
+        bool finite = true; for (int i = 0; i < res.mix.getNumSamples(); ++i) finite &= std::isfinite (res.mix.getSample (0, i)) && std::isfinite (res.mix.getSample (1, i));
+        const float pk = std::max (res.mix.getMagnitude (0, 0, res.mix.getNumSamples()), res.mix.getMagnitude (1, 0, res.mix.getNumSamples()));
+        report ("Concierto: coro + ambiente, nivel correcto", ci >= 0 && choir::models()[(size_t) ci].voices >= 20 && two && finite && pk < 0.72f && pk > 0.6f,
+                juce::String::formatted ("%d voces, %d partes, pico %.2f, %.1f s", ci >= 0 ? choir::models()[(size_t) ci].voices : 0, (int) res.stems.size(), pk, ms / 1000.0));
+        // octava abajo del publico (A3) y la nota cantada (A4) relativa a la misma parte en un coro chico
+        const double a3c = bandDb (res.stems[0].audio, 0, 220.0, 0.5, 1.3) - bandDb (res.stems[0].audio, 0, 440.0, 0.5, 1.3);
+        const double a3u = bandDb (urb.stems[0].audio, 0, 220.0, 0.5, 1.3) - bandDb (urb.stems[0].audio, 0, 440.0, 0.5, 1.3);
+        report ("Concierto: hombres y mujeres en octavas", a3c > a3u + 15, juce::String::formatted ("A3 relativo: concierto %.1f vs urbano %.1f dB", a3c, a3u));
+        // publico desafinado y amplio: la nota se ensancha (energia a +/-30 cents frente al centro)
+        auto spread = [] (const juce::AudioBuffer<float>& b) { return bandDb (b, 0, 440.0 * std::pow (2.0, 0.30 / 12.0), 0.5, 1.3) - bandDb (b, 0, 440.0, 0.5, 1.3); };
+        report ("Concierto: afinacion de multitud", spread (res.stems[0].audio) > spread (urb.stems[0].audio) + 3,
+                juce::String::formatted ("+30 cents: concierto %.1f vs urbano %.1f dB", spread (res.stems[0].audio), spread (urb.stems[0].audio)));
+        if (two)
+        {
+            auto rmsOf = [] (const juce::AudioBuffer<float>& b) { double e = 0; for (int i = 0; i < b.getNumSamples(); ++i) e += b.getSample (0, i) * b.getSample (0, i); return 10 * std::log10 (e / b.getNumSamples() + 1e-20); };
+            const double diff = rmsOf (res.stems[0].audio) - rmsOf (res.stems[1].audio);
+            report ("Concierto: murmullo por debajo del canto", diff > 10 && diff < 25, juce::String::formatted ("%.1f dB", diff));
+        }
+    }
     // 5. Plugin completo: carga WAV, crea voces y guarda el archivo
     {
         auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("voz_prueba.wav");
@@ -83,6 +132,23 @@ int main (int argc, char** argv)
         for (int i = 0; i < 600 && p.isRendering(); ++i) juce::Thread::sleep (100);
         const auto f = p.getChoirFile();
         report ("Crea el coro y guarda el WAV", loaded && p.hasChoir() && f.existsAsFile() && f.getSize() > 10000, f.getFullPathName());
+        {
+            // cada parte en su propio WAV, del mismo largo que el coro
+            const auto parts = p.getParts();
+            juce::AudioFormatManager fm; fm.registerBasicFormats();
+            std::unique_ptr<juce::AudioFormatReader> mr (fm.createReaderFor (f));
+            bool ok = parts.size() == 3 && mr != nullptr;
+            for (auto& pt : parts)
+            {
+                std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (pt.file));
+                ok &= r != nullptr && mr != nullptr && r->lengthInSamples == mr->lengthInSamples && r->numChannels == 2;
+            }
+            report ("Guarda cada voz en su propio WAV", ok, parts.size() > 0 ? parts.front().file.getParentDirectory().getFileName() + juce::String::formatted (" (%d archivos)", (int) parts.size()) : juce::String ("sin partes"));
+            // la sesion recuerda las partes
+            juce::MemoryBlock mb; p.getStateInformation (mb);
+            TopChoirProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
+            report ("La sesion recuerda las voces separadas", q.getParts().size() == parts.size() && q.hasChoir(), juce::String::formatted ("%d partes", (int) q.getParts().size()));
+        }
         // reproduccion a otra frecuencia de muestreo del DAW
         p.playing = true;
         juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; float mx = 0;
@@ -91,15 +157,16 @@ int main (int argc, char** argv)
         {
             // la ventana se agranda o achica a cualquier tamano y el panel se escala sin deformarse
             std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
-            ed->setSize (660, 1350);
+            ed->setSize (TopChoirEditor::W * 3 / 2, TopChoirEditor::H * 3 / 2);
             const float big = ed->getChildComponent (0)->getTransform().mat00;
-            ed->setSize (264, 540);
+            ed->setSize (TopChoirEditor::W * 3 / 5, TopChoirEditor::H * 3 / 5);
             const float small = ed->getChildComponent (0)->getTransform().mat00;
             report ("Ventana de cualquier tamano (se escala)", ed->isResizable() && std::abs (big - 1.5f) < 0.01f && std::abs (small - 0.6f) < 0.01f,
                     juce::String::formatted ("x%.2f y x%.2f", big, small));
         }
         if (argc > 2 && juce::String (argv[1]) == "--snapshot")
         {
+            if (argc > 4) set ("model", (float) juce::String (argv[4]).getIntValue());   // --snapshot img.png 440 6 = modo Concierto
             std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
             ed->setVisible (true);
             if (auto* te = dynamic_cast<TopChoirEditor*> (ed.get())) te->tickNow();
@@ -110,6 +177,8 @@ int main (int argc, char** argv)
             std::printf ("snapshot -> %s\n", out.getFullPathName().toRawUTF8());
         }
         p.playing = false;
+        for (auto& pt : p.getParts()) pt.file.deleteFile();
+        if (! p.getParts().empty()) p.getParts().front().file.getParentDirectory().deleteRecursively();
         f.deleteFile(); tmp.deleteFile();
     }
     std::printf (fails == 0 ? "TODAS LAS PRUEBAS OK\n" : "%d FALLOS\n", fails);

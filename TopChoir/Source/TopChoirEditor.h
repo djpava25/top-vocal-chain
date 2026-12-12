@@ -16,7 +16,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void tickNow() { timerCallback(); }
-    static constexpr int W = 440, H = 900;   // tamano de diseno; la ventana se agranda o achica manteniendo la forma
+    static constexpr int W = 440, H = 990;   // tamano de diseno; la ventana se agranda o achica manteniendo la forma
 private:
     void timerCallback() override;
     void layout();
@@ -49,5 +49,9 @@ private:
     juce::File peaksFor; bool peaksChoir = false;
     bool dragOver = false;
     juce::String status;
-    juce::Rectangle<int> waveR { 70, 104, 350, 92 }, dropR { 20, 236, 400, 110 }, resultR { 20, 810, 400, 70 };
+    juce::Rectangle<int> waveR { 70, 104, 350, 92 }, dropR { 20, 236, 400, 110 }, resultR { 20, 810, 400, 70 }, partsR { 20, 886, 400, 92 };
+    // voces separadas: un recuadro por parte para arrastrarla sola, y "TODAS" para llevarlas todas a la vez
+    juce::Rectangle<int> allPartsR() const { return { partsR.getRight() - 112, partsR.getY() + 2, 112, 24 }; }
+    std::vector<juce::Rectangle<int>> partRects (int count) const;
+    juce::Image space;   // fondo galactico (nebulosa y estrellas), se dibuja una vez
 };

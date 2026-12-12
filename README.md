@@ -813,11 +813,12 @@ El motor (`TubeOptoCompressor`) está basado en el código de Dj Pava HM y calib
 Crea un **coro a partir de una sola voz** (VST3 Windows/macOS + AU en macOS), diseño propio.
 
 1. **Arrastra tu voz** (WAV, AIFF, FLAC o MP3) o pulsa **Buscar archivo**.
-2. Elige el **Modelo** de coro: Gospel, Pop, Clasico, Urbano, Etereo o Iglesia (cuántas voces, cuánto se desafinan entre ellas, diferencia de tiempo, vibrato, formantes y sala).
+2. Elige el **Modelo** de coro: Gospel, Pop, Clasico, Urbano, Etereo, Iglesia o **Concierto** (cuántas voces, cuánto se desafinan entre ellas, diferencia de tiempo, vibrato, formantes y sala).
+   - **Concierto** suena como el público coreando en un concierto: 24 personas por parte, cada una algo desafinada, entrando un poco tarde y desde abajo a la nota, parte del público una octava abajo o arriba (hombres y mujeres), voces gritadas y lejanas en una arena grande, más una parte de **Ambiente** con el murmullo de la gente.
 3. Elige el **Micrófono**: Tubo Clasico, Condensador Estudio, Ribbon, Dinamico Broadcast o Valvula Vintage (color de EQ).
 4. Añade **Octava Arriba / Abajo** y **Armonías**: **Tercera** y **Quinta**, arriba o abajo, **dentro de la tonalidad** (Tono + Escala; en el botón de Tono puedes **detectar la tonalidad** de tu voz).
-5. **ST / MONO** y **Crear Voces**: genera el coro y lo guarda como WAV de 24 bits en *Documentos/Top Choir*.
-6. **Arrastra el coro a FL Studio** desde el recuadro de resultado (o **Abrir carpeta**). Con **▶** lo escuchas en el plugin y con **M** lo escuchas junto a tu voz original.
+5. **ST / MONO** y **Crear Voces**: genera el coro y lo guarda como WAV de 24 bits en *Documentos/Top Choir*. Además guarda **cada voz por separado** (Unísono, Octava arriba, Tercera abajo…, y Ambiente en Concierto) en la carpeta *…_partes*, todas del mismo largo y empezando en el mismo punto.
+6. **Arrastra el coro a FL Studio** desde el recuadro de resultado (o **Abrir carpeta**). En **Voces separadas** arrastra cada voz a su propia pista, o **TODAS** de una vez: FL Studio pone cada archivo en su pista, alineados. Con **▶** lo escuchas en el plugin y con **M** lo escuchas junto a tu voz original.
 
 Cada cantante del coro se crea con PSOLA (cambia la nota sin efecto "ardilla"), con su propia afinación, tiempo, formante, vibrato y lugar en el estéreo.
 

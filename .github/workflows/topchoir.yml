@@ -1,0 +1,21 @@
+# Top Choir: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos (en main o en la rama
+# topchoir, para probarlo antes de pasarlo a main) o a mano desde Actions.
+name: Top Choir
+
+on:
+  push:
+    branches: [ main, topchoir ]
+    paths:
+      - 'TopChoir/**'
+      - 'tests/TopChoirTest.cpp'
+      - 'Source/DSP/Psola.h'
+      - 'Source/DSP/Effects.h'
+      - '.github/workflows/topchoir.yml'
+  workflow_dispatch:
+
+jobs:
+  topchoir:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopChoir
+      product: Top Choir

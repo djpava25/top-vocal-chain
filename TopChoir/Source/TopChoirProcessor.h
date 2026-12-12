@@ -5,7 +5,7 @@
 #include "ChoirEngine.h"
 
 // TOP CHOIR: carga una voz, crea un coro (unisono, octavas, terceras y quintas en la tonalidad)
-// y lo guarda como WAV para arrastrarlo al DAW. Tambien se puede escuchar desde el plugin.
+// y lo guarda como WAV para arrastrarlo al DAW, junto con cada parte (voz) por separado. Tambien se puede escuchar desde el plugin.
 class TopChoirProcessor : public juce::AudioProcessor
 {
 public:
@@ -51,6 +51,9 @@ public:
     bool hasChoir() const { return choirReady.load(); }
     juce::File getChoirFile() const { const juce::ScopedLock sl (lock); return choirFile; }
     const juce::AudioBuffer<float>& getChoir() const { return choirBuf; }
+    // cada parte del coro guardada en su propio WAV (mismo largo y mismo inicio que el coro completo)
+    struct Part { juce::String name; juce::File file; };
+    std::vector<Part> getParts() const { const juce::ScopedLock sl (lock); return parts; }
     static juce::File outputFolder();
 
     // escuchar
@@ -67,6 +70,7 @@ private:
     juce::AudioBuffer<float> voice, choirBuf;
     double voiceRate = 44100.0, hostRate = 44100.0;
     juce::File voiceFile, choirFile;
+    std::vector<Part> parts;
     std::atomic<bool> voiceLoaded { false }, choirReady { false }, rendering { false }, cancel { false };
     std::atomic<float> progress { 0.0f };
     juce::CriticalSection lock;

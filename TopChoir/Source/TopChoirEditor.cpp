@@ -2,8 +2,53 @@
 
 namespace
 {
-    const juce::Colour bg (0xff10202a), panel (0xff17303c), panelHi (0xff1f3f4d), line (0xff0a151b), gold (0xffeec66b), text (0xffe2ecef),
-                       dim (0xff8fb0ba), coral (0xffd2553f), coralDark (0xff8e2a1c), cyan (0xff62e0f0), btn (0xff142229);
+    // tema galactico: espacio profundo, nebulosa violeta, brillo cian y dorado de estrella
+    const juce::Colour bg (0xff05071a), panel (0x7a0f1436), panelHi (0x8c1a1f52), line (0x55a78bff), gold (0xfff3cf72), text (0xffe6ecff),
+                       dim (0xff9aa6d6), coral (0xff8a4dff), coralDark (0xff26105a), cyan (0xff62e0f0), btn (0xe0101538), star (0xffd8f4ff);
+    float hash (int x, int y, int seed) { juce::uint32 h = (juce::uint32) x * 374761393u + (juce::uint32) y * 668265263u + (juce::uint32) seed * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return (float) ((h ^ (h >> 16)) & 0xffff) / 65535.0f; }
+    float vnoise (float x, float y, int seed)
+    {
+        const int xi = (int) std::floor (x), yi = (int) std::floor (y);
+        float fx = x - (float) xi, fy = y - (float) yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+        const float a = hash (xi, yi, seed), b = hash (xi + 1, yi, seed), c = hash (xi, yi + 1, seed), d = hash (xi + 1, yi + 1, seed);
+        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    }
+    float fbm (float x, float y, int seed) { float v = 0, amp = 0.5f; for (int o = 0; o < 5; ++o) { v += amp * vnoise (x, y, seed + o); x *= 2.03f; y *= 2.03f; amp *= 0.5f; } return v; }
+
+    // nebulosa violeta arriba, azul abajo, y cientos de estrellas
+    juce::Image makeSpace (int W, int H)
+    {
+        const int w = W / 4, h = H / 4;
+        juce::Image neb (juce::Image::RGB, w, h, true);
+        {
+            juce::Image::BitmapData bd (neb, juce::Image::BitmapData::writeOnly);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
+                {
+                    const float u = (float) x / (float) w, v = (float) y / (float) h;
+                    const float q = fbm (u * 2.2f, v * 3.0f, 11);
+                    const float n = fbm (u * 2.8f + 2.0f * q, v * 3.6f + 1.2f * q, 29);
+                    const float violet = juce::jlimit (0.0f, 1.0f, (n - 0.38f) * 2.4f) * std::exp (-((u - 0.75f) * (u - 0.75f) / 0.2f + (v - 0.22f) * (v - 0.22f) / 0.08f));
+                    const float blue = juce::jlimit (0.0f, 1.0f, (n - 0.42f) * 2.6f) * std::exp (-((u - 0.2f) * (u - 0.2f) / 0.15f + (v - 0.72f) * (v - 0.72f) / 0.12f));
+                    const float r = 5 + violet * 120 + blue * 10, g = 7 + violet * 30 + blue * 60, b = 26 + violet * 150 + blue * 150;
+                    bd.setPixelColour (x, y, juce::Colour ((juce::uint8) juce::jmin (255.0f, r * 0.6f), (juce::uint8) juce::jmin (255.0f, g * 0.6f), (juce::uint8) juce::jmin (255.0f, b * 0.6f)));
+                }
+        }
+        juce::Image img (juce::Image::RGB, W, H, true);
+        juce::Graphics g (img);
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImageTransformed (neb, juce::AffineTransform::scale ((float) W / (float) w, (float) H / (float) h));
+        juce::Random rnd (20261212);
+        for (int i = 0; i < 700; ++i)
+        {
+            const float x = rnd.nextFloat() * (float) W, y = rnd.nextFloat() * (float) H;
+            const float m = std::pow (rnd.nextFloat(), 3.0f), sz = 0.5f + m * 1.8f, tint = rnd.nextFloat();
+            const auto col = tint < 0.2f ? juce::Colour (0xffffe3c4) : tint < 0.45f ? juce::Colour (0xffc9dcff) : juce::Colours::white;
+            if (m > 0.6f) { g.setColour (col.withAlpha (0.12f)); g.fillEllipse (x - sz * 2.5f, y - sz * 2.5f, sz * 5, sz * 5); }
+            g.setColour (col.withAlpha (0.25f + 0.75f * m)); g.fillEllipse (x - sz * 0.5f, y - sz * 0.5f, sz, sz);
+        }
+        return img;
+    }
     juce::String U (const char* s) { return juce::String::fromUTF8 (s); }
     juce::Font sans (float h, bool b = false) { return juce::Font (juce::FontOptions (h, b ? juce::Font::bold : juce::Font::plain)); }
 }
@@ -47,6 +92,7 @@ TopChoirEditor::TopChoirEditor (TopChoirProcessor& p) : AudioProcessorEditor (&p
     setLookAndFeel (&lnf);
     addAndMakeVisible (surface);
     surface.setSize (W, H);
+    space = makeSpace (W, H);
     surface.painter = [this] (juce::Graphics& g) { drawUi (g); };
     surface.addMouseListener (this, false);   // arrastrar el coro al DAW desde el panel
     for (auto* b : { &startOver, &gear, &play, &mixBtn, &clearBtn, &browseBtn, &modelL, &modelR, &micL, &micR, &octUp, &octDown, &keyBtn, &scaleBtn,
@@ -165,12 +211,33 @@ void TopChoirEditor::buildPeaks()
 
 void TopChoirEditor::paint (juce::Graphics& g) { g.fillAll (bg); }
 
+std::vector<juce::Rectangle<int>> TopChoirEditor::partRects (int count) const
+{
+    std::vector<juce::Rectangle<int>> r;
+    const int cols = 4, gap = 6, w = (partsR.getWidth() - gap * (cols - 1)) / cols, h = 26;
+    for (int i = 0; i < count; ++i)
+        r.push_back ({ partsR.getX() + (i % cols) * (w + gap), partsR.getY() + 32 + (i / cols) * (h + 6), w, h });
+    return r;
+}
+
 void TopChoirEditor::drawUi (juce::Graphics& g)
 {
     g.fillAll (bg);
-    auto section = [&] (int y0, int y1, juce::Colour c) { g.setColour (c); g.fillRect (0, y0, W, y1 - y0); g.setColour (line); g.fillRect (0, y1 - 3, W, 3); };
-    section (0, 84, panel); section (84, 216, panelHi); section (216, 366, panel); section (366, 510, panel); section (510, 738, panel); section (738, H, panel);
-    // titulo
+    g.drawImageAt (space, 0, 0);
+    auto section = [&] (int y0, int y1, juce::Colour c)
+    {
+        g.setColour (c); g.fillRect (0, y0, W, y1 - y0);
+        juce::ColourGradient lg (line.withAlpha (0.0f), 0.0f, 0.0f, line.withAlpha (0.0f), (float) W, 0.0f, false); lg.addColour (0.5, line);
+        g.setGradientFill (lg); g.fillRect (0, y1 - 1, W, 1);
+    };
+    section (0, 84, panel.withMultipliedAlpha (0.6f)); section (84, 216, panelHi); section (216, 366, panel); section (366, 510, panel); section (510, 738, panel); section (738, H, panel);
+    // titulo con brillo de estrella y una orbita alrededor
+    {
+        g.setColour (coral.withAlpha (0.35f));
+        g.drawEllipse (juce::Rectangle<float> (140, 26, 250, 34), 1.0f);
+        g.setColour (cyan); g.fillEllipse (378, 38, 5, 5);
+        g.setColour (cyan.withAlpha (0.25f)); g.fillEllipse (374, 34, 13, 13);
+    }
     g.setFont (sans (40.0f, true)); g.setColour (gold.withAlpha (0.25f));
     g.drawText ("TOP CHOIR", 150, 18, 230, 50, juce::Justification::centred);
     g.setColour (gold); g.drawText ("TOP CHOIR", 149, 16, 230, 50, juce::Justification::centred);
@@ -184,7 +251,7 @@ void TopChoirEditor::drawUi (juce::Graphics& g)
     buildPeaks();
     if (proc.hasVoice() && ! peaks.empty())
     {
-        g.setColour (juce::Colour (0xffffd9a0));
+        g.setColour (star);
         for (size_t i = 0; i < peaks.size(); ++i)
         {
             const float h = std::max (1.0f, peaks[i] * (w.getHeight() * 0.42f));
@@ -201,7 +268,7 @@ void TopChoirEditor::drawUi (juce::Graphics& g)
     }
     else
     {
-        g.setColour (juce::Colour (0xffffd9a0).withAlpha (0.6f)); g.fillRect (w.getX() + 6, w.getCentreY(), w.getWidth() - 12, 1.5f);
+        g.setColour (star.withAlpha (0.6f)); g.fillRect (w.getX() + 6, w.getCentreY(), w.getWidth() - 12, 1.5f);
     }
     // nombre del archivo
     g.setFont (sans (19.0f)); g.setColour (text);
@@ -236,6 +303,21 @@ void TopChoirEditor::drawUi (juce::Graphics& g)
         g.setFont (sans (19.0f)); g.setColour (text); g.drawFittedText (t, r.reduced (4, 0), juce::Justification::centred, 1);
     };
     label (U ("Modelo"), 384); label (U ("Micrófono"), 446);
+    if ((int) proc.apvts.getRawParameterValue ("model")->load() == choir::crowdModelIndex())
+    {
+        // modo concierto: un publico de estrellas
+        juce::Random r (5);
+        for (int row = 0; row < 3; ++row)
+            for (int k = 0; k < 6 + row; ++k)
+            {
+                const float x = 140.0f + (float) k * 10.0f - (float) row * 5.0f + r.nextFloat() * 3.0f, y = 398.0f + (float) row * 9.0f + r.nextFloat() * 2.0f;
+                const float sz = 3.0f + (float) row * 0.8f;
+                g.setColour (cyan.withAlpha (0.18f)); g.fillEllipse (x - sz, y - sz, sz * 2.0f, sz * 2.0f);
+                g.setColour ((k + row) % 3 == 0 ? gold : star); g.fillEllipse (x - sz * 0.45f, y - sz * 0.45f, sz * 0.9f, sz * 0.9f);
+            }
+        g.setFont (sans (10.0f, true)); g.setColour (cyan);
+        g.drawText (U ("PÚBLICO"), 128, 424, 80, 12, juce::Justification::centred);
+    }
     redBox ({ 262, 384, 106, 50 }, choir::modelNames()[(int) proc.apvts.getRawParameterValue ("model")->load()]);
     redBox ({ 262, 446, 106, 50 }, choir::micNames()[(int) proc.apvts.getRawParameterValue ("mic")->load()]);
     label (U ("Octavas"), 524); label (U ("Armonías"), 582);
@@ -269,6 +351,37 @@ void TopChoirEditor::drawUi (juce::Graphics& g)
             g.setFont (sans (13.0f)); g.setColour (dim);
             g.drawFittedText (status.isNotEmpty() ? status : (proc.hasVoice() ? U ("Elige las voces y pulsa Crear Voces.") : U ("Carga una voz para empezar (WAV, AIFF, FLAC, MP3).")),
                               r.withTrimmedRight (120).toNearestInt().reduced (8, 0), juce::Justification::centredLeft, 2);
+        }
+    }
+    // voces separadas: cada parte en su propio WAV para arrastrarla a su pista
+    {
+        const auto parts = proc.getParts();
+        g.setFont (sans (13.0f, true)); g.setColour (text);
+        g.drawText (U ("VOCES SEPARADAS"), partsR.getX() + 2, partsR.getY() + 2, 200, 24, juce::Justification::centredLeft);
+        if (parts.empty())
+        {
+            g.setFont (sans (12.0f)); g.setColour (dim);
+            g.drawFittedText (U ("Al crear el coro, cada voz sale también en su propio audio para llevarla a su pista en FL Studio."),
+                              partsR.withTrimmedTop (30).reduced (4, 0), juce::Justification::centredLeft, 2);
+        }
+        else
+        {
+            auto all = allPartsR().toFloat();
+            g.setGradientFill (juce::ColourGradient (coral, all.getCentreX(), all.getCentreY(), coralDark, all.getX(), all.getY(), true));
+            g.fillRoundedRectangle (all, 5);
+            g.setColour (cyan.withAlpha (0.7f)); g.drawRoundedRectangle (all, 5, 1.0f);
+            g.setFont (sans (12.0f, true)); g.setColour (text);
+            g.drawText (U ("TODAS >>"), all, juce::Justification::centred);
+            const auto rs = partRects ((int) parts.size());
+            for (size_t i = 0; i < parts.size(); ++i)
+            {
+                auto r = rs[i].toFloat();
+                g.setColour (cyan.withAlpha (0.08f)); g.fillRoundedRectangle (r, 5);
+                g.setColour (cyan.withAlpha (0.5f)); g.drawRoundedRectangle (r, 5, 1.0f);
+                g.setColour (gold); g.fillEllipse (r.getX() + 6, r.getCentreY() - 2.5f, 5, 5);
+                g.setFont (sans (11.0f, true)); g.setColour (text);
+                g.drawFittedText (parts[i].name, rs[i].withTrimmedLeft (14).reduced (2, 0), juce::Justification::centred, 1);
+            }
         }
     }
 }
@@ -325,7 +438,23 @@ void TopChoirEditor::showSettings()
 void TopChoirEditor::mouseUp (const juce::MouseEvent&) {}
 void TopChoirEditor::mouseDrag (const juce::MouseEvent& e)
 {
+    if (! proc.hasChoir() || e.getDistanceFromDragStart() <= 6) return;
+    const auto down = e.getEventRelativeTo (&surface).getMouseDownPosition();
     // arrastrar el coro terminado al DAW
-    if (proc.hasChoir() && resultR.withTrimmedRight (120).contains (e.getMouseDownPosition()) && e.getDistanceFromDragStart() > 6)
+    if (resultR.withTrimmedRight (120).contains (down))
+    {
         juce::DragAndDropContainer::performExternalDragDropOfFiles ({ proc.getChoirFile().getFullPathName() }, false, this);
+        return;
+    }
+    // o una parte sola, o todas a la vez (FL Studio pone cada archivo en su propia pista, desde el mismo punto)
+    const auto parts = proc.getParts();
+    juce::StringArray files;
+    if (allPartsR().contains (down))
+        for (auto& pt : parts) files.add (pt.file.getFullPathName());
+    else
+    {
+        const auto rs = partRects ((int) parts.size());
+        for (size_t i = 0; i < rs.size(); ++i) if (rs[i].contains (down)) files.add (parts[i].file.getFullPathName());
+    }
+    if (! files.isEmpty()) juce::DragAndDropContainer::performExternalDragDropOfFiles (files, false, this);
 }
