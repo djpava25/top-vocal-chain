@@ -59,7 +59,8 @@ void TopExpansionProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     sr = sampleRate > 1000.0 ? sampleRate : 44100.0;
     maxBlock = std::max (1, samplesPerBlock);
     os.reset(); os.initProcessing ((size_t) maxBlock);
-    latency = (int) std::round (os.getLatencyInSamples());
+    ceil.prepare (sr);
+    latency = (int) std::round (os.getLatencyInSamples()) + ceil.latency();
     setLatencySamples (latency);
     const double osr = sr * (double) os.getOversamplingFactor();
     for (int c = 0; c < 2; ++c) { ch[c].prepare (osr); delayLine[c].assign ((size_t) std::max (1, latency), 0.0f); }
@@ -138,6 +139,19 @@ void TopExpansionProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         os.processSamplesDown (blk);
     }
 
+    // sin Tres bandas la curva nunca pasa de 0 dBFS (como la referencia); el filtro de vuelta a 48 kHz puede dejar
+    // un sobrepico corto en golpes fuertes: el techo con 1 ms de anticipacion lo baja sin recortar
+    {
+        const bool limit = ! s.bands;
+        float* q0 = buffer.getWritePointer (0);
+        float* q1 = chs > 1 ? buffer.getWritePointer (1) : nullptr;
+        for (int i = 0; i < n; ++i)
+        {
+            float a = q0[i], b = q1 != nullptr ? q1[i] : 0.0f;
+            ceil.process (a, b, limit);
+            q0[i] = a; if (q1 != nullptr) q1[i] = b;
+        }
+    }
     // salida y encendido
     outSm.setTargetValue (juce::Decibels::decibelsToGain ((float) s.outDb));
     powerSm.setTargetValue (p ("power") > 0.5f ? 1.0f : 0.0f);

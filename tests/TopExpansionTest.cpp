@@ -130,6 +130,11 @@ int main (int argc, char** argv)
         auto a = make ({ { "curve", -50 } }), b = make ({ { "curve", 50 } });
         const double ga = db (tone (run (*a, sine (1000, -12, 1.0)), 1000)) + 12.0, gb = db (tone (run (*b, sine (1000, -12, 1.0)), 1000)) + 12.0;
         report ("Curva +50 da mas cuerpo que -50", gb > ga + 2.0, juce::String::formatted ("-50: %+.2f dB, +50: %+.2f dB", ga, gb));
+        // valores de la referencia medidos con sus renders (seno de 1 kHz a -12 dBFS): -50 +1.09, 0 +3.34, +50 +5.04 dB
+        auto z = make ({ { "curve", 0 } });
+        const double g0 = db (tone (run (*z, sine (1000, -12, 1.0)), 1000)) + 12.0;
+        report ("Curvas iguales a la referencia (-50/0/+50)", std::abs (ga - 1.089) < 0.05 && std::abs (g0 - 3.336) < 0.05 && std::abs (gb - 5.041) < 0.05,
+                juce::String::formatted ("%+.2f / %+.2f / %+.2f dB", ga, g0, gb));
     }
     // 4. Simetrica: solo armonicos impares en modo directo
     {
@@ -146,10 +151,13 @@ int main (int argc, char** argv)
     // 6. Techo 0 dB y margen sin techo
     {
         auto a = make ({ { "input", 12 } }); auto ya = run (*a, sine (1000, 0, 1.0));
-        // la curva se recorta en 0 dBFS; al volver a 48 kHz el filtro deja un pequeno sobrepico (sin recortarlo, para no crear aliasing)
-        report ("Techo 0 dB: +12 de entrada casi sin pasar 0 dBFS", db (peak (ya)) < 0.6, juce::String::formatted ("pico %+.2f dBFS", db (peak (ya))));
+        // como la referencia: sin Tres bandas el pico de salida nunca pasa de 0 dBFS
+        report ("Techo 0 dB: +12 de entrada sin pasar 0 dBFS", db (peak (ya)) <= 0.001, juce::String::formatted ("pico %+.3f dBFS", db (peak (ya))));
+        // sin techo lo que pasa de 0 dBFS vuelve a bajar por la curva (como la referencia): el pico no sube y suena distinto al recorte
         auto b = make ({ { "clip", 0 }, { "input", 6 } }); auto yb = run (*b, sine (1000, 0, 1.0));
-        report ("Sin techo: hasta +6 dB de margen", db (peak (yb)) > 0.5 && db (peak (yb)) < 6.2, juce::String::formatted ("pico %+.2f dBFS", db (peak (yb))));
+        auto c = make ({ { "clip", 1 }, { "input", 6 } }); auto yc = run (*c, sine (1000, 0, 1.0));
+        report ("Sin techo: lo que pasa de 0 dBFS baja otra vez", db (peak (yb)) <= 0.001 && db (rms (yb)) < db (rms (yc)) - 1.0,
+                juce::String::formatted ("pico %+.2f dBFS, RMS %.1f dB menos que con techo", db (peak (yb)), db (rms (yc)) - db (rms (yb))));
     }
     // 7. Tres bandas con Expansion 0 suman plano
     {
@@ -161,6 +169,15 @@ int main (int argc, char** argv)
             worst = std::max (worst, std::abs (g)); info << juce::String (g, 2) << " ";
         }
         report ("Tres bandas suman plano", worst < 0.1, info);
+        // con la curva, cerca de cada cruce el seno se reparte en dos bandas y sube un poco (referencia: +0.55 en 250 Hz, +0.59 en 2.2 kHz)
+        juce::String bump; bool okb = true;
+        for (auto [f, want] : { std::pair<double, double> { 250.0, 0.55 }, { 800.0, 0.32 }, { 2200.0, 0.59 } })
+        {
+            auto a = make ({ { "bands", 1 } }), d = make ({});
+            const double g = db (rms (run (*a, sine (f, -3, 1.2)), 0.6) / rms (run (*d, sine (f, -3, 1.2)), 0.6));
+            okb = okb && std::abs (g - want) < 0.12; bump << juce::String (g, 2) << " ";
+        }
+        report ("Tres bandas como la referencia (cruces 250 Hz y 2.2 kHz)", okb, bump);
     }
     // 8. Salida exacta y encendido = senal original
     {

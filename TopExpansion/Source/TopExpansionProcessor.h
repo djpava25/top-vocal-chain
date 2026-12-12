@@ -51,6 +51,7 @@ private:
 
     juce::dsp::Oversampling<float> os { 2 };
     tx::Channel ch[2];
+    tx::PeakCeiling ceil;
     std::vector<float> delayLine[2];
     juce::AudioBuffer<float> dry;
     int latency = 0, delayPos = 0, maxBlock = 0, currentProgram = 0;
