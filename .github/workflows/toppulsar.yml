@@ -1,0 +1,19 @@
+# Top Pulsar: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Pulsar
+
+on:
+  push:
+    branches: [ main, toppulsar ]
+    paths:
+      - 'TopPulsar/**'
+      - 'tests/TopPulsarTest.cpp'
+      - 'Top3A/Source/L3aDsp.h'
+      - '.github/workflows/toppulsar.yml'
+  workflow_dispatch:
+
+jobs:
+  toppulsar:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopPulsar
+      product: Top Pulsar

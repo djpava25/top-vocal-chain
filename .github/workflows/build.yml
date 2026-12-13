@@ -6,6 +6,9 @@ on:
     tags: [ '*' ]
     # los plugins con compilacion propia no disparan el paquete completo (~70 min)
     paths-ignore:
+      - 'TopPulsar/**'
+      - 'tests/TopPulsarTest.cpp'
+      - '.github/workflows/toppulsar.yml'
       - 'Top76/**'
       - 'tests/Top76Test.cpp'
       - 'TopStrip3/**'

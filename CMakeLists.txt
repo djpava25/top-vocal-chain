@@ -1227,6 +1227,36 @@ target_link_libraries(TopVocalChainV3
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Pulsar: amplificador nivelador optico a valvulas (estilo LA-2A), celda optica simulada, a 4x
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopPulsar
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.toppulsar"
+    PRODUCT_NAME                "Top Pulsar"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 TPls
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Dynamics
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopPulsar PRIVATE
+    TopPulsar/Source/TopPulsarProcessor.cpp
+    TopPulsar/Source/TopPulsarEditor.cpp
+)
+target_include_directories(TopPulsar PRIVATE Source TopPulsar/Source Top3A/Source)
+target_compile_definitions(TopPulsar PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopPulsar
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Prueba offline opcional:  cmake -DTVC_BUILD_TESTS=ON
 # ---------------------------------------------------------------------------
 option(TVC_BUILD_TESTS "Compilar prueba offline del DSP" OFF)
@@ -1392,6 +1422,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(VbxTest PRIVATE Source P6961/Source)
     target_compile_definitions(VbxTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top VoxStrips")
     target_link_libraries(VbxTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopPulsarTest PRODUCT_NAME "TopPulsarTest")
+    target_sources(TopPulsarTest PRIVATE tests/TopPulsarTest.cpp TopPulsar/Source/TopPulsarProcessor.cpp TopPulsar/Source/TopPulsarEditor.cpp)
+    target_include_directories(TopPulsarTest PRIVATE Source TopPulsar/Source Top3A/Source)
+    target_compile_definitions(TopPulsarTest PRIVATE PULSAR_TUNE=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Pulsar")
+    target_link_libraries(TopPulsarTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(Top3ATest PRODUCT_NAME "Top3ATest")
     target_sources(Top3ATest PRIVATE tests/Top3ATest.cpp Top3A/Source/Top3AProcessor.cpp Top3A/Source/Top3AEditor.cpp)
     target_include_directories(Top3ATest PRIVATE Source Top3A/Source)
