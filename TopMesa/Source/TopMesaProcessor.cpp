@@ -24,9 +24,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopMesaProcessor::createLayo
     // Filtro paso alto
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "hpfOn", 1 }, "Filtro IN", false));
+    
+    juce::NormalisableRange<float> rangoHpf (20.0f, 500.0f, 1.0f);
+    rangoHpf.setSkewForCentre (100.0f);
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "hpfFreq", 1 }, "Filtro frec",
-        juce::NormalisableRange<float> (20.0f, 500.0f, 1.0f).setSkewForCentre (100.0f), 80.0f, attrHz));
+        rangoHpf, 80.0f, attrHz));
 
     // EQ global
     params.push_back (std::make_unique<juce::AudioParameterBool> (
@@ -36,9 +39,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopMesaProcessor::createLayo
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "loGain", 1 }, "Graves ganancia",
         juce::NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 0.0f, attrDB));
+    
+    juce::NormalisableRange<float> rangoLo (40.0f, 800.0f, 1.0f);
+    rangoLo.setSkewForCentre (180.0f);
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "loFreq", 1 }, "Graves frec",
-        juce::NormalisableRange<float> (40.0f, 800.0f, 1.0f).setSkewForCentre (180.0f), 120.0f, attrHz));
+        rangoLo, 120.0f, attrHz));
+    
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "loBell", 1 }, "Graves campana", false));
 
@@ -46,20 +53,30 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopMesaProcessor::createLayo
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "midGain", 1 }, "Medios ganancia",
         juce::NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 0.0f, attrDB));
+    
+    juce::NormalisableRange<float> rangoMid (400.0f, 8000.0f, 1.0f);
+    rangoMid.setSkewForCentre (1800.0f);
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "midFreq", 1 }, "Medios frec",
-        juce::NormalisableRange<float> (400.0f, 8000.0f, 1.0f).setSkewForCentre (1800.0f), 1500.0f, attrHz));
+        rangoMid, 1500.0f, attrHz));
+    
+    juce::NormalisableRange<float> rangoQ (0.4f, 4.0f, 0.01f);
+    rangoQ.setSkewForCentre (1.0f);
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "midQ", 1 }, "Medios ancho",
-        juce::NormalisableRange<float> (0.4f, 4.0f, 0.01f).setSkewForCentre (1.0f), 0.9f, attrQ));
+        rangoQ, 0.9f, attrQ));
 
     // Agudos
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "hiGain", 1 }, "Agudos ganancia",
         juce::NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 0.0f, attrDB));
+    
+    juce::NormalisableRange<float> rangoHi (800.0f, 15000.0f, 1.0f);
+    rangoHi.setSkewForCentre (4000.0f);
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "hiFreq", 1 }, "Agudos frec",
-        juce::NormalisableRange<float> (800.0f, 15000.0f, 1.0f).setSkewForCentre (4000.0f), 8000.0f, attrHz));
+        rangoHi, 8000.0f, attrHz));
+    
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "hiBell", 1 }, "Agudos campana", false));
 
@@ -108,12 +125,17 @@ TopMesaProcessor::~TopMesaProcessor() = default;
 void TopMesaProcessor::prepareToPlay (double sr, int samplesPerBlock)
 {
     sampleRate = sr;
+    maxBlock = samplesPerBlock;
+
+    // Coeficientes iniciales antes de preparar filtros
+    updateCoefficients();
 
     // Filtros
-    for (auto& f : hpfFilters)  f.prepare ({ sr, (juce::uint32) samplesPerBlock, 2 });
-    for (auto& f : loFilters)   f.prepare ({ sr, (juce::uint32) samplesPerBlock, 2 });
-    for (auto& f : midFilters)  f.prepare ({ sr, (juce::uint32) samplesPerBlock, 2 });
-    for (auto& f : hiFilters)   f.prepare ({ sr, (juce::uint32) samplesPerBlock, 2 });
+    juce::dsp::ProcessSpec spec { sr, (juce::uint32) samplesPerBlock, 2 };
+    for (auto& f : hpfFilters)  { f.prepare (spec); f.reset(); }
+    for (auto& f : loFilters)   { f.prepare (spec); f.reset(); }
+    for (auto& f : midFilters)  { f.prepare (spec); f.reset(); }
+    for (auto& f : hiFilters)   { f.prepare (spec); f.reset(); }
 
     // Suavizadores
     smInputGain .reset (sr, 0.02);
@@ -155,10 +177,11 @@ void TopMesaProcessor::prepareToPlay (double sr, int samplesPerBlock)
     oversampling->initProcessing ((size_t) samplesPerBlock);
     setLatencySamples (juce::roundToInt (oversampling->getLatencyInSamples()));
 
-    // Bloqueador DC
-    for (auto& dcb : dcBlockers) dcb.prepare (sr);
-
-    updateCoefficients();
+    // Bloqueador DC a frecuencia sobremuestreada
+    for (auto& dcb : dcBlockers) dcb.prepare (sr * 2.0);
+    for (auto& dcb : dcBlockers) dcb.reset();
+    
+    oversampling->reset();
 }
 
 void TopMesaProcessor::releaseResources()
@@ -178,44 +201,44 @@ void TopMesaProcessor::updateCoefficients()
 
     // HPF 12 dB/oct (Q = 0.707)
     {
-        float f = clampF (smHpfFreq.getTargetValue());
+        float f = clampF (smHpfFreq.getCurrentValue());
         auto c = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sr, f, 0.707f);
-        for (auto& filt : hpfFilters) filt.coefficients = c;
+        for (auto& filt : hpfFilters) *filt.coefficients = c;
     }
 
     // Graves
     {
-        float f = clampF (smLoFreq.getTargetValue());
-        float g = juce::Decibels::decibelsToGain (smLoGain.getTargetValue());
+        float f = clampF (smLoFreq.getCurrentValue());
+        float g = juce::Decibels::decibelsToGain (smLoGain.getCurrentValue());
         bool bell = paramLoBell ? paramLoBell->load() > 0.5f : false;
-        Coeffs c;
+        std::array<float, 6> c;
         if (bell)
             c = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (sr, f, 0.8f, g);
         else
             c = juce::dsp::IIR::ArrayCoefficients<float>::makeLowShelf (sr, f, 0.6f, g);
-        for (auto& filt : loFilters) filt.coefficients = c;
+        for (auto& filt : loFilters) *filt.coefficients = c;
     }
 
     // Medios (siempre campana)
     {
-        float f = clampF (smMidFreq.getTargetValue());
-        float g = juce::Decibels::decibelsToGain (smMidGain.getTargetValue());
-        float q = smMidQ.getTargetValue();
+        float f = clampF (smMidFreq.getCurrentValue());
+        float g = juce::Decibels::decibelsToGain (smMidGain.getCurrentValue());
+        float q = smMidQ.getCurrentValue();
         auto c = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (sr, f, q, g);
-        for (auto& filt : midFilters) filt.coefficients = c;
+        for (auto& filt : midFilters) *filt.coefficients = c;
     }
 
     // Agudos
     {
-        float f = clampF (smHiFreq.getTargetValue());
-        float g = juce::Decibels::decibelsToGain (smHiGain.getTargetValue());
+        float f = clampF (smHiFreq.getCurrentValue());
+        float g = juce::Decibels::decibelsToGain (smHiGain.getCurrentValue());
         bool bell = paramHiBell ? paramHiBell->load() > 0.5f : false;
-        Coeffs c;
+        std::array<float, 6> c;
         if (bell)
             c = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (sr, f, 0.8f, g);
         else
             c = juce::dsp::IIR::ArrayCoefficients<float>::makeHighShelf (sr, f, 0.6f, g);
-        for (auto& filt : hiFilters) filt.coefficients = c;
+        for (auto& filt : hiFilters) *filt.coefficients = c;
     }
 }
 
@@ -226,8 +249,8 @@ float TopMesaProcessor::saturate (float x)
 {
     constexpr float H = 2.0f;
     constexpr float b = 0.08f;
-    const float t0 = std::tanh (b);
-    const float denom = 1.0f - t0 * t0;
+    constexpr float t0 = std::tanh (b);
+    constexpr float denom = 1.0f - t0 * t0;
     float u = x / H;
     float y = (std::tanh (u + b) - t0) / denom;
     return H * y;
@@ -239,8 +262,15 @@ float TopMesaProcessor::saturate (float x)
 void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    const int numChannels = buffer.getNumChannels();
+    
+    const int totalIn  = getTotalNumInputChannels();
+    const int totalOut = getTotalNumOutputChannels();
+    const int numChannels = juce::jmin (totalIn, 2);
     const int numSamples  = buffer.getNumSamples();
+
+    // Limpiar canales de salida sobrantes al principio
+    for (int ch = totalIn; ch < totalOut; ++ch)
+        buffer.clear (ch, 0, numSamples);
 
     // Medidor de entrada (pico lineal del bloque, mayor de los canales)
     float inPk = 0.0f;
@@ -283,8 +313,7 @@ void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         const int len = juce::jmin (chunkSize, numSamples - base);
 
-        // Avanzar suavizadores
-        smInputGain .skip (len);
+        // Avanzar suavizadores (smInputGain y smHpfMix SIN skip)
         smHpfFreq   .skip (len);
         smLoFreq    .skip (len);
         smMidFreq   .skip (len);
@@ -293,7 +322,6 @@ void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         smMidGain   .skip (len);
         smHiGain    .skip (len);
         smMidQ      .skip (len);
-        smHpfMix    .skip (len);
 
         // Recalcular coeficientes al inicio de cada tramo
         updateCoefficients();
@@ -303,14 +331,14 @@ void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             const int idx = base + i;
 
-            // Ganancia de entrada (multiplicativa)
+            // Ganancia de entrada (multiplicativa) - leer una vez por muestra
             const float gIn = smInputGain.getNextValue();
 
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 float x = buffer.getSample (ch, idx) * gIn;
 
-                // HPF con mezcla suave
+                // HPF con mezcla suave - leer mix una vez por muestra
                 float hpfOut = hpfFilters[ch].processSample (x);
                 float mix = smHpfMix.getNextValue();
                 x = x + mix * (hpfOut - x);
@@ -331,36 +359,39 @@ void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         satPk = juce::jmax (satPk, buffer.getMagnitude (ch, 0, numSamples));
     satPeak.store (satPk);
 
-    // Sobremuestreo + saturacion + bloqueador DC
+    // Sobremuestreo + saturacion + bloqueador DC en sub-bloques
     auto block = juce::dsp::AudioBlock<float> (buffer);
-    auto upBlock = oversampling->processSamplesUp (block);
+    auto channelBlock = block.getSubsetChannelBlock (0, (size_t) numChannels);
 
-    const int upChannels = upBlock.getNumChannels();
-    const int upSamples  = upBlock.getNumSamples();
-
-    for (int ch = 0; ch < upChannels; ++ch)
+    for (int start = 0; start < numSamples; start += maxBlock)
     {
-        float* chData = upBlock.getChannelPointer (ch);
-        for (int i = 0; i < upSamples; ++i)
-        {
-            float x = chData[i];
-            x = saturate (x);
-            x = dcBlockers[ch].process (x);
-            chData[i] = x;
-        }
-    }
+        const int len = juce::jmin (maxBlock, numSamples - start);
+        auto subBlock = channelBlock.getSubBlock ((size_t) start, (size_t) len);
+        auto upBlock = oversampling->processSamplesUp (subBlock);
 
-    oversampling->processSamplesDown (block);
+        const int upChannels = upBlock.getNumChannels();
+        const int upSamples  = upBlock.getNumSamples();
+
+        for (int ch = 0; ch < upChannels; ++ch)
+        {
+            float* chData = upBlock.getChannelPointer (ch);
+            for (int i = 0; i < upSamples; ++i)
+            {
+                float x = chData[i];
+                x = saturate (x);
+                x = dcBlockers[ch].process (x);
+                chData[i] = x;
+            }
+        }
+
+        oversampling->processSamplesDown (subBlock);
+    }
 
     // Medidor de salida
     float outPk = 0.0f;
     for (int ch = 0; ch < numChannels; ++ch)
         outPk = juce::jmax (outPk, buffer.getMagnitude (ch, 0, numSamples));
     outPeak.store (outPk);
-
-    // Limpiar canales de salida sobrantes (si los hay)
-    for (int ch = numChannels; ch < buffer.getNumChannels(); ++ch)
-        buffer.clear (ch, 0, numSamples);
 }
 
 //------------------------------------------------------------------

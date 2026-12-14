@@ -64,10 +64,10 @@ private:
 
     // Frecuencia de muestreo
     double sampleRate = 44100.0;
+    int maxBlock = 512; // tamano maximo de bloque para sobremuestreo
 
     // Filtros: un array de 2 por banda (L y R)
     using Filter = juce::dsp::IIR::Filter<float>;
-    using Coeffs = juce::dsp::IIR::ArrayCoefficients<float>;
 
     std::array<Filter, 2> hpfFilters;
     std::array<Filter, 2> loFilters;
@@ -105,7 +105,7 @@ private:
     };
     std::array<DCBlocker, 2> dcBlockers;
 
-    // Recalcula coeficientes con los valores objetivo actuales
+    // Recalcula coeficientes con los valores actuales suavizados
     void updateCoefficients();
 
     // Curva de saturacion asimetrica
