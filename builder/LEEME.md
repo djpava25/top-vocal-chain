@@ -1,0 +1,66 @@
+# AnalogHM Plugin Builder
+
+Claude dirige y Nemotron 3 Ultra (la IA gratis de NVIDIA) escribe el código.
+
+1. **Claude** escribe el plan de un plugin en una rama `nemotron/<Plugin>` (archivo `builder/planes/<Plugin>/plan.md`), dividido en pasos pequeños.
+2. **Tú** corres este programa en tu PC. Le pasa cada paso a Nemotron con tu clave, guarda los archivos que escribe y los sube a GitHub.
+3. **GitHub** compila el plugin solo (workflow "Nemotron (Plugin Builder)") cuando ya están todos los archivos.
+4. **Claude** revisa la compilación y el código, y si algo falla agrega pasos de arreglo al plan. Vuelves a correr el programa.
+
+## Instalar (una sola vez)
+
+1. Instala Python y Git. En PowerShell:
+   ```
+   winget install --id Python.Python.3.12 -e
+   winget install --id Git.Git -e
+   ```
+2. Baja tu repositorio, por ejemplo en Documentos:
+   ```
+   cd $HOME\Documents
+   git clone https://github.com/djpava25/top-vocal-chain
+   ```
+3. Saca tu clave gratis en build.nvidia.com: entra con tu cuenta, abre el modelo Nemotron 3 Ultra y pulsa "Get API Key". La clave empieza con `nvapi-`.
+
+## Usar
+
+Doble clic en `builder\Ejecutar Builder.cmd`.
+
+- La primera vez te pide la clave. Se guarda cifrada con tu usuario de Windows en `%APPDATA%\AnalogHM\PluginBuilder`, nunca en el repositorio. No la pegues en ningún chat.
+- Eliges el plan y el programa hace los pasos pendientes. Cada paso tarda unos minutos.
+- La primera vez que sube a GitHub, Git abre el navegador para que entres a tu cuenta.
+- Al terminar te da el enlace de la compilación. Avísale a Claude para que lo revise.
+
+Opciones (desde una terminal en la carpeta del repositorio):
+
+| Comando | Qué hace |
+|---|---|
+| `py builder\analoghm_builder.py --plan TopTrim` | Corre los pasos pendientes de ese plan |
+| `py builder\analoghm_builder.py --plan TopTrim --repetir 2` | Vuelve a hacer el paso 2 |
+| `py builder\analoghm_builder.py --clave` | Cambia tu clave o pasa a OpenRouter |
+| `py builder\analoghm_builder.py --sin-subir` | Hace todo pero no sube a GitHub |
+
+## Formato del plan (lo escribe Claude)
+
+```
+# Plan: Top Trim
+objetivo: TopTrim
+producto: Top Trim
+
+Descripción general que Nemotron lee en todos los pasos.
+
+## Paso 1: Procesador de audio
+archivos: TopTrim/Source/TopTrimProcessor.h, TopTrim/Source/TopTrimProcessor.cpp
+leer: (opcional) archivos que Nemotron debe leer como referencia
+
+Instrucciones del paso.
+```
+
+- Nemotron solo puede escribir los archivos de la línea `archivos:` de cada paso. Si escribe otros, el programa los ignora.
+- Cada respuesta completa de Nemotron queda en `builder/planes/<Plugin>/respuestas/` para que Claude la revise.
+- Los pasos hechos quedan en `builder/planes/<Plugin>/progreso.txt`.
+- `<Plugin>/nemotron-plugin.cmake` (lo escribe Claude) agrega el plugin a la compilación.
+- Las reglas que Nemotron sigue siempre están en `builder/reglas.md`.
+
+## Privacidad
+
+Lo que el programa manda a Nemotron (el plan y el código) lo recibe NVIDIA, que puede guardarlo para mejorar sus productos. No pongas contraseñas ni datos privados en los planes.

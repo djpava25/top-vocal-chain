@@ -1227,6 +1227,15 @@ target_link_libraries(TopVocalChainV3
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Plugins escritos por Nemotron con el AnalogHM Plugin Builder (ramas nemotron/<Target>).
+# Cada uno trae su propio <Target>/nemotron-plugin.cmake; en main no hay ninguno.
+# ---------------------------------------------------------------------------
+file(GLOB TVC_NEMOTRON_PLUGINS "${CMAKE_CURRENT_SOURCE_DIR}/*/nemotron-plugin.cmake")
+foreach(tvc_np ${TVC_NEMOTRON_PLUGINS})
+    include(${tvc_np})
+endforeach()
+
+# ---------------------------------------------------------------------------
 # Prueba offline opcional:  cmake -DTVC_BUILD_TESTS=ON
 # ---------------------------------------------------------------------------
 option(TVC_BUILD_TESTS "Compilar prueba offline del DSP" OFF)
