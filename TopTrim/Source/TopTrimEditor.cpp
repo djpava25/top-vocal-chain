@@ -107,9 +107,14 @@ void LevelMeter::paint (juce::Graphics& g)
     g.setColour (bgDark);
     g.fillRect (bounds);
 
-    // Area del medidor (todo el alto menos espacio para etiqueta abajo)
-    auto meterArea = bounds.reduced (8.0f, 8.0f);
-    auto labelArea = meterArea.removeFromBottom (18.0f);
+    // Etiqueta usando ancho completo del componente, letra 10px
+    auto labelArea = bounds.removeFromBottom (16.0f);
+    g.setColour (juce::Colour (0xff9a9ca3));
+    g.setFont (juce::FontOptions (10.0f));
+    g.drawText (label, labelArea, juce::Justification::centred);
+
+    // Area del medidor (riel y barra) dentro del area reducida
+    auto meterArea = bounds.reduced (8.0f, 4.0f);
 
     // Riel oscuro que ocupa todo el alto del medidor
     g.setColour (railCol);
@@ -138,11 +143,6 @@ void LevelMeter::paint (juce::Graphics& g)
         float y = meterArea.getBottom() - (db + 60.0f) / 60.0f * meterArea.getHeight();
         g.drawLine (meterArea.getX(), y, meterArea.getRight(), y, 0.5f);
     }
-
-    // Etiqueta abajo
-    g.setColour (juce::Colour (0xff9a9ca3));
-    g.setFont (juce::FontOptions (11.0f));
-    g.drawText (label, labelArea, juce::Justification::centred);
 }
 
 void LevelMeter::resized() {}
@@ -166,11 +166,11 @@ void CorrelationMeter::paint (juce::Graphics& g)
     g.setColour (bgDark);
     g.fillRoundedRectangle (bounds, 4.0f);
 
-    // Etiqueta arriba
-    auto labelArea = bounds.removeFromTop (20.0f);
+    // Etiqueta arriba usando ancho completo
+    auto labelArea = bounds.removeFromTop (18.0f);
     g.setColour (juce::Colour (0xff9a9ca3));
-    g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("Correlacion", labelArea.reduced (8.0f), juce::Justification::centred);
+    g.setFont (juce::FontOptions (10.0f));
+    g.drawText ("Correlacion", labelArea, juce::Justification::centred);
 
     // Area del medidor
     auto meterArea = bounds.reduced (12.0f, 8.0f);
@@ -219,7 +219,7 @@ TopTrimEditor::TopTrimEditor (TopTrimProcessor& p)
       gainLabel ("gainLabel", "Ganancia"), widthLabel ("widthLabel", "Ancho"), monoLowLabel ("monoLowLabel", "Graves mono")
 {
     setLookAndFeel (&lnf);
-    setSize (520, 320);
+    setSize (520, 300);
     setResizable (false, false);
 
     // ----- Etiquetas de perillas -----
@@ -273,32 +273,32 @@ TopTrimEditor::TopTrimEditor (TopTrimProcessor& p)
 
     // ----- Formato de texto de las cajas (despues de los attachments) -----
     // Ganancia: 1 decimal + " dB"
-    gainSlider.setTextFromValueFunction ([](double value, int) {
+    gainSlider.textFromValueFunction = [] (double value) {
         return juce::String (value, 1) + " dB";
-    });
-    gainSlider.setValueFromTextFunction ([](const juce::String& text) {
+    };
+    gainSlider.valueFromTextFunction = [] (const juce::String& text) {
         return text.replace ("dB", "").replace (" ", "").getDoubleValue();
-    });
+    };
     gainSlider.updateText();
 
     // Ancho: entero + " %"
-    widthSlider.setTextFromValueFunction ([](double value, int) {
+    widthSlider.textFromValueFunction = [] (double value) {
         return juce::String (juce::roundToInt (value)) + " %";
-    });
-    widthSlider.setValueFromTextFunction ([](const juce::String& text) {
+    };
+    widthSlider.valueFromTextFunction = [] (const juce::String& text) {
         return text.replace ("%", "").replace (" ", "").getDoubleValue();
-    });
+    };
     widthSlider.updateText();
 
     // Graves mono: entero + " Hz", o "Apagado" si es 0
-    monoLowSlider.setTextFromValueFunction ([](double value, int) {
+    monoLowSlider.textFromValueFunction = [] (double value) {
         if (value == 0.0) return juce::String ("Apagado");
         return juce::String (juce::roundToInt (value)) + " Hz";
-    });
-    monoLowSlider.setValueFromTextFunction ([](const juce::String& text) {
+    };
+    monoLowSlider.valueFromTextFunction = [] (const juce::String& text) {
         if (text.containsIgnoreCase ("apagado")) return 0.0;
         return text.replace ("Hz", "").replace (" ", "").getDoubleValue();
-    });
+    };
     monoLowSlider.updateText();
 
     // ----- Medidores -----
@@ -335,64 +335,53 @@ void TopTrimEditor::paint (juce::Graphics& g)
 
 void TopTrimEditor::resized()
 {
-    auto area = getLocalBounds().reduced (16);
-    area.removeFromTop (44); // espacio bajo la franja superior
+    auto area = getLocalBounds().withTrimmedTop (44).reduced (12);
 
-    // Layout: perillas con etiquetas arriba, botones abajo (12px margen), medidores a la derecha ocupando todo el alto
-    int knobW = 110;
-    int knobH = 130;
-    int labelH = 18;
-    int gap = 16;
-    int btnH = 32;
-    int btnGap = 8;
-    int marginBottom = 12;
+    // Area de medidores a la derecha
+    auto meters = area.removeFromRight (124);
+    area.removeFromRight (12);
 
-    int startX = area.getX();
-    int startY = area.getY();
-    int rightMargin = 16;
+    // En meters: corrMeter ocupa meters.removeFromBottom (64)
+    corrMeter.setBounds (meters.removeFromBottom (64));
+    meters.removeFromBottom (8);
 
-    // Area de medidores a la derecha (ancho fijo)
-    int meterW = 50;
-    int meterGap = 10;
-    int metersTotalW = 2 * meterW + meterGap;
-    int meterX = area.getRight() - metersTotalW - rightMargin;
+    // Lo que queda se parte en dos columnas iguales con 8 px de separacion
+    auto inMeterArea = meters.removeFromLeft (meters.getWidth() / 2);
+    meters.removeFromLeft (8);
+    auto outMeterArea = meters;
 
-    // Area de controles a la izquierda
-    int controlsRight = meterX - gap;
+    inMeter.setBounds (inMeterArea);
+    outMeter.setBounds (outMeterArea);
 
-    // Perillas centradas horizontalmente en el area de controles
-    int controlsWidth = controlsRight - startX;
-    int knobsTotalW = 3 * knobW + 2 * gap;
-    int knobsStartX = startX + (controlsWidth - knobsTotalW) / 2;
+    // En area: botones en area.removeFromBottom (32) partidos en tres partes iguales con 8 px entre ellos
+    auto buttonArea = area.removeFromBottom (32);
+    auto btnW = (buttonArea.getWidth() - 16) / 3;
+    phaseLButton.setBounds (buttonArea.removeFromLeft (btnW));
+    buttonArea.removeFromLeft (8);
+    phaseRButton.setBounds (buttonArea.removeFromLeft (btnW));
+    buttonArea.removeFromLeft (8);
+    bypassButton.setBounds (buttonArea);
 
-    // Etiquetas encima de perillas
-    gainLabel.setBounds (knobsStartX, startY, knobW, labelH);
-    widthLabel.setBounds (knobsStartX + knobW + gap, startY, knobW, labelH);
-    monoLowLabel.setBounds (knobsStartX + 2 * (knobW + gap), startY, knobW, labelH);
+    area.removeFromBottom (8);
 
-    // Perillas
-    int knobY = startY + labelH + 4;
-    gainSlider.setBounds (knobsStartX, knobY, knobW, knobH);
-    widthSlider.setBounds (knobsStartX + knobW + gap, knobY, knobW, knobH);
-    monoLowSlider.setBounds (knobsStartX + 2 * (knobW + gap), knobY, knobW, knobH);
+    // Lo que queda de area se parte en tres columnas iguales
+    auto colW = (area.getWidth() - 16) / 3;
 
-    // Botones pegados al borde inferior con margen
-    int btnY = area.getBottom() - marginBottom - btnH;
-    int btnW = 100;
-    int buttonsTotalW = 3 * btnW + 2 * btnGap;
-    int buttonsStartX = startX + (controlsWidth - buttonsTotalW) / 2;
+    auto gainCol = area.removeFromLeft (colW);
+    area.removeFromLeft (8);
+    auto widthCol = area.removeFromLeft (colW);
+    area.removeFromLeft (8);
+    auto monoLowCol = area;
 
-    phaseLButton.setBounds (buttonsStartX, btnY, btnW, btnH);
-    phaseRButton.setBounds (buttonsStartX + btnW + btnGap, btnY, btnW, btnH);
-    bypassButton.setBounds (buttonsStartX + 2 * (btnW + btnGap), btnY, btnW, btnH);
+    // En cada columna: etiqueta en columna.removeFromTop (18) y perilla en el resto
+    gainLabel.setBounds (gainCol.removeFromTop (18));
+    gainSlider.setBounds (gainCol);
 
-    // Medidores a la derecha ocupando todo el alto disponible
-    int meterY = startY;
-    int meterH = area.getHeight() - (labelH + 4 + knobH) - 10; // deja espacio visual arriba
+    widthLabel.setBounds (widthCol.removeFromTop (18));
+    widthSlider.setBounds (widthCol);
 
-    inMeter.setBounds (meterX, meterY, meterW, meterH / 2 - 6);
-    outMeter.setBounds (meterX + meterW + meterGap, meterY, meterW, meterH / 2 - 6);
-    corrMeter.setBounds (meterX, meterY + meterH / 2 + 6, metersTotalW, 60);
+    monoLowLabel.setBounds (monoLowCol.removeFromTop (18));
+    monoLowSlider.setBounds (monoLowCol);
 }
 
 void TopTrimEditor::timerCallback()
