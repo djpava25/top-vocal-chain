@@ -29,6 +29,7 @@ public:
     void setCurrentProgram (int) override;
     const juce::String getProgramName (int) override;
     static juce::String getProgramCategory (int);
+    static int getProgramGenre (int);          // estilo que la IA reconoce en la descripcion del sonido (-1 = ninguno)
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -61,6 +62,7 @@ private:
     static constexpr int kVoices = 24;
     std::array<gen::Voice, kVoices> voices;
     gen::Chorus chorus; gen::TempoDelay delay; gen::Reverb reverb;
+    float crushL = 0, crushR = 0, crushPhase = 0;      // lo-fi: muestra retenida
     double sr = 48000.0;
     juce::uint64 stamp = 1;
     // teclas

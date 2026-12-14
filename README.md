@@ -1095,7 +1095,9 @@ La IA funciona dentro del plugin, sin internet.
   piano acústico y cuerda pulsada (requinto, guitarra).
 - **Arpegiador por género** al tempo del DAW: dembow, trap, montuno de salsa, guajeo de merengue,
   skank de reggae, bachata y afro, con acorde automático (tocas una nota y suena el acorde).
-- **Banco de 246 sonidos de fábrica en 18 categorías** (arpegios, plucks, pianos, pianos eléctricos, órganos, bajos, 808, pads, atmósferas, leads, campanas y mallets, cuerdas, metales y vientos, guitarras, acordeón, acordes y stabs, coros, efectos), hechos por la misma IA y nivelados para que todos suenen parejos. El menú los agrupa por categoría y las flechas ‹ › pasan de uno en uno.
+- **Banco de 507 sonidos de fábrica en 22 categorías**, nivelados para que todos suenen parejos. El menú los muestra por instrumento y también **POR ESTILO** (trap de Atlanta, trap de Detroit, drill, plugg, pluggnb, rage, phonk, Memphis, Jersey club, boom bap, reguetón, dembow, salsa, merengue y más). Las flechas ‹ › pasan de uno en uno.
+- **Estilos estudiados**: Atlanta (campanas, flautas y coros sobre 808 largo y sucio), Detroit (piano oscuro que rebota y 808 que se desliza), drill (sitar, koto, cuerdas de terror y 808 deslizado), plugg (sonidos de juguete y videojuego), rage (sierras enormes), phonk (cencerro sucio y bajo reese), Jersey (voces cortadas en ráfagas).
+- **Instrumentos nuevos**: cencerro, voz cortada, arpa y cuerdas del mundo (sitar, koto). Ritmos nuevos del arpegiador: Detroit, Plugg, Drill y Jersey. Perilla **LO-FI** para el grano de sampler viejo.
 - **CREAR** y **OTRA VERSIÓN**: cada descripción da un sonido y puedes pedir variaciones.
 - Interfaz galáctica que se puede agrandar o achicar (40 % a 200 %) y teclado en pantalla.
 

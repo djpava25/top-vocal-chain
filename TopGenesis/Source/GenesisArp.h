@@ -9,7 +9,7 @@
 
 namespace gen
 {
-enum ArpPattern { pFree = 0, pDembow, pTrap, pMontuno, pMerengue, pSkank, pBachata, pAfro, kNumPatterns };
+enum ArpPattern { pFree = 0, pDembow, pTrap, pMontuno, pMerengue, pSkank, pBachata, pAfro, pDetroit, pPlugg, pDrill, pJersey, kNumPatterns };
 enum ArpMode { mUp = 0, mDown, mUpDown, mRandom, mChord };
 enum ChordType { cOff = 0, cMaj, cMin, cMin7, cMaj7, cMin9, cSus2, cFifth, cOct };
 
@@ -63,6 +63,18 @@ inline const Pattern& pattern (int id)
         // Afro: tresillo + golpes sueltos, con aire
         v[pAfro].s = { S (0, 1.0f), R(), R(), S (2, 0.8f), R(), R(), S (1, 0.85f), R(),
                        R(), R(), S (3, 0.8f), R(), S (2, 0.75f), R(), R(), R() };
+        // Detroit: piano que rebota, pocas notas y huecos para que el rapero entre a destiempo
+        v[pDetroit].s = { S (0, 1.0f), R(), R(), S (2, 0.75f), R(), R(), S (1, 0.85f, false, 0, 0.7f), R(),
+                          R(), S (0, 0.7f, false, 1), R(), S (2, 0.8f), R(), S (3, 0.85f), R(), S (1, 0.6f, false, 0, 0.6f) };
+        // Plugg: melodia saltarina de juguete, sube y baja con un salto de octava al final
+        v[pPlugg].s = { S (0, 1.0f), R(), S (1, 0.7f), S (2, 0.85f), R(), S (3, 0.8f), R(), S (2, 0.7f),
+                        S (1, 0.85f), R(), S (0, 0.75f, false, 1), R(), S (2, 0.8f), S (1, 0.6f), R(), R() };
+        // Drill: notas repetidas en grupos de tres que caen a destiempo (la tension del drill)
+        v[pDrill].s = { S (0, 1.0f), R(), R(), S (0, 0.6f), R(), R(), S (2, 0.9f), R(),
+                        S (1, 0.85f), R(), R(), S (1, 0.55f), R(), S (3, 0.85f), R(), S (2, 0.7f, false, 0, 0.7f) };
+        // Jersey: rafagas de tres golpes que empujan (el rebote del Jersey club)
+        v[pJersey].s = { S (0, 1.0f, false, 0, 0.6f), R(), S (0, 0.8f, false, 0, 0.6f), R(), S (0, 0.9f, false, 0, 0.6f), R(), R(), R(),
+                         S (2, 1.0f, false, 0, 0.6f), R(), S (1, 0.8f, false, 0, 0.6f), R(), S (2, 0.9f, false, 0, 0.6f), R(), S (3, 0.7f), R() };
         return v;
     }();
     return all[(size_t) std::max (0, std::min ((int) kNumPatterns - 1, id))];

@@ -71,7 +71,8 @@ gen::ai::Patch TopGenesisProcessor::autoLevel (const gen::ai::Patch& in, const s
             if (++accN == 10) { energies.push_back (acc / (10.0 * bs)); acc = 0; accN = 0; }   // ventanas de 100 ms
         }
         std::sort (energies.begin(), energies.end(), std::greater<double>());
-        const size_t top = std::max<size_t> (1, energies.size() / 4);
+        size_t top = std::max<size_t> (1, energies.size() / 4);
+        while (top > 1 && energies[top - 1] < energies[0] * 0.01) --top;      // un golpe corto no se mide con el silencio de despues
         double e = 0; for (size_t i = 0; i < top; ++i) e += energies[i];
         const double loud = 10.0 * std::log10 (e / (double) top + 1e-12);
         gainDb = (float) juce::jlimit (-30.0, 24.0, -18.0 - loud);
@@ -129,6 +130,15 @@ void TopGenesisProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 int TopGenesisProcessor::getNumPrograms() { return bankCount(); }
 const juce::String TopGenesisProcessor::getProgramName (int i) { return juce::String::fromUTF8 (bankItems()[juce::jlimit (0, bankCount() - 1, i)].name); }
 juce::String TopGenesisProcessor::getProgramCategory (int i) { return juce::String::fromUTF8 (bankItems()[juce::jlimit (0, bankCount() - 1, i)].cat); }
+int TopGenesisProcessor::getProgramGenre (int i)
+{
+    static const std::vector<int> g = [] {
+        std::vector<int> v ((size_t) bankCount(), -1);
+        for (int k = 1; k < bankCount(); ++k) v[(size_t) k] = gen::ai::interpret (bankItems()[k].text, 0).genre;
+        return v;
+    }();
+    return g[(size_t) juce::jlimit (0, bankCount() - 1, i)];
+}
 void TopGenesisProcessor::setCurrentProgram (int i)
 {
     currentProgram = juce::jlimit (0, bankCount() - 1, i);
@@ -446,6 +456,19 @@ void TopGenesisProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     {
         const float k = 1.0f + 9.0f * drv * drv, comp = 1.0f / std::pow (k, 0.75f);
         for (int i = 0; i < n; ++i) { L[i] = std::tanh (k * L[i]) * comp; R[i] = std::tanh (k * R[i]) * comp; }
+    }
+    // lo-fi: menos muestras por segundo (hasta ~3 kHz) y menos bits (hasta 4), como un sampler viejo
+    const float cr = param ("crush");
+    if (cr > 0.001f)
+    {
+        const float hold = 1.0f + 15.0f * cr * cr * (float) (getSampleRate() / 48000.0);
+        const float levels = std::pow (2.0f, 15.0f - 11.0f * cr);
+        for (int i = 0; i < n; ++i)
+        {
+            crushPhase += 1.0f;
+            if (crushPhase >= hold) { crushPhase -= hold; crushL = std::round (L[i] * levels) / levels; crushR = std::round (R[i] * levels) / levels; }
+            L[i] = crushL; R[i] = crushR;
+        }
     }
     chorus.process (L, R, n, param ("chorus"));
     const double dq = gen::delayQn()[juce::jlimit (0, 5, (int) param ("delayTime"))];

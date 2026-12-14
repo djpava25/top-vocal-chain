@@ -16,26 +16,29 @@ namespace gen
 {
 namespace ai
 {
-enum Genre { gReggaeton = 0, gTrap, gSalsa, gMerengue, gReggae, gDembow, gBachata, gDancehall, gAfro, gDrill, gRnb, gHouse, gLofi, gCumbia, gSynthwave, gPop, kNumGenres };
-enum Role { rArp = 0, rPluck, rPiano, rEPiano, rOrgan, rBass, rBass808, rPad, rLead, rBell, rStrings, rBrass, rFlute, rGuitar, rMarimba, rAccordion, rChords, rChoir, rFx, kNumRoles };
+enum Genre { gReggaeton = 0, gTrap, gSalsa, gMerengue, gReggae, gDembow, gBachata, gDancehall, gAfro, gDrill, gRnb, gHouse, gLofi, gCumbia, gSynthwave, gPop,
+             gAtlanta, gDetroit, gPlugg, gPluggnb, gRage, gPhonk, gMemphis, gJersey, gFunk, gBoomBap, gFutureBass, kNumGenres };
+enum Role { rArp = 0, rPluck, rPiano, rEPiano, rOrgan, rBass, rBass808, rPad, rLead, rBell, rStrings, rBrass, rFlute, rGuitar, rMarimba, rAccordion, rChords, rChoir, rFx,
+            rCowbell, rVox, rHarp, rSitar, kNumRoles };
 enum Mod { mBright = 0, mWarm, mAggro, mSoft, mSad, mHappy, mSpace, mWide, mWet, mEcho, mShort, mLong, mFast, mSlow, mDirty, mRetro, mFuture, mBig, mLow, mHigh, mVibrato, mGlide,
-           mTriplet, mR16, mR8, mR32, mR4, mNoArp, mArp, mMinor, mMajor, mDreamy, mHypno, kNumMods };
+           mTriplet, mR16, mR8, mR32, mR4, mNoArp, mArp, mMinor, mMajor, mDreamy, mHypno, mCrush, kNumMods };
 
 inline const char* genreName (int g)
 {
-    static const char* n[] { "reguetón", "trap", "salsa", "merengue", "reggae", "dembow", "bachata", "dancehall", "afrobeat", "drill", "R&B", "house", "lo-fi", "cumbia", "synthwave", "pop" };
+    static const char* n[] { "reguetón", "trap", "salsa", "merengue", "reggae", "dembow", "bachata", "dancehall", "afrobeat", "drill", "R&B", "house", "lo-fi", "cumbia", "synthwave", "pop",
+                             "trap de Atlanta", "trap de Detroit", "plugg", "pluggnb", "rage", "phonk", "Memphis", "Jersey club", "funk brasileño", "boom bap", "future bass" };
     return (g >= 0 && g < kNumGenres) ? n[g] : "";
 }
 inline const char* roleName (int r)
 {
-    static const char* n[] { "arpegio", "pluck", "piano", "piano eléctrico", "órgano", "bajo", "808", "pad", "lead", "campana", "cuerdas", "metales", "flauta", "guitarra", "marimba", "acordeón", "acordes", "coro", "efecto" };
+    static const char* n[] { "arpegio", "pluck", "piano", "piano eléctrico", "órgano", "bajo", "808", "pad", "lead", "campana", "cuerdas", "metales", "flauta", "guitarra", "marimba", "acordeón", "acordes", "coro", "efecto", "cencerro", "voz cortada", "arpa", "cuerda oriental" };
     return (r >= 0 && r < kNumRoles) ? n[r] : "";
 }
 inline const char* modName (int m)
 {
     static const char* n[] { "brillante", "cálido", "agresivo", "suave", "triste", "alegre", "espacial", "ancho", "con reverb", "con eco", "corto", "largo",
                              "rápido", "lento", "sucio", "retro", "futurista", "grande", "grave", "agudo", "vibrato", "deslizado",
-                             "tresillos", "semicorcheas", "corcheas", "fusas", "negras", "sin arpegio", "arpegiado", "menor", "mayor", "soñador", "hipnótico" };
+                             "tresillos", "semicorcheas", "corcheas", "fusas", "negras", "sin arpegio", "arpegiado", "menor", "mayor", "soñador", "hipnótico", "lo-fi" };
     return (m >= 0 && m < kNumMods) ? n[m] : "";
 }
 
@@ -77,7 +80,11 @@ inline std::string normalize (const std::string& in)
         { " 80s ", " ochentero " }, { " anos 80 ", " ochentero " }, { " piano electrico ", " rhodes " }, { " electric piano ", " rhodes " },
         { " son cubano ", " salsa " }, { " son montuno ", " salsa " }, { " ocho cero ocho ", " 808 " }, { " sin arpegio ", " noarp " },
         { " sin arpegios ", " noarp " }, { " sin arp ", " noarp " }, { " no arp ", " noarp " }, { " un poco ", " poco " }, { " un poquito ", " poco " },
-        { " hip hop ", " hiphop " }, { " boom bap ", " hiphop " }, { " afro beat ", " afrobeat " }, { " afro beats ", " afrobeat " },
+        { " hip hop ", " hiphop " }, { " boom bap ", " boombap " }, { " future bass ", " futurebass " },
+        { " plugg n b ", " pluggnb " }, { " plug n b ", " pluggnb " }, { " plugg and b ", " pluggnb " }, { " plug and b ", " pluggnb " }, { " plugg rnb ", " pluggnb " },
+        { " jersey club ", " jersey " }, { " baile funk ", " funk " }, { " funk brasileno ", " funk " }, { " funk carioca ", " funk " },
+        { " vocal chop ", " chop " }, { " vocal chops ", " chop " }, { " voz cortada ", " chop " }, { " voces cortadas ", " chop " }, { " voz picada ", " chop " },
+        { " 8 bit ", " 8bit " }, { " 8 bits ", " 8bit " }, { " bit crush ", " bitcrush " }, { " new york ", " ny " }, { " nueva york ", " ny " }, { " afro beat ", " afrobeat " }, { " afro beats ", " afrobeat " },
         { " no tan ", " menos " }, { " nada de ", " sin " }, { " tipo campana ", " campana " }, { " de 16 ", " semicorcheas " },
         { " 1/16 ", " semicorcheas " }, { " 1/8 ", " corcheas " }, { " 1/32 ", " fusas " }, { " 1/4 ", " negras " },
         { " merengue de calle ", " merengue " }, { " merengue tipico ", " merengue acordeon " }, { " perico ripiao ", " merengue acordeon " },
@@ -142,10 +149,21 @@ inline const std::vector<Word>& lexicon()
         { "dancehall", kGenre, gDancehall, 1 }, { "afro", kGenre, gAfro, 1 }, { "afrobeat", kGenre, gAfro, 1 }, { "afrobeats", kGenre, gAfro, 1 }, { "amapiano", kGenre, gAfro, 1 },
         { "drill", kGenre, gDrill, 1 }, { "rnb", kGenre, gRnb, 1 }, { "soul", kGenre, gRnb, 0.8f }, { "neosoul", kGenre, gRnb, 1 },
         { "house", kGenre, gHouse, 1 }, { "edm", kGenre, gHouse, 1 }, { "techno", kGenre, gHouse, 0.8f }, { "electronica", kGenre, gHouse, 0.7f }, { "dance", kGenre, gHouse, 0.6f },
-        { "lofi", kGenre, gLofi, 1 }, { "chill", kGenre, gLofi, 0.7f }, { "chillhop", kGenre, gLofi, 1 }, { "hiphop", kGenre, gLofi, 0.7f },
+        { "lofi", kGenre, gLofi, 1 }, { "chill", kGenre, gLofi, 0.7f }, { "chillhop", kGenre, gLofi, 1 }, { "hiphop", kGenre, gBoomBap, 0.9f },
         { "cumbia", kGenre, gCumbia, 1 }, { "vallenato", kGenre, gCumbia, 0.9f },
         { "synthwave", kGenre, gSynthwave, 1 }, { "retrowave", kGenre, gSynthwave, 1 }, { "ochentero", kGenre, gSynthwave, 0.8f }, { "ochentera", kGenre, gSynthwave, 0.8f },
         { "pop", kGenre, gPop, 1 }, { "balada", kGenre, gPop, 0.7f },
+        { "atlanta", kGenre, gAtlanta, 1.3f }, { "atl", kGenre, gAtlanta, 1.3f }, { "georgia", kGenre, gAtlanta, 1.0f },
+        { "detroit", kGenre, gDetroit, 1.3f }, { "flint", kGenre, gDetroit, 1.2f }, { "michigan", kGenre, gDetroit, 1.1f },
+        { "plugg", kGenre, gPlugg, 1.3f }, { "plug", kGenre, gPlugg, 1.2f }, { "pluggnb", kGenre, gPluggnb, 1.5f }, { "plugnb", kGenre, gPluggnb, 1.5f },
+        { "rage", kGenre, gRage, 1.3f }, { "opium", kGenre, gRage, 1.2f }, { "hyperpop", kGenre, gRage, 1.0f },
+        { "phonk", kGenre, gPhonk, 1.3f }, { "fonk", kGenre, gPhonk, 1.3f }, { "drift", kGenre, gPhonk, 1.1f },
+        { "memphis", kGenre, gMemphis, 1.3f },
+        { "jersey", kGenre, gJersey, 1.3f }, { "jerk", kGenre, gJersey, 1.0f },
+        { "funk", kGenre, gFunk, 1.1f }, { "brasileno", kGenre, gFunk, 1.0f }, { "brasil", kGenre, gFunk, 0.9f }, { "carioca", kGenre, gFunk, 1.0f }, { "tamborzao", kGenre, gFunk, 1.2f },
+        { "boombap", kGenre, gBoomBap, 1.3f }, { "rap", kGenre, gBoomBap, 0.6f }, { "noventero", kGenre, gBoomBap, 0.8f },
+        { "futurebass", kGenre, gFutureBass, 1.3f },
+        { "chicago", kGenre, gDrill, 1.1f }, { "uk", kGenre, gDrill, 0.8f }, { "ny", kGenre, gDrill, 0.8f }, { "brooklyn", kGenre, gDrill, 1.0f }, { "bronx", kGenre, gDrill, 1.0f },
         // instrumentos / papel
         { "arpegio", kRole, rArp, 0.6f }, { "arpegios", kRole, rArp, 0.6f }, { "arpeggio", kRole, rArp, 0.6f }, { "arp", kRole, rArp, 0.6f }, { "secuencia", kRole, rArp, 0.5f },
         { "arpegiado", kRole, rArp, 0.6f }, { "arpegiador", kRole, rArp, 0.6f },
@@ -205,6 +223,25 @@ inline const std::vector<Word>& lexicon()
         { "hipnotico", kMod, mHypno, 1 }, { "repetitivo", kMod, mHypno, 0.8f }, { "loop", kMod, mHypno, 0.6f },
         { "coro", kRole, rChoir, 1 }, { "coros", kRole, rChoir, 1 }, { "voces", kRole, rChoir, 1 }, { "vocal", kRole, rChoir, 0.9f }, { "choir", kRole, rChoir, 1 },
         { "aah", kRole, rChoir, 1 }, { "ooh", kRole, rChoir, 1 }, { "coral", kRole, rChoir, 1 },
+        { "cencerro", kRole, rCowbell, 1.2f }, { "cencerros", kRole, rCowbell, 1.2f }, { "cowbell", kRole, rCowbell, 1.2f }, { "cowbells", kRole, rCowbell, 1.2f },
+        { "agogo", kRole, rCowbell, 1.0f },
+        { "chop", kRole, rVox, 1.3f }, { "chops", kRole, rVox, 1.3f }, { "vox", kRole, rVox, 1.1f }, { "voz", kRole, rVox, 1.0f }, { "voice", kRole, rVox, 1.0f },
+        { "arpa", kRole, rHarp, 1 }, { "arpas", kRole, rHarp, 1 }, { "harp", kRole, rHarp, 1 }, { "lira", kRole, rHarp, 0.9f },
+        { "sitar", kRole, rSitar, 1.1f }, { "koto", kRole, rSitar, 1.1f }, { "shamisen", kRole, rSitar, 1.1f }, { "guzheng", kRole, rSitar, 1.1f },
+        { "oriental", kRole, rSitar, 1.0f }, { "asiatico", kRole, rSitar, 0.9f }, { "japones", kRole, rSitar, 0.8f }, { "arabe", kRole, rSitar, 0.9f },
+        { "apito", kRole, rFlute, 1.1f }, { "pito", kRole, rFlute, 0.8f },
+        { "crush", kMod, mCrush, 1 }, { "bitcrush", kMod, mCrush, 1.2f }, { "bitcrusher", kMod, mCrush, 1.2f }, { "8bit", kMod, mCrush, 1.3f },
+        { "chiptune", kMod, mCrush, 1.3f }, { "videojuego", kMod, mCrush, 1.0f }, { "videojuegos", kMod, mCrush, 1.0f }, { "pixel", kMod, mCrush, 1.0f },
+        { "granulado", kMod, mCrush, 1.0f }, { "grano", kMod, mCrush, 0.8f }, { "crujiente", kMod, mCrush, 0.8f }, { "casete", kMod, mCrush, 0.6f },
+        { "epica", kMod, mBig, 1 }, { "epicas", kMod, mBig, 1 }, { "epicos", kMod, mBig, 1 }, { "cinematografico", kMod, mBig, 1 }, { "cine", kMod, mBig, 0.7f },
+        { "frio", kMod, mBright, -0.5f }, { "fria", kMod, mBright, -0.5f }, { "helado", kMod, mBright, -0.6f },
+        { "terror", kMod, mBright, -1.2f }, { "horror", kMod, mBright, -1.2f }, { "siniestro", kMod, mBright, -1.1f }, { "tetrico", kMod, mBright, -1.1f },
+        { "diabolico", kMod, mBright, -1.2f }, { "maldito", kMod, mBright, -1.0f },
+        { "euforico", kMod, mBright, 0.8f }, { "euforia", kMod, mBright, 0.8f },
+        { "juguete", kMod, mHappy, 0.7f }, { "juguetona", kMod, mHappy, 0.7f }, { "infantil", kMod, mHappy, 0.7f },
+        { "rebote", kMod, mShort, 0.6f }, { "rebotante", kMod, mShort, 0.6f }, { "bouncy", kMod, mShort, 0.6f }, { "saltarin", kMod, mShort, 0.6f },
+        { "sexy", kMod, mWarm, 1.0f }, { "sensual", kMod, mWarm, 1.0f },
+        { "clipeado", kMod, mDirty, 1.5f }, { "reventado", kMod, mDirty, 1.5f }, { "quemado", kMod, mDirty, 1.3f },
         { "efecto", kRole, rFx, 1 }, { "efectos", kRole, rFx, 1 }, { "fx", kRole, rFx, 1 }, { "riser", kRole, rFx, 1 }, { "subida", kRole, rFx, 1 },
         { "barrido", kRole, rFx, 1 }, { "sweep", kRole, rFx, 1 }, { "transicion", kRole, rFx, 1 }, { "sirena", kRole, rFx, 1 },
         // intensidad y negacion
@@ -418,6 +455,32 @@ inline void baseRole (Patch& p, int role)
             p.set ("aA", 0.8f); p.set ("aD", 1.0f); p.set ("aS", 1.0f); p.set ("aR", 1.8f); p.set ("pitchAmt", -24); p.set ("pitchDec", 0.9f);
             p.set ("lfoDest", kToFilter); p.set ("lfoRate", 0.3f); p.set ("lfoDepth", 0.25f); p.set ("reverb", 0.5f); p.set ("revSize", 0.85f); p.set ("delay", 0.3f); p.set ("delayFb", 0.55f); p.set ("width", 0.85f);
             break;
+        case rCowbell:
+            // cencerro tipo caja de ritmos: dos cuadradas a una quinta por un filtro de banda que sigue la nota
+            p.set ("engine", kAnalog); p.set ("wave1", kSquare); p.set ("wave2", kSquare); p.set ("semi2", 7); p.set ("mix2", 0.55f); p.set ("unison", 1);
+            p.set ("ftype", kBP); p.set ("cutoff", 1500); p.set ("reso", 0.3f); p.set ("fkey", 1.0f); p.set ("fenv", 0.0f); p.set ("fA", 0.0005f); p.set ("fD", 0.08f); p.set ("fS", 0.0f);
+            p.set ("aA", 0.0005f); p.set ("aD", 0.42f); p.set ("aS", 0.0f); p.set ("aR", 0.18f); p.set ("drive", 0.6f); p.set ("crush", 0.22f); p.set ("octave", 1);
+            p.set ("mono", 1); p.set ("glide", 0.0f);
+            p.set ("velSens", 0.5f); p.set ("reverb", 0.12f); p.set ("width", 0.4f);
+            break;
+        case rVox:
+            // voz cortada: formante de una vocal (filtro de banda), golpecito de tono al entrar y nota corta
+            p.set ("engine", kAnalog); p.set ("wave1", kSaw); p.set ("wave2", kSaw); p.set ("semi2", 12); p.set ("mix2", 0.3f); p.set ("unison", 3); p.set ("detune", 0.12f);
+            p.set ("ftype", kBP); p.set ("cutoff", 1150); p.set ("reso", 0.42f); p.set ("fkey", 0.5f); p.set ("fenv", 0.12f); p.set ("fA", 0.01f); p.set ("fD", 0.2f); p.set ("fS", 0.5f);
+            p.set ("aA", 0.004f); p.set ("aD", 0.28f); p.set ("aS", 0.45f); p.set ("aR", 0.12f); p.set ("pitchAmt", 1.5f); p.set ("pitchDec", 0.03f); p.set ("noise", 0.03f);
+            p.set ("lfoDest", kToPitch); p.set ("lfoRate", 6.0f); p.set ("lfoDepth", 0.05f); p.set ("chorus", 0.3f); p.set ("delay", 0.2f); p.set ("reverb", 0.22f);
+            p.set ("arpOn", 1); p.set ("arpGate", 0.5f); p.set ("octave", 1); p.set ("width", 0.6f);
+            break;
+        case rHarp:
+            p.set ("engine", kString); p.set ("timbre", 0.35f); p.set ("body", 0.65f); p.set ("cutoff", 12000); p.set ("fenv", 0.0f);
+            p.set ("aA", 0.0005f); p.set ("aD", 3.0f); p.set ("aS", 1.0f); p.set ("aR", 0.6f); p.set ("chorus", 0.1f); p.set ("reverb", 0.35f); p.set ("revSize", 0.65f); p.set ("width", 0.7f);
+            p.set ("arpOn", 1); p.set ("arpMode", mUpDown); p.set ("arpOct", 2); p.set ("arpGate", 0.9f);
+            break;
+        case rSitar:
+            p.set ("engine", kString); p.set ("timbre", 0.88f); p.set ("body", 0.3f); p.set ("cutoff", 10000); p.set ("fenv", 0.0f); p.set ("drive", 0.18f);
+            p.set ("aA", 0.0005f); p.set ("aD", 2.5f); p.set ("aS", 1.0f); p.set ("aR", 0.35f); p.set ("lfoDest", kToPitch); p.set ("lfoRate", 5.5f); p.set ("lfoDepth", 0.07f);
+            p.set ("reverb", 0.3f); p.set ("delay", 0.2f); p.set ("width", 0.55f); p.set ("arpGate", 0.7f);
+            break;
         default: break;
     }
 }
@@ -437,19 +500,30 @@ inline GenreProfile genreProfile (int g)
         case gBachata:   return { rGuitar,   true,  pBachata,  3, 0.0f,  cMaj,  cMin,  0.25f, 0.0f, 0.15f, 2 };
         case gDancehall: return { rPluck,    true,  pDembow,   3, 0.08f, cMaj,  cMin,  0.2f,  0.2f, 0.1f, 2 };
         case gAfro:      return { rMarimba,  false, pAfro,     3, 0.18f, cMaj7, cMin7, 0.2f,  0.15f, 0.1f, 2 };
-        case gDrill:     return { rBell,     true,  pTrap,     2, 0.0f,  cMaj,  cMin,  0.32f, 0.2f, -0.3f, 5 };
+        case gDrill:     return { rBell,     true,  pDrill,    3, 0.0f,  cMaj,  cMin,  0.32f, 0.2f, -0.3f, 5 };
         case gRnb:       return { rEPiano,   true,  pFree,     1, 0.12f, cMaj7, cMin9, 0.25f, 0.1f, -0.1f, 2 };
         case gHouse:     return { rChords,   true,  pSkank,    1, 0.0f,  cMaj7, cMin7, 0.22f, 0.15f, 0.15f, 2 };
         case gLofi:      return { rEPiano,   false, pFree,     1, 0.2f,  cMaj7, cMin9, 0.28f, 0.12f, -0.4f, 2 };
         case gCumbia:    return { rAccordion,true,  pBachata,  1, 0.05f, cMaj,  cMin,  0.18f, 0.0f, 0.1f, 1 };
         case gSynthwave: return { rArp,      true,  pFree,     3, 0.0f,  cMaj,  cMin,  0.3f,  0.3f, 0.1f, 2 };
         case gPop:       return { rPluck,    false, pFree,     1, 0.0f,  cMaj,  cMin,  0.22f, 0.15f, 0.2f, 2 };
+        case gAtlanta:   return { rBell,     true,  pTrap,     3, 0.0f,  cMaj,  cMin,  0.32f, 0.24f, -0.1f, 5 };
+        case gDetroit:   return { rPiano,    true,  pDetroit,  3, 0.0f,  cMaj,  cMin,  0.2f,  0.08f, -0.35f, 1 };
+        case gPlugg:     return { rMarimba,  false, pPlugg,    3, 0.05f, cMaj7, cMin7, 0.34f, 0.24f, 0.05f, 2 };
+        case gPluggnb:   return { rEPiano,   false, pPlugg,    3, 0.05f, cMaj7, cMin9, 0.3f,  0.2f, -0.05f, 2 };
+        case gRage:      return { rLead,     true,  pFree,     3, 0.0f,  cMaj,  cMin,  0.25f, 0.2f, 0.35f, 2 };
+        case gPhonk:     return { rCowbell,  true,  pFree,     3, 0.0f,  cMaj,  cMin,  0.16f, 0.1f, 0.0f, 1 };
+        case gMemphis:   return { rPiano,    true,  pFree,     1, 0.1f,  cMaj,  cMin,  0.2f,  0.08f, -0.45f, 1 };
+        case gJersey:    return { rVox,      true,  pJersey,   3, 0.0f,  cMaj,  cMin7, 0.18f, 0.15f, 0.15f, 1 };
+        case gFunk:      return { rVox,      true,  pDembow,   3, 0.0f,  cMaj,  cMin,  0.14f, 0.12f, 0.25f, 1 };
+        case gBoomBap:   return { rPiano,    true,  pFree,     1, 0.22f, cMaj7, cMin7, 0.18f, 0.06f, -0.3f, 1 };
+        case gFutureBass:return { rChords,   false, pFree,     1, 0.0f,  cMaj7, cMin9, 0.3f,  0.2f, 0.25f, 2 };
         default:         return { rArp,      true,  pFree,     3, 0.0f,  cMaj,  cMin,  0.2f,  0.15f, 0.0f, 2 };
     }
 }
 
 // roles que se tocan como arpegio/patron por defecto (si no dicen "sin arpegio")
-inline bool roleArps (int r) { return r == rArp || r == rPluck || r == rBell || r == rGuitar || r == rMarimba; }
+inline bool roleArps (int r) { return r == rArp || r == rPluck || r == rBell || r == rGuitar || r == rMarimba || r == rVox || r == rHarp || r == rSitar; }
 
 inline std::string fmt1 (float v) { char b[32]; std::snprintf (b, sizeof b, "%.0f", v); return b; }
 
@@ -472,6 +546,12 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
 
     Patch& p = R.patch;
     baseRole (p, r);
+    if (r == rSitar)    // el koto y sus primos de Asia: punteo limpio, casi sin vibrato
+    {
+        const std::string nt = normalize (text);
+        if (nt.find (" koto ") != std::string::npos || nt.find (" guzheng ") != std::string::npos || nt.find (" shamisen ") != std::string::npos)
+        { p.set ("timbre", 0.7f); p.set ("body", 0.45f); p.set ("lfoDepth", 0.02f); p.set ("drive", 0.05f); p.set ("aD", 1.6f); }
+    }
 
     // ---- el genero
     const bool sad = M[mSad] > 0.3f || M[mMinor] > 0.3f || M[mBright] < -0.6f;
@@ -486,8 +566,10 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
         // en salsa, merengue y reggae el patron del genero es lo importante: el piano/organo se arpegia solo
         const bool patternGenre = g == gSalsa || g == gMerengue || g == gReggae || g == gBachata || g == gCumbia || g == gAfro || g == gHouse;
         if (patternGenre && (r == rPiano || r == rOrgan || r == rGuitar || r == rAccordion || r == rMarimba || r == rEPiano || r == rChords || r == rPluck || r == rArp)) arp = true;
-        if ((g == gRnb || g == gLofi) && ! P.wantArp) arp = arpRole && r != rEPiano && r != rPiano;
-        if (r == rBass || r == rBass808 || r == rLead || r == rPad || r == rStrings || r == rBrass || r == rFlute || r == rChoir || r == rFx) arp = P.wantArp && r != rBass808 && r != rFx;
+        if ((g == gRnb || g == gLofi || g == gPluggnb || g == gBoomBap || g == gMemphis) && ! P.wantArp) arp = arpRole && r != rEPiano && r != rPiano;
+        if (g == gDetroit && r == rPiano) arp = true;
+        if (g == gFutureBass && r == rChords) arp = true;
+        if (r == rBass || r == rBass808 || r == rLead || r == rPad || r == rStrings || r == rBrass || r == rFlute || r == rChoir || r == rFx || r == rCowbell) arp = P.wantArp && r != rBass808 && r != rFx;
         p.set ("arpPattern", (float) gp.pattern);
         p.set ("arpRate", (float) gp.rate);
         p.set ("arpSwing", gp.swing);
@@ -525,6 +607,81 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
         if (g == gHouse && (r == rChords || r == rOrgan || r == rPiano)) { p.set ("arpGate", 0.4f); }
         if (g == gAfro && r == rMarimba) { p.set ("arpGate", 0.7f); }
         if (g == gPop) { p.set ("arpMode", mUpDown); }
+        if (g == gDrill)
+        {
+            if (r == rBass808) { p.set ("glide", 0.2f); p.set ("drive", 0.65f); p.set ("aD", 2.6f); p.set ("aS", 0.7f); }
+            if (r == rSitar || r == rPluck || r == rArp) p.set ("delayTime", 5);
+        }
+        // trap de Atlanta: campanas, flautas y coros oscuros sobre un 808 largo y sucio
+        if (g == gAtlanta)
+        {
+            if (r == rBell) { p.set ("fmRatio", 4); p.set ("timbre", 0.45f); p.set ("octave", 1); }
+            if (r == rFlute) { p.set ("reverb", 0.36f); p.set ("delay", 0.26f); p.set ("lfoDepth", 0.12f); }
+            if (r == rArp || r == rPluck) p.set ("delayTime", 5);
+            if (r == rBass808) { p.set ("aD", 2.5f); p.set ("aS", 0.7f); p.set ("drive", 0.52f); p.set ("glide", 0.12f); p.set ("pitchAmt", 6); }
+        }
+        // Detroit: piano oscuro que rebota y un 808 que se desliza todo el tiempo
+        if (g == gDetroit)
+        {
+            if (r == rPiano) { p.set ("timbre", 0.42f); p.set ("body", 0.58f); p.set ("arpGate", 0.8f); p.set ("revSize", 0.3f); p.set ("drive", 0.1f); }
+            if (r == rBass808) { p.set ("glide", 0.24f); p.set ("drive", 0.62f); p.set ("aD", 3.0f); p.set ("aS", 0.8f); p.set ("pitchAmt", 5); }
+            if (r == rStrings || r == rBrass) { p.set ("aA", 0.008f); p.set ("aD", 0.35f); p.set ("aS", 0.3f); p.set ("aR", 0.2f); }
+        }
+        // plugg: sonidos de juguete y de videojuego, 808 corto que rebota
+        if (g == gPlugg)
+        {
+            if (r == rMarimba) { p.set ("fmRatio", 4); p.set ("timbre", 0.28f); p.set ("arpGate", 0.6f); }
+            if (r == rPluck || r == rArp) { p.set ("wave1", kSquare); p.set ("pw", 0.25f); p.set ("crush", 0.12f); p.set ("cutoff", 2400); }
+            if (r == rBass808) { p.set ("aD", 0.55f); p.set ("aS", 0.15f); p.set ("aR", 0.12f); p.set ("drive", 0.2f); p.set ("glide", 0.05f); }
+        }
+        if (g == gPluggnb)
+        {
+            if (r == rEPiano || r == rPad || r == rChords) { p.set ("chorus", std::max (p.get ("chorus"), 0.5f)); p.set ("lfoDest", kToPitch); p.set ("lfoRate", 0.5f); p.set ("lfoDepth", 0.04f); }
+            if (r == rBass808) { p.set ("drive", 0.08f); p.set ("aD", 2.0f); p.set ("aS", 0.6f); }
+        }
+        // rage: sierras enormes y un 808 reventado
+        if (g == gRage)
+        {
+            if (r == rLead || r == rChords || r == rPad || r == rArp)
+            {
+                p.set ("wave1", kSaw); p.set ("wave2", kSaw); p.set ("semi2", 12); p.set ("mix2", 0.35f); p.set ("unison", 7); p.set ("detune", 0.45f);
+                p.set ("drive", std::max (p.get ("drive"), 0.3f)); p.set ("chorus", std::max (p.get ("chorus"), 0.2f)); p.set ("width", 0.95f);
+            }
+            if (r == rLead) { p.set ("cutoff", 7000); p.set ("mono", 0); p.set ("glide", 0); p.set ("aS", 0.85f); }
+            if (r == rBass808) { p.set ("drive", 0.85f); p.set ("aD", 2.2f); }
+        }
+        // phonk y Memphis: cencerro sucio, bajo que gruñe y grano de casete
+        if (g == gPhonk || g == gMemphis)
+        {
+            p.set ("crush", std::max (p.get ("crush"), g == gMemphis ? 0.3f : 0.15f));
+            if (r == rCowbell) { p.set ("crush", 0.4f); p.set ("drive", 0.5f); }
+            if (r == rBass) { p.set ("unison", 4); p.set ("detune", 0.35f); p.set ("wave2", kSaw); p.set ("semi2", 0); p.set ("cutoff", 520); p.set ("sub", 0.4f); p.set ("drive", 0.3f); }
+            if (r == rBass808) p.set ("drive", 0.75f);
+            if (g == gMemphis) { p.set ("drive", std::max (p.get ("drive"), 0.25f)); p.set ("noise", std::max (p.get ("noise"), 0.03f)); if (r == rPiano) p.set ("timbre", 0.35f); }
+        }
+        if (g == gJersey)
+        {
+            if (r == rVox) p.set ("arpGate", 0.45f);
+            if (r == rBass808) { p.set ("aD", 0.5f); p.set ("aS", 0.2f); p.set ("drive", 0.45f); }
+        }
+        if (g == gFunk)
+        {
+            if (r == rBass808) { p.set ("drive", 0.6f); p.set ("pitchAmt", 9); p.set ("aD", 0.8f); p.set ("aS", 0.3f); }
+            if (r == rVox || r == rChords) p.set ("arpGate", 0.4f);
+        }
+        if (g == gBoomBap)
+        {
+            p.set ("crush", std::max (p.get ("crush"), 0.2f)); p.set ("noise", std::max (p.get ("noise"), 0.03f));
+            if (r != rBass && r != rBass808) p.set ("drive", std::max (p.get ("drive"), 0.22f));
+            if (r == rPiano) p.set ("timbre", 0.45f);
+        }
+        if (g == gFutureBass && (r == rChords || r == rPad || r == rLead))
+        {
+            p.set ("wave1", kSaw); p.set ("wave2", kSaw); p.set ("unison", 7); p.set ("detune", 0.38f); p.set ("cutoff", 3200); p.set ("fenv", 0.2f);
+            p.set ("aA", 0.005f); p.set ("aD", 0.8f); p.set ("aS", 0.7f); p.set ("aR", 0.3f); p.set ("width", 0.9f);
+            if (r == rChords) { p.set ("arpMode", mChord); p.set ("arpGate", 0.75f); }
+        }
+        if (g == gLofi) p.set ("crush", std::max (p.get ("crush"), 0.1f));
     }
     else
     {
@@ -537,8 +694,8 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
     int chord = cOff;
     if (arp || r == rChords || r == rPad || r == rChoir || r == rStrings || r == rEPiano || r == rOrgan || r == rPiano)
         chord = minor ? gp.chordMin : gp.chordMaj;
-    if (r == rBass || r == rBass808 || r == rLead || r == rFlute || r == rBrass || r == rFx) chord = cOff;
-    if ((g == gRnb || g == gLofi) && (r == rEPiano || r == rPiano || r == rPad)) chord = minor ? cMin9 : cMaj7;
+    if (r == rBass || r == rBass808 || r == rLead || r == rFlute || r == rBrass || r == rFx || r == rCowbell) chord = cOff;
+    if ((g == gRnb || g == gLofi || g == gPluggnb) && (r == rEPiano || r == rPiano || r == rPad)) chord = minor ? cMin9 : cMaj7;
     if (r == rChords) chord = minor ? cMin7 : cMaj7;
     if (M[mDreamy] > 0.3f && chord != cOff) chord = minor ? cMin9 : cMaj7;
     p.set ("chord", (float) chord);
@@ -605,6 +762,8 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
     if (M[mVibrato] > 0.01f) { p.set ("lfoDest", kToPitch); p.set ("lfoRate", 5.5f); p.set ("lfoDepth", std::min (1.0f, 0.15f * M[mVibrato])); }
     if (M[mGlide] > 0.01f) { p.set ("mono", 1); p.set ("glide", std::max (p.get ("glide"), 0.08f * M[mGlide])); }
     if (M[mHypno] > 0.01f) { p.set ("arpOct", 1); p.add ("delay", 0.1f); }
+    if (M[mCrush] > 0.01f) p.add ("crush", 0.3f * std::min (2.0f, M[mCrush]));
+    else if (M[mCrush] < -0.01f) p.set ("crush", 0);
     if (M[mMinor] > 0.3f || M[mMajor] > 0.3f)      // "menor" o "mayor" dicho a proposito
     {
         int c = (int) p.get ("chord");
@@ -663,7 +822,7 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
         R.understood += "   (corregí: " + f + ")";
     }
     static const char* engN[] { "analógico", "FM", "piano", "cuerda pulsada" };
-    static const char* patN[] { "libre", "dembow", "trap", "montuno de salsa", "guajeo de merengue", "skank de reggae", "requinto de bachata", "afro" };
+    static const char* patN[] { "libre", "dembow", "trap", "montuno de salsa", "guajeo de merengue", "skank de reggae", "requinto de bachata", "afro", "Detroit", "plugg", "drill", "Jersey" };
     static const char* rateN[] { "negras", "corcheas", "tresillos de corchea", "semicorcheas", "tresillos de semicorchea", "fusas" };
     static const char* chordN[] { "", "mayor", "menor", "menor 7", "mayor 7", "menor 9", "sus2", "quinta", "octavas" };
     std::string m = std::string ("Creé: motor ") + engN[(int) p.get ("engine")];
@@ -674,9 +833,11 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
     if (p.get ("reverb") > 0.3f) m += ", mucha reverb"; else if (p.get ("reverb") > 0.12f) m += ", reverb";
     if (p.get ("delay") > 0.12f) m += ", delay";
     if (p.get ("drive") > 0.3f) m += ", saturado";
+    if (p.get ("crush") > 0.15f) m += ", lo-fi";
     R.made = m + ".";
     if (p.get ("arpOn") > 0.5f && ch != cOff) R.tip = "Toca UNA nota y suena el patrón con su acorde, o toca tu propio acorde. Va al tempo de FL Studio.";
     else if (p.get ("arpOn") > 0.5f) R.tip = "Mantén un acorde y el arpegiador lo toca al tempo de FL Studio.";
+    else if (r == rCowbell) R.tip = "Toca la melodía nota por nota, como el cencerro del phonk.";
     else if (r == rFx) R.tip = "Mantén la nota unos compases: el sonido sube solo. Úsalo antes de un cambio de la canción.";
     else if (r == rBass808 || r == rBass) R.tip = "Toca notas sueltas; si las ligas se deslizan de una a otra.";
     else if (ch != cOff) R.tip = "Cada tecla toca un acorde completo.";

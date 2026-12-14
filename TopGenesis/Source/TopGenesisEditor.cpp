@@ -330,6 +330,7 @@ struct AiLines : juce::Component
 };
 
 //==============================================================================
+static constexpr int kStyleIds = 100000;   // ids del menu "por estilo" (mismo sonido, otro id)
 class MainView : public juce::Component
 {
 public:
@@ -357,12 +358,13 @@ public:
         punch (st, "pitchAmt", "GOLPE TONO", C::gold, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " st"; }, U ("Bajada de tono al inicio de cada nota (el golpe de un 808).")),
         glide (st, "glide", "GLIDE", C::gold, secs, U ("Deslizado entre notas (en modo MONO).")),
         mono (st, "mono", "MONO", C::gold),
-        drive (st, "drive", U ("SATURACIÓN"), C::mint, pct), chorusK (st, "chorus", "CHORUS", C::mint, pct), delayK (st, "delay", "DELAY", C::mint, pct),
+        drive (st, "drive", U ("SATURACIÓN"), C::mint, pct),
+        crush (st, "crush", "LO-FI", C::mint, pct, U ("Baja la calidad a propósito: el grano de un sampler viejo, del phonk y de los videojuegos.")), chorusK (st, "chorus", "CHORUS", C::mint, pct), delayK (st, "delay", "DELAY", C::mint, pct),
         reverbK (st, "reverb", "REVERB", C::mint, pct), width (st, "width", "ANCHO", C::mint, [] (float v) { return juce::String (juce::roundToInt (v * 200.0f)) + " %"; }),
         volume (st, "volume", "VOLUMEN", C::mint, [] (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) + " dB"; }),
         dtime (st, "delayTime", { "1/16", "1/8", "1/8 pt", "1/4", "1/4 pt", "1/8T" }, U ("Tiempo del delay, al tempo de FL Studio.")),
         arpOn (st, "arpOn", "ARPEGIO", C::gold),
-        pattern (st, "arpPattern", { "Libre", "Dembow", "Trap", "Montuno (salsa)", "Merengue", "Skank (reggae)", "Bachata", "Afro" }, U ("Patrón rítmico del género.")),
+        pattern (st, "arpPattern", { "Libre", "Dembow", "Trap", "Montuno (salsa)", "Merengue", "Skank (reggae)", "Bachata", "Afro", "Detroit", "Plugg", "Drill", "Jersey" }, U ("Patrón rítmico del género.")),
         order (st, "arpMode", { "Arriba", "Abajo", "Arriba y abajo", "Aleatorio", "Acorde" }, U ("Orden de las notas en el patrón Libre.")),
         rate (st, "arpRate", { "1/4", "1/8", "1/8 tresillo", "1/16", "1/16 tresillo", "1/32" }, U ("Velocidad de los pasos, al tempo de FL Studio.")),
         chord (st, "chord", { "Sin acorde", "Mayor", "Menor", "Menor 7", "Mayor 7", "Menor 9", "Sus2", "Quinta", "Octavas" }, U ("Acorde automático: tocas una nota y suena el acorde.")),
@@ -387,9 +389,9 @@ public:
         again.onClick = [this] { doCreate (true); };
         again.setTooltip (U ("Otra versión de la misma descripción, con pequeños cambios."));
         const char* chipText[][2] {
-            { "Arpegio reguetón", "arpegio oscuro para reggaeton" }, { "Campana trap", "campana oscura para trap" }, { "808 trap", "808 con slides para trap" },
+            { "Arpegio reguetón", "arpegio oscuro para reggaeton" }, { "Flauta Atlanta", "flauta triste de atlanta" }, { "808 trap", "808 con slides para trap" },
             { "Piano salsa", "piano para salsa" }, { "Piano merengue", "piano para merengue" }, { "\xc3\x93rgano reggae", "organo para reggae" },
-            { "Dembow", "arpegio agresivo de dembow" }, { "Bachata", "requinto de bachata" }, { "Pad c\xc3\xb3smico", "pad cosmico sonador muy ancho" } };
+            { "Dembow", "arpegio agresivo de dembow" }, { "Piano Detroit", "piano siniestro de detroit" }, { "Pad c\xc3\xb3smico", "pad cosmico sonador muy ancho" } };
         for (auto& c : chipText)
         {
             auto* b = chips.add (new Pill (U (c[0]))); b->acc = C::rose; b->fontH = 11.5f;
@@ -411,16 +413,31 @@ public:
                 sub.addItem (i + 1, p.getProgramName (i));
             }
             flush();
+            // los mismos sonidos agrupados por estilo (trap de Atlanta, Detroit, drill, phonk...)
+            using namespace gen::ai;
+            static const int order[] { gAtlanta, gDetroit, gTrap, gDrill, gPlugg, gPluggnb, gRage, gPhonk, gMemphis, gJersey, gBoomBap, gReggaeton, gDembow, gDancehall,
+                                       gSalsa, gMerengue, gBachata, gCumbia, gReggae, gAfro, gFunk, gRnb, gLofi, gHouse, gFutureBass, gSynthwave, gPop, -1 };
+            juce::PopupMenu styles;
+            for (int g : order)
+            {
+                juce::PopupMenu m;
+                for (int i = 1; i < p.getNumPrograms(); ++i) if (TopGenesisProcessor::getProgramGenre (i) == g) m.addItem (kStyleIds + i + 1, p.getProgramName (i));
+                if (m.getNumItems() == 0) continue;
+                auto name = g < 0 ? U ("Sin estilo (instrumentos)") : U (genreName (g));
+                styles.addSubMenu (name.substring (0, 1).toUpperCase() + name.substring (1) + "  (" + juce::String (m.getNumItems()) + ")", m);
+            }
+            root->addSeparator();
+            root->addSubMenu (U ("POR ESTILO  ›"), styles);
         }
         prev.onClick = [this] { stepPreset (-1); }; next.onClick = [this] { stepPreset (1); };
         prev.setTooltip (U ("Sonido anterior")); next.setTooltip (U ("Sonido siguiente"));
         prev.acc = next.acc = C::gold; prev.fontH = next.fontH = 18.0f; prev.dot = next.dot = false;
-        presets.onChange = [this] { const int i = presets.getSelectedId() - 1; if (i >= 0 && i < proc.getNumPrograms() && ! updating) { proc.setCurrentProgram (i); syncAi(); } };
+        presets.onChange = [this] { int i = presets.getSelectedId() - 1; if (i >= kStyleIds) i -= kStyleIds; if (i >= 0 && i < proc.getNumPrograms() && ! updating) { proc.setCurrentProgram (i); syncAi(); } };
         presets.setTooltip (U ("Sonidos de fábrica hechos por la IA con descripciones por género."));
 
         for (auto* c : std::initializer_list<juce::Component*> { &prev, &next, &prompt, &create, &again, &lines, &presets, &engine, &wave1, &wave2, &ratio, &timbre, &body, &detune, &unison, &sub, &noise, &mix2, &semi2,
                                                                    &ftype, &cutoff, &reso, &fenv, &fdec, &lfo, &lfoRate, &att, &dec, &sus, &rel, &punch, &glide, &mono,
-                                                                   &drive, &chorusK, &delayK, &reverbK, &width, &volume, &dtime, &arpOn, &pattern, &order, &rate, &chord, &octK, &gateK, &swingK, &octave, &keys })
+                                                                   &drive, &crush, &chorusK, &delayK, &reverbK, &width, &volume, &dtime, &arpOn, &pattern, &order, &rate, &chord, &octK, &gateK, &swingK, &octave, &keys })
             addAndMakeVisible (c);
         lines.setInterceptsMouseClicks (false, false);
         keys.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour (0xffe9e4fb));
@@ -468,8 +485,9 @@ public:
         Knob* env[] { &att, &dec, &sus, &rel, &punch, &glide };
         for (int i = 0; i < 6; ++i) env[i]->setBounds (776 + (i % 3) * kw, 584 + (i / 3) * (kh + 6), kw, kh);
         dtime.setBounds (1150, 518, 92, 24);
-        Knob* fx[] { &drive, &chorusK, &delayK, &reverbK, &width, &volume };
+        Knob* fx[] { &drive, &crush, &chorusK, &delayK, &reverbK, &width };
         for (int i = 0; i < 6; ++i) fx[i]->setBounds (1024 + (i % 3) * kw, 584 + (i / 3) * (kh + 6), kw, kh);
+        volume.setBounds (692, 3, 76, 80);
         keys.setBounds (30, 778, 1220, 56);
     }
 
@@ -628,8 +646,9 @@ private:
         g.setFont (sans (11.5f)); g.setColour (C::dim);
         static const char* help[] { "Libre: una nota por paso, en el orden elegido.", "Dembow: 3+3+2, el golpe del reguet\xc3\xb3n.", "Trap: dobles r\xc3\xa1pidos y saltos de octava.",
             "Montuno: piano en octavas con anticipaciones (2 compases).", "Merengue: guajeo de piano en octavas.", "Skank: acorde corto en los tiempos 2 y 4.",
-            "Bachata: requinto que sube y baja.", "Afro: tresillo con aire." };
-        g.drawFittedText (U (help[juce::jlimit (0, 7, pid)]), juce::Rectangle<int> ((int) arpBox.getX() + 18, (int) arpBox.getBottom() - 62, 270, 48), juce::Justification::centredLeft, 2);
+            "Bachata: requinto que sube y baja.", "Afro: tresillo con aire.", "Detroit: piano que rebota y deja huecos.",
+            "Plugg: melod\xc3\xada saltarina de juguete.", "Drill: notas en grupos de tres a destiempo.", "Jersey: r\xc3\xa1fagas de tres golpes." };
+        g.drawFittedText (U (help[juce::jlimit (0, 11, pid)]), juce::Rectangle<int> ((int) arpBox.getX() + 18, (int) arpBox.getBottom() - 62, 270, 48), juce::Justification::centredLeft, 2);
         if (! on) { g.setFont (sans (12.0f, true)); g.setColour (C::faint.brighter (0.6f)); g.drawText (U ("apagado: cada tecla suena normal"), juce::Rectangle<float> (x0, y - 46, 300, 16), juce::Justification::centredLeft, false); }
     }
 
@@ -650,7 +669,7 @@ private:
     Knob cutoff, reso, fenv, fdec, lfo, lfoRate;
     Knob att, dec, sus, rel, punch, glide;
     Toggle mono;
-    Knob drive, chorusK, delayK, reverbK, width, volume;
+    Knob drive, crush, chorusK, delayK, reverbK, width, volume;
     Combo dtime;
     Toggle arpOn;
     Combo pattern, order, rate, chord;

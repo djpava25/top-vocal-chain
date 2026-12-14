@@ -16,7 +16,7 @@ struct ParamDef
 
 inline const std::vector<std::string>& waveNames() { static const std::vector<std::string> v { "Sierra", "Cuadrada", "Triangulo", "Seno" }; return v; }
 inline const std::vector<std::string>& engineNames() { static const std::vector<std::string> v { "Analogico", "FM", "Piano", "Cuerda" }; return v; }
-inline const std::vector<std::string>& patternNames() { static const std::vector<std::string> v { "Libre", "Dembow", "Trap", "Montuno", "Merengue", "Skank (reggae)", "Bachata", "Afro" }; return v; }
+inline const std::vector<std::string>& patternNames() { static const std::vector<std::string> v { "Libre", "Dembow", "Trap", "Montuno", "Merengue", "Skank (reggae)", "Bachata", "Afro", "Detroit", "Plugg", "Drill", "Jersey" }; return v; }
 inline const std::vector<std::string>& modeNames() { static const std::vector<std::string> v { "Arriba", "Abajo", "Arriba y abajo", "Aleatorio", "Acorde" }; return v; }
 inline const std::vector<std::string>& rateNames() { static const std::vector<std::string> v { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" }; return v; }
 inline const double* rateQn() { static const double q[] { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 }; return q; }
@@ -65,7 +65,7 @@ inline const std::vector<ParamDef>& params()
         { "velSens",  "Velocidad",          0, 1, 0.6f, 0, 0, {} },
         { "octave",   "Octava",             -2, 2, 0, 1, 0, {} },
         { "arpOn",    "Arpegiador",         0, 1, 0, 1, 0, {}, true },
-        { "arpPattern","Patron",            0, 7, 0, 1, 0, patternNames() },
+        { "arpPattern","Patron",            0, 11, 0, 1, 0, patternNames() },
         { "arpMode",  "Orden",              0, 4, 0, 1, 0, modeNames() },
         { "arpRate",  "Velocidad arpegio",  0, 5, 3, 1, 0, rateNames() },
         { "arpOct",   "Octavas arpegio",    1, 4, 1, 1, 0, {} },
@@ -73,6 +73,7 @@ inline const std::vector<ParamDef>& params()
         { "arpSwing", "Swing",              0, 0.6f, 0, 0, 0, {} },
         { "chord",    "Acorde",             0, 8, 0, 1, 0, chordNames() },
         { "drive",    "Saturacion",         0, 1, 0, 0, 0, {} },
+        { "crush",    "Lo-fi",              0, 1, 0, 0, 0, {} },              // baja bits y muestras: el grano del phonk y los videojuegos
         { "chorus",   "Chorus",             0, 1, 0, 0, 0, {} },
         { "delay",    "Delay",              0, 1, 0, 0, 0, {} },
         { "delayTime","Tiempo delay",       0, 5, 2, 1, 0, delayNames() },

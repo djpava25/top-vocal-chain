@@ -78,7 +78,9 @@ static float punchDb (const std::vector<float>& x, size_t n)
     std::vector<double> e; n = std::min (n, x.size());
     for (size_t a = 0; a + 4800 <= n; a += 4800) { double s = 0; for (size_t i = a; i < a + 4800; ++i) s += (double) x[i] * x[i]; e.push_back (s / 4800.0); }
     std::sort (e.begin(), e.end(), std::greater<double>());
-    const size_t top = std::max<size_t> (1, e.size() / 4); double s = 0; for (size_t i = 0; i < top; ++i) s += e[i];
+    // ventanas mas fuertes (un cuarto), sin contar las que estan 20 dB por debajo de la mas fuerte (silencio tras un golpe)
+    size_t top = std::max<size_t> (1, e.size() / 4); while (top > 1 && e[top - 1] < e[0] * 0.01) --top;
+    double s = 0; for (size_t i = 0; i < top; ++i) s += e[i];
     return (float) (10.0 * std::log10 (s / (double) top + 1e-20));
 }
 static bool finite (const std::vector<float>& x) { for (float v : x) if (! std::isfinite (v)) return false; return true; }
@@ -120,6 +122,18 @@ static void testAi()
     using namespace gen::ai;
     struct Case { const char* text; int genre, role, engine, arpOn, pattern; };
     const Case cases[] {
+        // estilos de trap y primos (investigados para el banco)
+        { "piano oscuro de detroit",            gDetroit,   rPiano, gen::kPiano, 1, gen::pDetroit },
+        { "flauta triste de trap de atlanta",   gAtlanta,   rFlute, -1,          0, -1 },
+        { "campana de atlanta",                 gAtlanta,   rBell,  gen::kFM,    1, gen::pTrap },
+        { "808 deslizado de detroit",           gDetroit,   rBass808, -1,        0, -1 },
+        { "cencerro de phonk",                  gPhonk,     rCowbell, -1,        0, -1 },
+        { "sitar de drill uk",                  gDrill,     rSitar, gen::kString, 1, gen::pDrill },
+        { "vocal chop jersey club",             gJersey,    rVox,   -1,          1, gen::pJersey },
+        { "xilofono plugg",                     gPlugg,     rMarimba, gen::kFM,  1, gen::pPlugg },
+        { "pluggnb piano electrico",            gPluggnb,   rEPiano, gen::kFM,   0, -1 },
+        { "lead rage euforico",                 gRage,      rLead,  -1,          0, -1 },
+        { "arpa soñadora",                      -1,         rHarp,  gen::kString, 1, -1 },
         // las frases de juan, tal cual las escribió
         { "arpegios para reggeaton",            gReggaeton, rArp,   -1,          1, gen::pDembow },
         { "uno arpegios para trap",             gTrap,      rArp,   -1,          1, gen::pTrap },
@@ -176,7 +190,9 @@ static void testPresets()
     {
         p.setCurrentProgram (i);
         const bool arp = p.apvts.getRawParameterValue ("arpOn")->load() > 0.5f;
-        const auto x = arp ? render (p, head, { 57 }, 3.0, 2.0, 100, true) : render (p, head, { 48, 60, 64, 67 }, 3.0, 1.5, 100, true);
+        const bool mono = p.apvts.getRawParameterValue ("mono")->load() > 0.5f;
+        // se toca como lo mide la IA al nivelar: arpegio con una nota, mono con una nota grave, lo demas con un acorde
+        const auto x = arp ? render (p, head, { 57 }, 3.0, 2.0, 100, true) : mono ? render (p, head, { 45 }, 3.0, 1.2, 100, true) : render (p, head, { 48, 60, 64, 67 }, 3.0, 1.2, 100, true);
         const float pk = peakOf (x), r = punchDb (x, (size_t) (1.6 * kSr));
         const float tail = rmsDb (x, x.size() - 4800, x.size());
         lo = std::min (lo, r); hi = std::max (hi, r);
