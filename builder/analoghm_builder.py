@@ -204,7 +204,7 @@ def preparar_rama(raiz, plan):
     if cambios:
         fallo("Tienes cambios sin guardar en el repositorio:\n%s\nGuardalos o descartalos antes de seguir." % cambios)
     info("Bajando la rama %s de GitHub..." % rama)
-    git("fetch", "origin", rama, raiz=raiz)
+    git("fetch", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (rama, rama), raiz=raiz)
     locales = git("branch", "--list", rama, raiz=raiz)
     if locales:
         git("checkout", rama, raiz=raiz)
@@ -219,9 +219,9 @@ def preparar_rama(raiz, plan):
 
 
 def planes_remotos(raiz):
-    git("fetch", "origin", "--prune", raiz=raiz)
-    salida = git("branch", "-r", "--list", "origin/" + RAMA_PREFIJO + "*", raiz=raiz)
-    return sorted(l.strip()[len("origin/" + RAMA_PREFIJO):] for l in salida.splitlines() if l.strip())
+    salida = git("ls-remote", "--heads", "origin", "refs/heads/" + RAMA_PREFIJO + "*", raiz=raiz)
+    prefijo = "refs/heads/" + RAMA_PREFIJO
+    return sorted(l.split()[1][len(prefijo):] for l in salida.splitlines() if len(l.split()) == 2)
 
 
 # ---------------------------------------------------------------------------
