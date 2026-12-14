@@ -68,3 +68,18 @@ Claude reviso tu interfaz del paso 2 con una foto. Compila, pero tiene estos err
 4. Medidores de entrada y salida: la barra de color debe crecer desde abajo de un riel oscuro que ocupe todo el alto del medidor, con la etiqueta abajo. Muestra el riel aunque no haya senal. Usa 0xff101114 para el riel.
 5. Hay un hueco vacio abajo. Reparte el alto: perillas con su etiqueta arriba, botones abajo pegados al borde inferior (12 px de margen), medidores ocupando todo el alto a la derecha (entrada y salida lado a lado arriba, correlacion abajo).
 6. Quita los constructores de juce::Font que JUCE 8 marca como obsoletos: usa juce::Font (juce::FontOptions (tamano, estilo)) y juce::FontOptions().withName (juce::Font::getDefaultMonospacedFontName()) donde haga falta.
+
+## Paso 5: Arreglar la compilacion y los medidores (revision de Claude)
+archivos: TopTrim/Source/TopTrimEditor.h, TopTrim/Source/TopTrimEditor.cpp
+leer: TopTrim/Source/TopTrimProcessor.h
+
+Claude reviso el paso 4. Las perillas ya se ven bien (nombres, unidades e indicador correctos), pero el .cpp NO compila y los medidores salen mal. Corrige SOLO esto:
+1. Error de compilacion: juce::Slider no tiene setTextFromValueFunction ni setValueFromTextFunction. En JUCE 8 son miembros publicos que se asignan: textFromValueFunction es std::function<juce::String (double)> (la lambda recibe solo double, sin int) y valueFromTextFunction es std::function<double (const juce::String&)>. Ejemplo: gainSlider.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " dB"; }; Haz lo mismo en las tres perillas y deja el updateText() despues.
+2. El tamano debe ser 520 x 300 exacto: setSize (520, 300). Ahora dice 320.
+3. Reescribe resized() con esta distribucion exacta, usando juce::Rectangle y removeFrom..., sin numeros sueltos calculados a mano:
+   - auto area = getLocalBounds().withTrimmedTop (44).reduced (12);
+   - auto meters = area.removeFromRight (124); area.removeFromRight (12);
+   - En meters: corrMeter ocupa meters.removeFromBottom (64); luego meters.removeFromBottom (8); lo que queda se parte en dos columnas iguales con 8 px de separacion: inMeter a la izquierda, outMeter a la derecha (todo el alto que queda).
+   - En area: los botones van en area.removeFromBottom (32) partidos en tres partes iguales con 8 px entre ellos; luego area.removeFromBottom (8).
+   - Lo que queda de area se parte en tres columnas iguales; en cada columna la etiqueta va en columna.removeFromTop (18) y la perilla en el resto.
+4. LevelMeter: dibuja la etiqueta usando el ancho completo del componente (no el area reducida) con letra de 10 px, para que "Entrada" no salga cortado. El riel y la barra quedan dentro del area reducida, encima de la etiqueta.
