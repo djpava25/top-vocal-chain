@@ -415,7 +415,8 @@ public:
 
         layout();
         syncAi();
-        proc.onPatchChanged = [this] { juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<MainView> (this)] { if (sp) sp->syncAi(); }); };
+        juce::Component::SafePointer<MainView> self (this);
+        proc.onPatchChanged = [self] { juce::MessageManager::callAsync ([self] { if (self != nullptr) self->syncAi(); }); };
     }
     ~MainView() override { proc.onPatchChanged = nullptr; }
 
