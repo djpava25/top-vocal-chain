@@ -40,6 +40,7 @@ private:
     float currentLevelDb = -60.0f;
     float displayedLevelDb = -60.0f;
     juce::Colour bgDark  { 0xff16171a };
+    juce::Colour railCol { 0xff101114 };
     juce::Colour gold    { 0xffd8b36a };
     juce::Colour green   { 0xff4ade80 };
     juce::Colour yellow  { 0xfffbbf24 };
@@ -58,6 +59,7 @@ private:
     float currentCorr = 1.0f;
     float displayedCorr = 1.0f;
     juce::Colour bgDark { 0xff16171a };
+    juce::Colour railCol { 0xff101114 };
     juce::Colour gold   { 0xffd8b36a };
     juce::Colour green  { 0xff4ade80 };
     juce::Colour red    { 0xfff87171 };
@@ -79,9 +81,10 @@ private:
 
     // Controles
     juce::Slider gainSlider, widthSlider, monoLowSlider;
+    juce::Label gainLabel, widthLabel, monoLowLabel;
     juce::TextButton phaseLButton, phaseRButton, bypassButton;
 
-    // Attachments (declarados despues de los controles)
+    // Attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> widthAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> monoLowAttach;
