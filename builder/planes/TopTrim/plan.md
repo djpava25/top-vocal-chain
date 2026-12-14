@@ -45,3 +45,26 @@ Escribe la interfaz. Tamano fijo 520 x 300.
 - Un LookAndFeel propio sencillo (juce::LookAndFeel_V4) que dibuja las perillas como circulo oscuro con un arco dorado del valor y una linea indicadora. Pon setLookAndFeel(nullptr) en el destructor antes de destruir el LookAndFeel.
 - A la derecha, dos barras verticales de nivel (entrada y salida) en dB de -60 a 0 que leen inPeak y outPeak, y debajo un indicador horizontal de correlacion de -1 a +1 (rojo si es menor que 0). Actualizalos con un juce::Timer a 30 Hz, con caida suave.
 - Todos los textos en espanol.
+
+## Paso 3: Arreglos del procesador (revision de Claude)
+archivos: TopTrim/Source/TopTrimProcessor.h, TopTrim/Source/TopTrimProcessor.cpp
+
+Claude reviso tu codigo del paso 1. Compila, pero tiene estos errores. Corrige SOLO esto y deja el resto igual:
+1. Graves en mono roto: nunca llamas a setType(), asi que los cuatro filtros son pasabajos y la salida pierde los agudos. En prepareToPlay pon lowpassL/lowpassR con juce::dsp::LinkwitzRileyFilterType::lowpass y highpassL/highpassR con ::highpass. Llama tambien a reset() de los cuatro en prepareToPlay y cuando monolow pasa de 0 a encendido. Limita la frecuencia con juce::jlimit (20.0f, (float) (sampleRate * 0.45), monoLow); guarda sampleRate en un miembro.
+2. Bypass lento: bypassSmooth.getNextValue() se llama una sola vez por bloque, asi que el fundido tarda segundos. Haz la mezcla de bypass dentro del bucle de muestras, con un getNextValue() por muestra (L y R usan el mismo valor).
+3. Nada de reservar memoria en processBlock: cambia dryBuffer.makeCopyOf (buffer) por un copyFrom canal por canal, y en prepareToPlay reserva dryBuffer con el numero de canales de salida (minimo 2). Si el bloque que llega es mas grande que el buffer reservado, salta el fundido de bypass en ese bloque (sin reservar).
+4. Lee los parametros con punteros std::atomic<float>* guardados en el constructor (apvts.getRawParameterValue), no buscando el texto del id en cada bloque.
+5. Ganancia: agrega juce::AudioParameterFloatAttributes().withLabel ("dB"); ancho con withLabel ("%"); graves mono con withLabel ("Hz"). Los id y rangos no cambian.
+6. Correlacion: acumula en double, no en float.
+
+## Paso 4: Arreglos de la interfaz (revision de Claude)
+archivos: TopTrim/Source/TopTrimEditor.h, TopTrim/Source/TopTrimEditor.cpp
+leer: TopTrim/Source/TopTrimProcessor.h
+
+Claude reviso tu interfaz del paso 2 con una foto. Compila, pero tiene estos errores. Corrige SOLO esto y deja el estilo igual:
+1. La linea indicadora de la perilla apunta a otro lado. En JUCE el angulo 0 esta arriba (las 12) y crece en sentido del reloj, asi que el punto es x = centro.x + radio * std::sin (angulo), y = centro.y - radio * std::cos (angulo). La linea debe terminar donde termina el arco dorado.
+2. Las perillas no tienen nombre. Agrega un juce::Label encima de cada perilla con "Ganancia", "Ancho" y "Graves mono" (gris claro 0xff9a9ca3, 13 px, centrado).
+3. Textos de las cajas: Ganancia con una decimal y " dB" (ej. "2.5 dB"), Ancho como entero con " %", Graves mono como entero con " Hz" y solo "Apagado" cuando vale 0 (sin el numero). Usa textFromValueFunction y valueFromTextFunction, puestos DESPUES de crear los attachments, y luego llama updateText(). Quita el onValueChange y el cambio de sufijo en timerCallback.
+4. Medidores de entrada y salida: la barra de color debe crecer desde abajo de un riel oscuro que ocupe todo el alto del medidor, con la etiqueta abajo. Muestra el riel aunque no haya senal. Usa 0xff101114 para el riel.
+5. Hay un hueco vacio abajo. Reparte el alto: perillas con su etiqueta arriba, botones abajo pegados al borde inferior (12 px de margen), medidores ocupando todo el alto a la derecha (entrada y salida lado a lado arriba, correlacion abajo).
+6. Quita los constructores de juce::Font que JUCE 8 marca como obsoletos: usa juce::Font (juce::FontOptions (tamano, estilo)) y juce::FontOptions().withName (juce::Font::getDefaultMonospacedFontName()) donde haga falta.
