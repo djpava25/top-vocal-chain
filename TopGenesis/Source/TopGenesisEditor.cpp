@@ -330,8 +330,276 @@ struct AiLines : juce::Component
 };
 
 //==============================================================================
+//==============================================================================
+// OIDO: escucha tu cancion (arrastras el beat al plugin, o Top Genesis Oido en el master la oye en vivo)
+// y propone sonidos que encajen: donde hay espacio, en su tono y con su estilo.
+class FileHearing : public juce::Thread
+{
+public:
+    FileHearing() : juce::Thread ("TopGenesis oido") {}
+    ~FileHearing() override { stopThread (4000); }
+    void start (const juce::File& f, std::function<void (bool, gen::listen::Summary, juce::String)> done)
+    {
+        stopThread (4000);
+        file = f; onDone = std::move (done);
+        startThread (juce::Thread::Priority::low);
+    }
+    void run() override
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (file));
+        gen::listen::Summary s; bool ok = false;
+        if (rd != nullptr && rd->sampleRate > 1000)
+        {
+            gen::listen::Analyzer a; a.prepare (rd->sampleRate);
+            const juce::int64 total = std::min<juce::int64> (rd->lengthInSamples, (juce::int64) (rd->sampleRate * 600.0));
+            const int chunk = 32768, ch = (int) std::min<unsigned int> (2, rd->numChannels);
+            juce::AudioBuffer<float> buf (std::max (1, ch), chunk);
+            std::vector<float> mono ((size_t) chunk);
+            for (juce::int64 pos = 0; pos < total && ! threadShouldExit(); pos += chunk)
+            {
+                const int n = (int) std::min<juce::int64> (chunk, total - pos);
+                rd->read (&buf, 0, n, pos, true, ch > 1);
+                for (int i = 0; i < n; ++i) mono[(size_t) i] = ch > 1 ? 0.5f * (buf.getSample (0, i) + buf.getSample (1, i)) : buf.getSample (0, i);
+                a.push (mono.data(), n);
+            }
+            s = a.summary(); s.bpm = a.estimateTempo(); s.bpmFromHost = 0; s.stampMs = juce::Time::currentTimeMillis();
+            ok = ! threadShouldExit() && s.valid();
+        }
+        if (threadShouldExit()) return;
+        auto cb = onDone; const auto name = file.getFileName();
+        juce::MessageManager::callAsync ([cb, ok, s, name] { if (cb) cb (ok, s, name); });
+    }
+private:
+    juce::File file;
+    std::function<void (bool, gen::listen::Summary, juce::String)> onDone;
+};
+
+static bool isAudioFile (const juce::String& f)
+{
+    const auto e = juce::File (f).getFileExtension().toLowerCase();
+    return e == ".wav" || e == ".mp3" || e == ".aif" || e == ".aiff" || e == ".flac" || e == ".ogg";
+}
+
+class ListenPanel : public juce::Component, private juce::Timer
+{
+public:
+    std::function<void (const juce::String&)> onCreate;
+    std::function<void()> onClose;
+
+    ListenPanel (TopGenesisProcessor& p) : proc (p), lock (p.apvts, "keyLock", U ("SOLO NOTAS DE LA CANCIÓN"), C::gold)
+    {
+        style.addItem (U ("Estilo: lo que oigo (automático)"), 1);
+        for (int g : styleOrder()) style.addItem (U ("Estilo: ") + U (gen::ai::genreName (g)), g + 2);
+        style.setTooltip (U ("El estilo que crees que tiene tu canción. Si lo dejas en automático lo adivina el oído."));
+        style.onChange = [this] { const int id = style.getSelectedId(); proc.setHeardStyle (id <= 1 ? -1 : id - 2); seed = 0; rebuild (true); };
+        load.acc = C::cyan; load.fontH = 12.0f;
+        load.setTooltip (U ("Elige tu beat o canción (WAV, MP3, AIFF, FLAC). También puedes arrastrarla encima del plugin."));
+        load.onClick = [this] { choose(); };
+        more.acc = C::violet; more.fontH = 12.0f; more.dot = false;
+        more.setTooltip (U ("Otras ideas para la misma canción."));
+        more.onClick = [this] { ++seed; rebuild (true); };
+        live.acc = C::mint; live.fontH = 12.0f;
+        live.setTooltip (U ("Volver a escuchar en vivo lo que suena en FL Studio (Top Génesis Oído en el master)."));
+        live.onClick = [this] { preferFile = false; timerCallback(); };
+        close.acc = C::rose; close.fontH = 16.0f; close.dot = false;
+        close.setTooltip (U ("Cerrar el oído"));
+        close.onClick = [this] { if (onClose) onClose(); };
+        lock.fontH = 11.5f;
+        lock.setTooltip (U ("Las notas que toques fuera del tono de la canción suenan dentro (también los acordes y el arpegio)."));
+        for (auto* c : std::initializer_list<juce::Component*> { &style, &load, &more, &close, &lock }) addAndMakeVisible (c);
+        addChildComponent (live);
+        for (int i = 0; i < 5; ++i)
+        {
+            auto* b = makeBtns.add (new Pill (U ("CREAR")));
+            b->solid = true; b->acc = C::gold; b->fontH = 12.0f;
+            b->onClick = [this, i] { if (i < (int) list.size() && onCreate) { onCreate (U (list[(size_t) i].text.c_str())); picked = i; repaint(); } };
+            addChildComponent (b);
+        }
+        // lo que ya oyo (se guarda con el proyecto)
+        int st = -1;
+        heard = proc.getHeard (&source, &st);
+        if (heard.valid()) source = source.isNotEmpty() ? U ("Archivo: ") + source : U ("Lo último que escuché");
+        style.setSelectedId (st < 0 ? 1 : st + 2, juce::dontSendNotification);
+        rebuild (true);
+        startTimerHz (2);
+    }
+    ~ListenPanel() override { stopTimer(); }
+
+    void hearFile (const juce::File& f)
+    {
+        busy = true; preferFile = true; source = U ("Escuchando ") + f.getFileName() + "...";
+        repaint();
+        juce::Component::SafePointer<ListenPanel> self (this);
+        hearing.start (f, [self] (bool ok, gen::listen::Summary s, juce::String name)
+        {
+            if (self == nullptr) return;
+            self->busy = false;
+            if (! ok) { self->source = U ("No pude leer ") + name + U (". Prueba con un WAV o MP3."); self->repaint(); return; }
+            self->heard = s; self->source = U ("Archivo: ") + name;
+            self->proc.setHeard (s, name);
+            self->seed = 0; self->rebuild (true);
+        });
+    }
+    void dragHint (bool on) { dropping = on; repaint(); }
+
+    void resized() override
+    {
+        close.setBounds (getWidth() - 46, 8, 32, 26);
+        load.setBounds (18, 186, 160, 28); lock.setBounds (186, 186, 230, 28);
+        style.setBounds (440, 32, 320, 26); more.setBounds (770, 32, 140, 26); live.setBounds (920, 32, 110, 26);
+        for (int i = 0; i < makeBtns.size(); ++i) makeBtns[i]->setBounds (getWidth() - 112, 66 + i * 30, 92, 26);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        g.setColour (C::voidc.withAlpha (0.96f)); g.fillRoundedRectangle (r, 16.0f);
+        glass (g, r, C::gold);
+        panelTitle (g, r, U ("OÍDO GÉNESIS  ·  ideas de sonidos que van con tu canción"), C::gold);
+        if (dropping) { g.setColour (C::gold.withAlpha (0.12f)); g.fillRoundedRectangle (r.reduced (3), 14.0f); g.setColour (C::gold); g.drawRoundedRectangle (r.reduced (3), 14.0f, 2.0f); }
+        // ---- izquierda: lo que oye
+        g.setFont (sans (12.0f)); g.setColour (liveNow ? C::mint : C::dim);
+        g.drawFittedText (dropping ? U ("Suelta aquí tu beat o canción") : busy ? source : source.isNotEmpty() ? source
+                          : U ("Arrastra aquí tu beat o canción, o pon Top Génesis Oído en el master de FL Studio y dale play."),
+                          juce::Rectangle<int> (18, 32, 405, 30), juce::Justification::topLeft, 2);
+        if (rd.ok)
+        {
+            const auto key = rd.root >= 0 ? U (gen::listen::keyName (rd).c_str()) : U ("Tono sin definir");
+            g.setFont (sans (26.0f, true)); g.setGradientFill (juce::ColourGradient (C::gold, 18, 64, C::rose, 300, 90, false));
+            g.drawText (key, 18, 62, 400, 30, juce::Justification::centredLeft, false);
+            g.setFont (sans (11.5f)); g.setColour (C::dim);
+            juce::String notes = rd.root >= 0 ? U (rd.modeSure ? "Notas: " : "Sin tercera no se sabe. Notas si es menor: ") + U (gen::listen::scaleNotes (rd).c_str()) : U ("Todavía no se distinguen las notas.");
+            if (rd.root >= 0 && rd.modeSure) { gen::listen::Reading rel = rd; rel.minor = ! rd.minor; rel.root = rd.minor ? (rd.root + 3) % 12 : (rd.root + 9) % 12; notes << U ("  (las mismas de ") << U (gen::listen::keyName (rel).c_str()) << ")"; }
+            g.drawFittedText (notes, juce::Rectangle<int> (18, 92, 405, 16), juce::Justification::centredLeft, 1);
+            juce::StringArray tags;
+            if (rd.bpm > 30) tags.add (juce::String (juce::roundToInt (rd.bpm)) + " BPM" + (rd.bpmHost ? "" : " aprox."));
+            if (rd.energetic) tags.add (U ("con energía")); else if (rd.calm) tags.add ("tranquila");
+            if (rd.dark) tags.add ("oscura"); else if (rd.bright) tags.add ("brillante");
+            if (rd.busy) tags.add (U ("mucho ritmo")); else if (rd.sparse) tags.add ("con huecos");
+            g.setFont (sans (12.5f, true)); g.setColour (C::text);
+            g.drawFittedText (tags.joinIntoString (U ("  ·  ")), juce::Rectangle<int> (18, 110, 405, 16), juce::Justification::centredLeft, 1);
+            if (rd.genres.size() >= 3 && rd.bpm > 30)
+            {
+                g.setFont (sans (11.0f)); g.setColour (C::dim);
+                g.drawFittedText (U ("Suena a: ") + U (gen::ai::genreName (rd.genres[0].first)) + U ("  ·  ") + U (gen::ai::genreName (rd.genres[1].first)) + U ("  ·  ") + U (gen::ai::genreName (rd.genres[2].first)),
+                                  juce::Rectangle<int> (18, 126, 405, 14), juce::Justification::centredLeft, 1);
+            }
+            // zonas: que tan llenas estan
+            const char* zn[] { "GRAVES", "MEDIOS", "AGUDOS" };
+            const juce::Colour zc[] { C::rose, C::violet, C::cyan };
+            for (int z = 0; z < 3; ++z)
+            {
+                const float y = 143.0f + (float) z * 13.0f;
+                const float fill = juce::jlimit (0.04f, 1.0f, 1.0f - rd.deficit[z] / 18.0f);
+                g.setFont (sans (10.5f, true)); g.setColour (C::dim); g.drawText (zn[z], juce::Rectangle<float> (18, y, 60, 12), juce::Justification::centredLeft, false);
+                g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (80, y + 2, 250, 8, 4);
+                g.setColour (zc[z]); g.fillRoundedRectangle (80, y + 2, 250 * fill, 8, 4);
+                const bool gap = z == 0 ? rd.lowGap : z == 1 ? rd.midGap : rd.highGap;
+                g.setFont (sans (10.5f, gap)); g.setColour (gap ? C::gold : C::faint.brighter (0.5f));
+                g.drawText (gap ? U ("hay espacio") : U ("lleno"), juce::Rectangle<float> (338, y, 80, 12), juce::Justification::centredLeft, false);
+            }
+        }
+        else if (! busy)
+        {
+            g.setFont (sans (12.0f)); g.setColour (C::text.withAlpha (0.85f));
+            g.drawFittedText (U ("1. Arrastra tu beat (WAV o MP3) encima del plugin, o pulsa CARGAR CANCIÓN.\n2. O en vivo: pon Top Génesis Oído en el master y dale play.\n3. Te digo el tono y qué sonidos le van, y lo creo con un clic."),
+                              juce::Rectangle<int> (18, 68, 405, 110), juce::Justification::topLeft, 6);
+        }
+        // ---- derecha: las ideas
+        g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawLine (430, 34, 430, getHeight() - 14.0f, 1.0f);
+        for (int i = 0; i < (int) list.size() && i < 5; ++i)
+        {
+            const int y = 66 + i * 30;
+            const bool on = i == picked;
+            if (on) { g.setColour (C::gold.withAlpha (0.09f)); g.fillRoundedRectangle (436, (float) y - 2, (float) getWidth() - 450, 30, 8); }
+            g.setFont (sans (13.5f, true)); g.setColour (on ? C::gold : C::text);
+            g.drawFittedText (U (list[(size_t) i].text.c_str()), juce::Rectangle<int> (446, y, 330, 26), juce::Justification::centredLeft, 1);
+            g.setFont (sans (11.5f)); g.setColour (C::dim);
+            g.drawFittedText (U (list[(size_t) i].why.c_str()), juce::Rectangle<int> (782, y, getWidth() - 902, 26), juce::Justification::centredLeft, 2);
+        }
+    }
+
+private:
+    TopGenesisProcessor& proc;
+    juce::ComboBox style;
+    Pill load { U ("CARGAR CANCIÓN") }, more { U ("OTRAS IDEAS") }, live { U ("EN VIVO") }, close { U ("×") };
+    Toggle lock;
+    juce::OwnedArray<Pill> makeBtns;
+    FileHearing hearing;
+    std::unique_ptr<juce::FileChooser> chooser;
+    gen::listen::Summary heard;
+    gen::listen::Reading rd;
+    std::vector<gen::listen::Idea> list;
+    juce::String source, sig;
+    int seed = 0, picked = -1, lastKey = -2;
+    bool busy = false, preferFile = false, liveNow = false, dropping = false;
+    juce::uint32 lastSeq = 0;
+
+    static const std::vector<int>& styleOrder()
+    {
+        using namespace gen::ai;
+        static const std::vector<int> o { gAtlanta, gDetroit, gTrap, gDrill, gPlugg, gPluggnb, gRage, gPhonk, gMemphis, gJersey, gBoomBap, gReggaeton, gDembow, gDancehall,
+                                          gSalsa, gMerengue, gBachata, gCumbia, gReggae, gAfro, gFunk, gRnb, gLofi, gHouse, gFutureBass, gSynthwave, gPop };
+        return o;
+    }
+    void choose()
+    {
+        chooser = std::make_unique<juce::FileChooser> (U ("Elige tu beat o canción"), juce::File(), "*.wav;*.mp3;*.aif;*.aiff;*.flac;*.ogg");
+        juce::Component::SafePointer<ListenPanel> self (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [self] (const juce::FileChooser& fc) { if (self != nullptr && fc.getResult().existsAsFile()) self->hearFile (fc.getResult()); });
+    }
+    // en vivo: lee lo que escribe Top Genesis Oido
+    void timerCallback() override
+    {
+        gen::listen::Summary s;
+        const bool fresh = gen::listen::readBridge (s) && s.valid() && juce::Time::currentTimeMillis() - s.stampMs < 4000;
+        live.setVisible (fresh && preferFile);
+        const bool wasLive = liveNow;
+        liveNow = fresh && ! preferFile && ! busy;
+        if (liveNow && s.seq != lastSeq)
+        {
+            lastSeq = s.seq; heard = s;
+            source = U ("Escuchando en vivo desde Top Génesis Oído");
+            proc.setHeard (s, {});
+            rebuild (false);
+        }
+        else if (wasLive && ! liveNow && ! busy && ! preferFile) { source = U ("Top Génesis Oído en pausa: muestro lo último que oyó"); repaint(); }
+    }
+    // vuelve a pensar las ideas; en vivo solo si la cancion cambio de verdad (para que no salten todo el tiempo)
+    void rebuild (bool force)
+    {
+        rd = gen::listen::read (heard);
+        int g = style.getSelectedId() <= 1 ? -1 : style.getSelectedId() - 2;
+        if (g < 0) g = rd.ok && ! rd.genres.empty() ? rd.genres[0].first : gen::ai::gTrap;
+        juce::String newSig; newSig << rd.root << (int) rd.minor << (int) rd.modeSure << (int) rd.lowGap << (int) rd.midGap << (int) rd.highGap << (int) rd.busy << (int) rd.sparse << (int) rd.dark << "/" << g;
+        if (rd.ok && rd.root >= 0 && rd.root * 2 + (rd.minor ? 1 : 0) != lastKey)
+        {
+            lastKey = rd.root * 2 + (rd.minor ? 1 : 0);
+            if (auto* pr = proc.apvts.getParameter ("keyRoot")) pr->setValueNotifyingHost (pr->convertTo0to1 ((float) rd.root));
+            if (auto* pm = proc.apvts.getParameter ("keyMinor")) pm->setValueNotifyingHost (rd.minor ? 1.0f : 0.0f);
+        }
+        if (style.getSelectedId() <= 1 && rd.ok && ! rd.genres.empty())
+        {
+            const auto t = U ("Estilo: ") + U (gen::ai::genreName (g)) + U ("  (lo que oigo)");
+            style.changeItemText (1, t); style.setText (t, juce::dontSendNotification);
+        }
+        if (force || newSig != sig)
+        {
+            sig = newSig;
+            // sin cancion no hay ideas, salvo que tu elijas el estilo
+            if (rd.ok || style.getSelectedId() > 1) list = gen::listen::ideas (rd, g, seed); else list.clear();
+            picked = -1;
+        }
+        for (int i = 0; i < makeBtns.size(); ++i) makeBtns[i]->setVisible (i < (int) list.size());
+        more.setVisible (! list.empty());
+        repaint();
+    }
+};
+
 static constexpr int kStyleIds = 100000;   // ids del menu "por estilo" (mismo sonido, otro id)
-class MainView : public juce::Component
+class MainView : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
     explicit MainView (TopGenesisProcessor& p) : proc (p), st (p.apvts),
@@ -372,7 +640,8 @@ public:
         gateK (st, "arpGate", U ("DURACIÓN"), C::gold, pct, U ("Cuánto dura cada nota del arpegio.")),
         swingK (st, "arpSwing", "SWING", C::gold, pct),
         octave (st, "octave", "OCTAVA", C::gold, [] (float v) { const int o = juce::roundToInt (v); return (o > 0 ? "+" : "") + juce::String (o); }),
-        keys (p.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard)
+        keys (p.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard),
+        listen (p)
     {
         bg = makeSpace (TopGenesisEditor::W, TopGenesisEditor::H, 2.0f);
         // ---- IA
@@ -451,6 +720,15 @@ public:
         keys.setAvailableRange (24, 96); keys.setOctaveForMiddleC (5); keys.setKeyWidth (1220.0f / 43.0f - 0.05f); keys.setScrollButtonsVisible (false);
         keys.setWantsKeyboardFocus (false);
 
+        // el oido
+        ear.acc = C::gold; ear.fontH = 12.5f; ear.setClickingTogglesState (true);
+        ear.setTooltip (U ("Top Génesis escucha tu canción (arrastra el beat aquí o usa Top Génesis Oído en el master) y te propone sonidos que van con ella."));
+        ear.onClick = [this] { showListen (ear.getToggleState()); };
+        addAndMakeVisible (ear);
+        addChildComponent (listen);
+        listen.onCreate = [this] (const juce::String& t) { prompt.setText (t, false); doCreate (false); };
+        listen.onClose = [this] { showListen (false); };
+
         layout();
         syncAi();
         juce::Component::SafePointer<MainView> self (this);
@@ -488,7 +766,24 @@ public:
         Knob* fx[] { &drive, &crush, &chorusK, &delayK, &reverbK, &width };
         for (int i = 0; i < 6; ++i) fx[i]->setBounds (1024 + (i % 3) * kw, 584 + (i / 3) * (kh + 6), kw, kh);
         volume.setBounds (692, 3, 76, 80);
+        ear.setBounds (436, 22, 236, 32);
+        listen.setBounds (30, 276, 1220, 224);
         keys.setBounds (30, 778, 1220, 56);
+    }
+
+    void showListen (bool on)
+    {
+        listen.setVisible (on); ear.setToggleState (on, juce::dontSendNotification);
+        if (on) listen.toFront (false);
+    }
+    // arrastrar una cancion encima del plugin
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { for (auto& f : files) if (isAudioFile (f)) return true; return false; }
+    void fileDragEnter (const juce::StringArray&, int, int) override { showListen (true); listen.dragHint (true); }
+    void fileDragExit (const juce::StringArray&) override { listen.dragHint (false); }
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        listen.dragHint (false);
+        for (auto& f : files) if (isAudioFile (f)) { showListen (true); listen.hearFile (juce::File (f)); break; }
     }
 
     void stepPreset (int d)
@@ -675,6 +970,8 @@ private:
     Combo pattern, order, rate, chord;
     Knob octK, gateK, swingK, octave;
     juce::MidiKeyboardComponent keys;
+    Pill ear { U ("ESCUCHAR TU CANCIÓN") };
+    ListenPanel listen;
     bool updating = false;
     float t = 0, rot = 0, level = 0, pulse = 0, birth = 0;
 };
@@ -705,6 +1002,7 @@ TopGenesisEditor::TopGenesisEditor (TopGenesisProcessor& p) : juce::AudioProcess
 }
 TopGenesisEditor::~TopGenesisEditor() { stopTimer(); setLookAndFeel (nullptr); }
 void TopGenesisEditor::tickNow() { view->tick(); }
+void TopGenesisEditor::openListen() { view->showListen (true); }
 void TopGenesisEditor::paint (juce::Graphics& g) { g.fillAll (gnui::C::voidc); }
 void TopGenesisEditor::resized()
 {

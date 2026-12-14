@@ -33,6 +33,7 @@ public:
     void tickNow();
     static constexpr int W = 1280, H = 846;
     gnui::MainView* getView() { return view.get(); }
+    void openListen();                 // abre el oido (para la foto de prueba)
 
 private:
     void timerCallback() override { tickNow(); }

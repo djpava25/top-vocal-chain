@@ -108,6 +108,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopGenesisProcessor::createL
             L.add (std::make_unique<juce::AudioParameterFloat> (pid, d.name, r, d.def));
         }
     }
+    // la escala de la cancion (la pone el oido): fuera de la IA, asi un sonido nuevo no la apaga
+    {
+        juce::StringArray notes; for (int i = 0; i < 12; ++i) notes.add (juce::String::fromUTF8 (gen::listen::noteName (i)));
+        L.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("keyLock", 1), "Solo notas de la cancion", false));
+        L.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID ("keyRoot", 1), "Tono de la cancion", notes, 9));
+        L.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("keyMinor", 1), "Tono menor", true));
+    }
     return L;
 }
 
@@ -202,6 +209,12 @@ void TopGenesisProcessor::getStateInformation (juce::MemoryBlock& dest)
     }
     st.setProperty ("program", currentProgram, nullptr);
     st.setProperty ("custom", custom.load(), nullptr);
+    {
+        const juce::ScopedLock sl (heardLock);
+        if (heard.valid()) st.setProperty ("heard", juce::Base64::toBase64 (&heard, sizeof (heard)), nullptr);
+        st.setProperty ("heardName", heardName, nullptr);
+        st.setProperty ("heardStyle", heardStyle, nullptr);
+    }
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
 }
 void TopGenesisProcessor::setStateInformation (const void* data, int size)
@@ -216,6 +229,13 @@ void TopGenesisProcessor::setStateInformation (const void* data, int size)
             ai.made = st.getProperty ("aiMade").toString(); ai.tip = st.getProperty ("aiTip").toString(); ai.variation = (int) st.getProperty ("aiVar", 0);
             currentProgram = juce::jlimit (0, bankCount() - 1, (int) st.getProperty ("program", 0));
             custom = (bool) st.getProperty ("custom", false);
+            const juce::ScopedLock hl (heardLock);
+            heard = gen::listen::Summary();
+            juce::MemoryOutputStream mo;
+            if (juce::Base64::convertFromBase64 (mo, st.getProperty ("heard").toString()) && mo.getDataSize() == sizeof (heard))
+                std::memcpy (&heard, mo.getData(), sizeof (heard));
+            heardName = st.getProperty ("heardName").toString();
+            heardStyle = (int) st.getProperty ("heardStyle", -1);
         }
     if (onPatchChanged) onPatchChanged();
 }
@@ -250,6 +270,7 @@ int TopGenesisProcessor::pickVoice()
 
 void TopGenesisProcessor::startVoice (int note, int key, float vel, bool legato)
 {
+    if (param ("keyLock") > 0.5f) note = gen::listen::snapToScale (note, (int) param ("keyRoot"), param ("keyMinor") > 0.5f);
     note = juce::jlimit (0, 127, note);
     const bool mono = param ("mono") > 0.5f;
     if (mono)

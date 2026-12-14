@@ -1099,7 +1099,20 @@ La IA funciona dentro del plugin, sin internet.
 - **Estilos estudiados**: Atlanta (campanas, flautas y coros sobre 808 largo y sucio), Detroit (piano oscuro que rebota y 808 que se desliza), drill (sitar, koto, cuerdas de terror y 808 deslizado), plugg (sonidos de juguete y videojuego), rage (sierras enormes), phonk (cencerro sucio y bajo reese), Jersey (voces cortadas en ráfagas).
 - **Instrumentos nuevos**: cencerro, voz cortada, arpa y cuerdas del mundo (sitar, koto). Ritmos nuevos del arpegiador: Detroit, Plugg, Drill y Jersey. Perilla **LO-FI** para el grano de sampler viejo.
 - **CREAR** y **OTRA VERSIÓN**: cada descripción da un sonido y puedes pedir variaciones.
+- **ESCUCHAR TU CANCIÓN** (el oído): arrastras tu beat o canción (WAV, MP3, AIFF, FLAC) encima del plugin,
+  o pones **Top Genesis Oído** en el master y le das play. Te dice el tono (y sus notas), el tempo, si es oscura
+  o brillante, cuánto ritmo tiene y qué zonas están vacías (graves, medios, agudos). Con eso adivina el estilo
+  y propone 5 sonidos que van con la canción, cada uno con su razón, y los crea con un clic. **OTRAS IDEAS**
+  da más, y puedes elegir tú el estilo.
+- **SOLO NOTAS DE LA CANCIÓN**: lo que toques fuera del tono de la canción suena dentro (también acordes y arpegio).
 - Interfaz galáctica que se puede agrandar o achicar (40 % a 200 %) y teclado en pantalla.
 
+### Top Genesis Oído
+
+Compañero de Top Genesis. Va en el master (o en el beat) de FL Studio, no cambia el audio y escucha la
+canción mientras suena. Le pasa a Top Genesis lo que oye (con el tempo de FL) para que proponga sonidos.
+Compila solo con `.github/workflows/topgenesisoido.yml`.
+
 Compila solo con `.github/workflows/topgenesis.yml`. Prueba offline: `cmake -DTVC_BUILD_TESTS=ON`
-y ejecutar `TopGenesisTest` (o `TopGenesisTest --snapshot foto.png` para una foto de la interfaz).
+y ejecutar `TopGenesisTest` (o `TopGenesisTest --snapshot foto.png` para una foto de la interfaz,
+`--snapshot foto.png 83 oido` con el oído abierto y `--snapshot-oido foto.png` para Top Genesis Oído).

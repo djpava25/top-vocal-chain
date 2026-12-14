@@ -9,6 +9,8 @@ on:
       - 'TopGenesis/**'
       - 'tests/TopGenesisTest.cpp'
       - '.github/workflows/topgenesis.yml'
+      - 'TopGenesisOido/**'
+      - '.github/workflows/topgenesisoido.yml'
       - 'Top76/**'
       - 'tests/Top76Test.cpp'
       - 'TopStrip3/**'

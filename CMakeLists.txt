@@ -1252,10 +1252,39 @@ target_sources(TopGenesis PRIVATE
 )
 target_include_directories(TopGenesis PRIVATE TopGenesis/Source)
 target_compile_definitions(TopGenesis PUBLIC
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_USE_MP3AUDIOFORMAT=1)
 target_compile_options(TopGenesis PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 target_link_libraries(TopGenesis
     PRIVATE juce::juce_audio_processors juce::juce_audio_utils juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
+# TOP GENESIS OIDO: va en el master y escucha la cancion (tono, tempo, zonas vacias) para que
+# Top Genesis proponga sonidos que encajen. No cambia el audio.
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopGenesisOido
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.topgenesisoido"
+    PRODUCT_NAME                "Top Genesis Oido"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 TGoi
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Analyzer
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopGenesisOido PRIVATE TopGenesisOido/Source/TopGenesisOido.cpp)
+target_include_directories(TopGenesisOido PRIVATE TopGenesisOido/Source TopGenesis/Source)
+target_compile_definitions(TopGenesisOido PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_compile_options(TopGenesisOido PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+target_link_libraries(TopGenesisOido
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
@@ -1478,9 +1507,9 @@ if(TVC_BUILD_TESTS)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopGenesisTest PRODUCT_NAME "TopGenesisTest")
-    target_sources(TopGenesisTest PRIVATE tests/TopGenesisTest.cpp TopGenesis/Source/TopGenesisProcessor.cpp TopGenesis/Source/TopGenesisEditor.cpp)
-    target_include_directories(TopGenesisTest PRIVATE TopGenesis/Source)
-    target_compile_definitions(TopGenesisTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Genesis")
+    target_sources(TopGenesisTest PRIVATE tests/TopGenesisTest.cpp TopGenesis/Source/TopGenesisProcessor.cpp TopGenesis/Source/TopGenesisEditor.cpp TopGenesisOido/Source/TopGenesisOido.cpp)
+    target_include_directories(TopGenesisTest PRIVATE TopGenesis/Source TopGenesisOido/Source)
+    target_compile_definitions(TopGenesisTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_USE_MP3AUDIOFORMAT=1 TOPGENESISOIDO_NO_ENTRY=1 JucePlugin_Name="Top Genesis")
     target_compile_options(TopGenesisTest PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
     target_link_libraries(TopGenesisTest PRIVATE juce::juce_audio_processors juce::juce_audio_utils juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()

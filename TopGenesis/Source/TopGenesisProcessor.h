@@ -4,6 +4,7 @@
 #include "GenesisArp.h"
 #include "GenesisAI.h"
 #include "GenesisBank.h"
+#include "GenesisListen.h"
 
 // TOP GENESIS (AnalogHM): sintetizador con IA propia. Le describes el sonido con palabras y lo crea:
 // motor, filtro, envolventes, arpegio con el patron del genero (dembow, trap, montuno, merengue, skank...),
@@ -55,6 +56,12 @@ public:
     // teclado de la pantalla
     juce::MidiKeyboardState keyboard;
 
+    // ---- el oido: lo ultimo que escucho (de un archivo o de Top Genesis Oido); se guarda con el proyecto
+    gen::listen::Summary getHeard (juce::String* name = nullptr, int* style = nullptr) const
+    { const juce::ScopedLock sl (heardLock); if (name) *name = heardName; if (style) *style = heardStyle; return heard; }
+    void setHeard (const gen::listen::Summary& s, const juce::String& name) { const juce::ScopedLock sl (heardLock); heard = s; heardName = name; }
+    void setHeardStyle (int g) { const juce::ScopedLock sl (heardLock); heardStyle = g; }
+
     // para las pruebas: tempo cuando FL no lo informa
     double fallbackBpm = 120.0;
 
@@ -83,7 +90,8 @@ private:
     juce::AudioBuffer<float> work;
     gen::VoiceParams vp;
 
-    mutable juce::CriticalSection aiLock;
+    mutable juce::CriticalSection aiLock, heardLock;
+    gen::listen::Summary heard; juce::String heardName; int heardStyle = -1;
     AiText ai;
     int currentProgram = 0;
     // nivelado automatico: cada sonido que crea la IA sale con un volumen parecido

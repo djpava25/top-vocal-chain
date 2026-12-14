@@ -1,0 +1,19 @@
+# Top Genesis Oido: compilacion propia (solo este plugin). Escucha la cancion en el master para Top Genesis.
+name: Top Genesis Oido
+
+on:
+  push:
+    branches: [ main, topgenesis ]
+    paths:
+      - 'TopGenesisOido/**'
+      - 'TopGenesis/Source/GenesisListen.h'
+      - 'TopGenesis/Source/GenesisAI.h'
+      - '.github/workflows/topgenesisoido.yml'
+  workflow_dispatch:
+
+jobs:
+  topgenesisoido:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopGenesisOido
+      product: Top Genesis Oido
