@@ -87,3 +87,33 @@ Escribe la interfaz. Tamano fijo: setSize (760, 440).
   - En cada columna: titulo = col.removeFromTop (22); boton = col.removeFromBottom (30) reducido a 26 de alto; col.removeFromBottom (8); lo que queda se parte en tres filas iguales con const int h = col.getHeight() / 3; fila = col.removeFromTop (h). En cada fila la etiqueta va en fila.removeFromTop (16) y la perilla en el resto.
   - Filas: ENTRADA (Nivel, LED SAT, vacia), FILTRO (Frec, texto "12 dB/oct", vacia), GRAVES (Frec, Ganancia, vacia), MEDIOS (Frec, Ganancia, Ancho Q), AGUDOS (Frec, Ganancia, vacia). Botones abajo: ENTRADA "EQ IN", FILTRO "IN", GRAVES loBell, MEDIOS ninguno, AGUDOS hiBell.
 - Todos los textos en espanol.
+
+## Paso 3: Arreglos del procesador (revision de Claude)
+archivos: TopMesa/Source/TopMesaProcessor.h, TopMesa/Source/TopMesaProcessor.cpp
+
+Claude reviso tu codigo del paso 1. La estructura esta bien, pero NO compila y el suavizado no funciona. Corrige SOLO esto y deja el resto igual:
+1. Error de compilacion: "using Coeffs = juce::dsp::IIR::ArrayCoefficients<float>" es una clase con funciones estaticas, no un arreglo, y filt.coefficients es un puntero (Coefficients::Ptr). Borra el alias Coeffs. Los make... de ArrayCoefficients devuelven std::array<float, 6>: guarda el resultado en std::array<float, 6> c; y asignalo con *filt.coefficients = c; (con el asterisco). Haz lo mismo en el paso alto (auto c = ...; *filt.coefficients = c;).
+2. updateCoefficients usa getTargetValue(), asi que el suavizado no hace nada y los filtros saltan de golpe. Usa getCurrentValue() en las frecuencias, las ganancias y midQ.
+3. smInputGain y smHpfMix avanzan dos o tres veces mas rapido de lo debido: les haces skip (len) en el tramo y ademas getNextValue() por muestra, y smHpfMix.getNextValue() se llama dentro del bucle de canales. Quita el skip de esos dos. Dentro del bucle de muestras, antes del bucle de canales, lee una vez const float gIn = smInputGain.getNextValue(); y const float mix = smHpfMix.getNextValue(); y usa los mismos valores en todos los canales. Los demas suavizadores siguen con skip (len) por tramo.
+4. Canales: los arreglos de filtros y de DC son de 2. Usa const int numChannels = juce::jmin (getTotalNumInputChannels(), 2); para procesar, y limpia con buffer.clear los canales desde getTotalNumInputChannels() hasta getTotalNumOutputChannels() al principio de processBlock.
+5. Memoria en processBlock: los filtros se preparan antes de tener coeficientes de 2do orden, asi que el primer processSample vuelve a reservar memoria. En prepareToPlay llama primero updateCoefficients() y despues prepare/reset de los filtros. Resetea tambien los dcBlockers y el oversampling (oversampling->reset()).
+6. Sobremuestreo con bloques mas grandes de lo preparado: guarda samplesPerBlock en un miembro maxBlock. Haz la parte de saturacion en sub-bloques: auto bloque = juce::dsp::AudioBlock<float> (buffer).getSubsetChannelBlock (0, (size_t) numChannels); y recorre de maxBlock en maxBlock muestras con bloque.getSubBlock (inicio, largo), haciendo processSamplesUp, la curva y processSamplesDown en cada sub-bloque.
+7. El bloqueador de DC trabaja a la frecuencia sobremuestreada: preparalo con dcb.prepare (sr * 2.0).
+8. En saturate: calcula t0 y el denominador una sola vez (static const float o constexpr con el valor ya calculado), no en cada muestra.
+9. Error de compilacion en createLayout (lineas de hpfFreq, loFreq, midFreq, midQ, hiFreq): setSkewForCentre devuelve void, no el rango, asi que no se puede encadenar dentro de make_unique. Crea primero una variable: juce::NormalisableRange<float> rangoHpf (20.0f, 500.0f, 1.0f); rangoHpf.setSkewForCentre (100.0f); y pasa rangoHpf al parametro. Igual en las otras cuatro.
+
+## Paso 4: Arreglos de la interfaz (revision de Claude)
+archivos: TopMesa/Source/TopMesaEditor.h, TopMesa/Source/TopMesaEditor.cpp
+leer: TopMesa/Source/TopMesaProcessor.h
+
+Claude reviso tu interfaz del paso 2. El diseno va bien, pero NO compila y tiene una fuga de memoria. Corrige SOLO esto y deja el estilo igual:
+1. Error de compilacion en resized(): "inMeter = meters.removeFromLeft (...)" asigna un rectangulo a un componente. Usa inMeter.setBounds (meters.removeFromLeft (meters.getWidth() / 2).reduced (4, 0)); y outMeter.setBounds (meters.reduced (4, 0));
+2. Error de compilacion en drawRotarySlider: (juce::uint32) de un juce::var es ambiguo. Usa juce::Colour ((juce::uint32) (juce::int64) slider.getProperties()["accent"]).
+3. Fuga de memoria: resized() hace new juce::Label para los titulos cada vez que se llama. Declara en el .h cinco miembros juce::Label (titleIn, titleHpf, titleLo, titleMid, titleHi) con sus textos, configuralos (marfil, 13 px negrita, centrado) y addAndMakeVisible en el constructor, y en resized() solo usa sus punteros. Ningun new en resized(). En el struct ColControls el titulo debe ser juce::Label* (no juce::Component*), y en resized() solo se le hace setBounds: el color, la fuente y la justificacion van en el constructor (Component no tiene setFont ni setJustificationType, por eso no compila).
+4. Botones: encendidos y apagados se ven iguales porque buttonColourId tambien es el acento. Apagado: buttonColourId 0xff1a1d22 y textColourOffId 0xff9a9ca3. Encendido: buttonOnColourId el acento y textColourOnId 0xff1a1d22.
+5. Ganancias y entrada con signo: "+2.5 dB", "-3.0 dB", "0.0 dB". En gainToText: (value > 0.0 ? "+" : "") + juce::String (value, 1) + " dB".
+6. Perillas de ganancia y entrada (rango con 0 en el centro): el arco de valor debe ir desde las 12 (el centro del recorrido, (rotaryStartAngle + rotaryEndAngle) / 2) hasta el valor, no desde el inicio. Marca esas perillas con slider.getProperties().set ("bipolar", true) y en drawRotarySlider usa el centro como inicio del arco cuando la propiedad exista (si el valor esta a la izquierda del centro, el arco va del valor al centro).
+7. Quita los setRange y setValue de las perillas en el constructor: el attachment ya pone el rango y el valor. setupSlider ya no recibe las funciones de texto (se asignan despues de los attachments, como ya lo haces).
+8. Medidor: la etiqueta va en su propia franja abajo (bounds.removeFromBottom (14)), con el riel y la barra encima, no dibujada sobre la barra.
+9. Separadores: dibuja la linea en el punto medio entre columnas, x = columnBounds[i].getRight() + 6 (como float).
+10. Fuentes: envuelve las FontOptions en juce::Font (...) en g.setFont y Label::setFont: g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold))).
