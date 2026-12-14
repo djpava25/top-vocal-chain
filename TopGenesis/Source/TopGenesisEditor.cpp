@@ -647,7 +647,7 @@ private:
         static const char* help[] { "Libre: una nota por paso, en el orden elegido.", "Dembow: 3+3+2, el golpe del reguet\xc3\xb3n.", "Trap: dobles r\xc3\xa1pidos y saltos de octava.",
             "Montuno: piano en octavas con anticipaciones (2 compases).", "Merengue: guajeo de piano en octavas.", "Skank: acorde corto en los tiempos 2 y 4.",
             "Bachata: requinto que sube y baja.", "Afro: tresillo con aire.", "Detroit: piano que rebota y deja huecos.",
-            "Plugg: melod\xc3\xada saltarina de juguete.", "Drill: notas en grupos de tres a destiempo.", "Jersey: r\xc3\xa1fagas de tres golpes." };
+            "Plugg: melod\xc3\xad" "a saltarina de juguete.", "Drill: notas en grupos de tres a destiempo.", "Jersey: r\xc3\xa1" "fagas de tres golpes." };
         g.drawFittedText (U (help[juce::jlimit (0, 11, pid)]), juce::Rectangle<int> ((int) arpBox.getX() + 18, (int) arpBox.getBottom() - 62, 270, 48), juce::Justification::centredLeft, 2);
         if (! on) { g.setFont (sans (12.0f, true)); g.setColour (C::faint.brighter (0.6f)); g.drawText (U ("apagado: cada tecla suena normal"), juce::Rectangle<float> (x0, y - 46, 300, 16), juce::Justification::centredLeft, false); }
     }
