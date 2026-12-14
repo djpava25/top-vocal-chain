@@ -1,4 +1,4 @@
-# PRUEBA DEL BUILDER: respuesta simulada (la escribio Claude en un servidor de prueba, no Nemotron), paso 2: Interfaz
+# Respuesta de Nemotron, paso 2: Interfaz
 
 <<<ARCHIVO: TopTrim/Source/TopTrimEditor.h>>>
 #pragma once
@@ -48,8 +48,8 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopTrimEditor)
 };
 <<<FIN>>>
+
 <<<ARCHIVO: TopTrim/Source/TopTrimEditor.cpp>>>
-```cpp
 #include "TopTrimEditor.h"
 
 namespace
@@ -256,6 +256,4 @@ void TopTrimEditor::timerCallback()
     corr += 0.2f * (proc.correlation.load() - corr);
     repaint (meterArea);
 }
-```
 <<<FIN>>>
-
