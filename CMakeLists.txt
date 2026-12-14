@@ -593,6 +593,44 @@ target_link_libraries(TopSupernova
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP ANDROMEDA: cadena vocal todo en uno (asistente, afinacion, EQ, dinamica,
+# tono, magia y espacio) con diseno galactico propio
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopAndromeda
+    VERSION                     1.0.0
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.topandromeda"
+    PRODUCT_NAME                "Top Andromeda"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tand
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Dynamics
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopAndromeda PRIVATE
+    TopAndromeda/Source/Processor.cpp
+    TopAndromeda/Source/Editor.cpp
+)
+target_include_directories(TopAndromeda PRIVATE TopAndromeda/Source)
+target_compile_definitions(TopAndromeda PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+# Windows: runtime estatico (no depende de las DLL de Visual C++ de la PC) y fuente en UTF-8
+target_compile_options(TopAndromeda PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+set_target_properties(TopAndromeda PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(TARGET TopAndromeda_VST3)
+    set_target_properties(TopAndromeda_VST3 PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+target_link_libraries(TopAndromeda
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # TOP EXPANSION: realzador de volumen con diseno espacial propio
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopExpansion
@@ -1347,6 +1385,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopSupernovaTest PRIVATE TopSupernova/Source)
     target_compile_definitions(TopSupernovaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Supernova")
     target_link_libraries(TopSupernovaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopAndromedaTest PRODUCT_NAME "TopAndromedaTest")
+    target_sources(TopAndromedaTest PRIVATE tests/TopAndromedaTest.cpp TopAndromeda/Source/Processor.cpp TopAndromeda/Source/Editor.cpp)
+    target_include_directories(TopAndromedaTest PRIVATE TopAndromeda/Source)
+    target_compile_definitions(TopAndromedaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Andromeda")
+    target_link_libraries(TopAndromedaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra juce::juce_recommended_config_flags)
     juce_add_console_app(TopExpansionTest PRODUCT_NAME "TopExpansionTest")
     target_sources(TopExpansionTest PRIVATE tests/TopExpansionTest.cpp TopExpansion/Source/TopExpansionProcessor.cpp TopExpansion/Source/TopExpansionEditor.cpp)
     target_include_directories(TopExpansionTest PRIVATE TopExpansion/Source)

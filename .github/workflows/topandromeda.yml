@@ -1,0 +1,18 @@
+# Top Andromeda: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Andromeda
+
+on:
+  push:
+    branches: [ main, topandromeda ]
+    paths:
+      - 'TopAndromeda/**'
+      - 'tests/TopAndromedaTest.cpp'
+      - '.github/workflows/topandromeda.yml'
+  workflow_dispatch:
+
+jobs:
+  topandromeda:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopAndromeda
+      product: Top Andromeda

@@ -545,6 +545,24 @@ Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial pro
 
 ---
 
+## Top Andrómeda
+
+Procesador vocal todo en uno (VST3 Windows/macOS + AU en macOS) con diseño galáctico propio: escaneas la voz, el asistente arma la premezcla y luego la ajustas en vista Simple o Avanzada.
+
+- **Asistente**: escucha hasta 15 segundos de voz, detecta registro, tonalidad, resonancias y sibilancia, y aplica una premezcla (EQ, compresión, de-esser, afinación, tono, magia, reverb y delay). Botones Original / Asistida para comparar y Reiniciar.
+- **Simple**: cuatro perillas grandes (Compresión, Magia, Reverb, Delay) con tarjetas rápidas para el tipo de magia, la sala y la nota del delay.
+- **Avanzado**, en seis pestañas:
+  - **EQ**: 8 bandas (campana, pasa altos, pasa bajos, estantes y notch) con gráfica, e "Igualar a mi voz".
+  - **Afinación**: tonalidad, 11 escalas, teclado para elegir notas, velocidad, cantidad, tolerancia y formantes. Modo Estudio (más limpio) o En vivo (menos latencia).
+  - **Dinámica**: compresor con tres modos (Suave, Golpe, Agresivo), color y de-esser.
+  - **Tono**: cuatro bandas y perfiles Neutro, Cálido, Brillante y Aireado.
+  - **Espacio**: pad para mezclar reverb y delay, delay a tempo del DAW (1/16, 1/8, 1/4) y reverb Placa, Cuarto o Nebulosa.
+  - **Magia**: saturación Cálida, Brillante o de Saturación con sobremuestreo 2x.
+- 12 presets de fábrica (no cambian la tonalidad de la canción), presets propios en `Documentos/AnalogHM/Top Andromeda/Presets`, comparación A/B, deshacer y ventana que se puede agrandar.
+- Latencia compensada por el DAW (1799 muestras a 48 kHz en modo Estudio).
+
+---
+
 ## Descargar los plugins compilados
 
 Cada vez que se sube código, GitHub Actions compila para Windows y macOS automáticamente:
