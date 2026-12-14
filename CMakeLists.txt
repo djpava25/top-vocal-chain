@@ -1227,6 +1227,38 @@ target_link_libraries(TopVocalChainV3
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# TOP GENESIS: sintetizador con IA propia (sin internet). Le describes el sonido
+# ("arpegio oscuro para reguetón", "piano para salsa") y lo crea, con arpegios por género.
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopGenesis
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.topgenesis"
+    PRODUCT_NAME                "Top Genesis"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 TGns
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    TRUE
+    NEEDS_MIDI_INPUT            TRUE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Instrument Synth
+    AU_MAIN_TYPE                kAudioUnitType_MusicDevice
+)
+target_sources(TopGenesis PRIVATE
+    TopGenesis/Source/TopGenesisProcessor.cpp
+    TopGenesis/Source/TopGenesisEditor.cpp
+)
+target_include_directories(TopGenesis PRIVATE TopGenesis/Source)
+target_compile_definitions(TopGenesis PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_compile_options(TopGenesis PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+target_link_libraries(TopGenesis
+    PRIVATE juce::juce_audio_processors juce::juce_audio_utils juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Prueba offline opcional:  cmake -DTVC_BUILD_TESTS=ON
 # ---------------------------------------------------------------------------
 option(TVC_BUILD_TESTS "Compilar prueba offline del DSP" OFF)
@@ -1445,4 +1477,10 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopSpectraTest PRIVATE Source TopSpectra/Source)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopGenesisTest PRODUCT_NAME "TopGenesisTest")
+    target_sources(TopGenesisTest PRIVATE tests/TopGenesisTest.cpp TopGenesis/Source/TopGenesisProcessor.cpp TopGenesis/Source/TopGenesisEditor.cpp)
+    target_include_directories(TopGenesisTest PRIVATE TopGenesis/Source)
+    target_compile_definitions(TopGenesisTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Genesis")
+    target_compile_options(TopGenesisTest PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+    target_link_libraries(TopGenesisTest PRIVATE juce::juce_audio_processors juce::juce_audio_utils juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()

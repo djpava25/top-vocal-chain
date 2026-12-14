@@ -1,0 +1,18 @@
+# Top Genesis: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Genesis
+
+on:
+  push:
+    branches: [ main, topgenesis ]
+    paths:
+      - 'TopGenesis/**'
+      - 'tests/TopGenesisTest.cpp'
+      - '.github/workflows/topgenesis.yml'
+  workflow_dispatch:
+
+jobs:
+  topgenesis:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopGenesis
+      product: Top Genesis

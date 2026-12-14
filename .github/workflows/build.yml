@@ -6,6 +6,9 @@ on:
     tags: [ '*' ]
     # los plugins con compilacion propia no disparan el paquete completo (~70 min)
     paths-ignore:
+      - 'TopGenesis/**'
+      - 'tests/TopGenesisTest.cpp'
+      - '.github/workflows/topgenesis.yml'
       - 'Top76/**'
       - 'tests/Top76Test.cpp'
       - 'TopStrip3/**'

@@ -1084,3 +1084,20 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 - **EQ pasivo**: LOW PEAK 0 a +10 dB (20 Hz-1 kHz), MID DIP 0 a -10 dB (200 Hz-7 kHz), HI PEAK 0 a +10 dB (1.5-20 kHz), 11 frecuencias cada uno, XFMR IN (transformador de salida). **La forma de las bandas está ajustada a 14 mediciones por impulso** (paquete "VOXBOX IRS" de PastToFutureReverbs; los archivos no se incluyen): LOW Q 0.6, MID Q 1.1, HI Q 0.8. Ahora se calcula desde el prototipo analógico a 8x (sin compresión de frecuencias cerca de 20 kHz). 13 presets llevan el nombre y el ajuste de cada medición.
 - **De-esser LC / limitador** (después del EQ, antes de la etapa final): 3K, 6K, 9K o 12K con una red LC pasiva en serie con la fotorresistencia (con poca reducción la muesca es ancha y suave, con mucha es profunda y estrecha), 10:1, ataque 2 ms, release 0.5 s, hasta 32 dB. LIMIT 10:1 calibrado: 5 dB de reducción con +4 dBu y THRESHOLD al máximo.
 - **VU** con 5 lecturas: G-R, LINE IN, PRE OUT, EQ OUT y D-S. POWER, lámpara READY y OUTPUT. El interruptor de 48V y el jack son solo decorativos.
+
+## Top Genesis
+
+Sintetizador de AnalogHM con IA propia: le escribes el sonido que quieres y lo crea. Por ejemplo
+"arpegio oscuro para reguetón", "piano para salsa", "órgano para reggae" o "808 con slides para trap".
+La IA funciona dentro del plugin, sin internet.
+
+- **Cuatro motores**: analógico (hasta 7 voces de unísono), FM (pianos eléctricos, campanas, marimbas),
+  piano acústico y cuerda pulsada (requinto, guitarra).
+- **Arpegiador por género** al tempo del DAW: dembow, trap, montuno de salsa, guajeo de merengue,
+  skank de reggae, bachata y afro, con acorde automático (tocas una nota y suena el acorde).
+- **Sonidos de fábrica** hechos por la misma IA y nivelados para que todos suenen parejos.
+- **CREAR** y **OTRA VERSIÓN**: cada descripción da un sonido y puedes pedir variaciones.
+- Interfaz galáctica que se puede agrandar o achicar (40 % a 200 %) y teclado en pantalla.
+
+Compila solo con `.github/workflows/topgenesis.yml`. Prueba offline: `cmake -DTVC_BUILD_TESTS=ON`
+y ejecutar `TopGenesisTest` (o `TopGenesisTest --snapshot foto.png` para una foto de la interfaz).
