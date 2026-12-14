@@ -7,32 +7,10 @@
 
 namespace
 {
+// el banco de fabrica esta en GenesisBank.h (por categorias)
 struct Factory { const char* name; const char* text; int variation; };
-const Factory kFactory[] {
-    { "Inicio (sonido limpio)",          "",                                         0 },
-    { "Reguet\xc3\xb3n \xc2\xb7 arpegio oscuro",   "arpegio oscuro para reggaeton",  0 },
-    { "Reguet\xc3\xb3n \xc2\xb7 pluck perreo",     "pluck para perreo",              0 },
-    { "Dembow \xc2\xb7 arpegio picante",           "arpegio agresivo de dembow",     0 },
-    { "Trap \xc2\xb7 campana oscura",              "campana oscura para trap",       0 },
-    { "Trap \xc2\xb7 808 deslizado",               "808 con slides para trap",       0 },
-    { "Trap \xc2\xb7 pad triste",                  "pad triste espacial para trap",  0 },
-    { "Salsa \xc2\xb7 piano montuno",              "piano para salsa",               0 },
-    { "Salsa \xc2\xb7 montuno en menor",           "piano montuno de salsa en menor",0 },
-    { "Merengue \xc2\xb7 piano",                   "piano para merengue",            0 },
-    { "Merengue \xc2\xb7 acorde\xc3\xb3n t\xc3\xadpico", "acordeon de merengue tipico", 0 },
-    { "Reggae \xc2\xb7 \xc3\xb3rgano skank",       "organo para reggae",             0 },
-    { "Reggae \xc2\xb7 piano skank",               "piano para reggae",              0 },
-    { "Reggae \xc2\xb7 dub con eco",               "organo dub con mucho eco",       0 },
-    { "Bachata \xc2\xb7 requinto",                 "requinto de bachata",            0 },
-    { "R&B \xc2\xb7 rhodes c\xc3\xa1lido",         "rhodes de rnb calido",           0 },
-    { "Afro \xc2\xb7 marimba",                     "marimba afrobeat",               0 },
-    { "Lo-fi \xc2\xb7 keys retro",                 "lofi keys retro",                0 },
-    { "Synthwave \xc2\xb7 arpegio",                "arpegio synthwave ochentero",    0 },
-    { "Galaxia \xc2\xb7 pad c\xc3\xb3smico",       "pad cosmico sonador muy ancho",  0 },
-    { "Lead \xc2\xb7 brillante con vibrato",       "lead brillante con vibrato",     0 },
-    { "Bajo \xc2\xb7 grave y c\xc3\xa1lido",       "bajo grave calido",              0 },
-};
-constexpr int kNumFactory = (int) (sizeof (kFactory) / sizeof (kFactory[0]));
+const gen::BankItem* bankItems() { static int n = 0; static const gen::BankItem* b = gen::bank (n); return b; }
+int bankCount() { int n = 0; gen::bank (n); return n; }
 }
 
 TopGenesisProcessor::TopGenesisProcessor()
@@ -148,13 +126,15 @@ void TopGenesisProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     keyboard.reset();
 }
 
-int TopGenesisProcessor::getNumPrograms() { return kNumFactory; }
-const juce::String TopGenesisProcessor::getProgramName (int i) { return juce::String::fromUTF8 (kFactory[juce::jlimit (0, kNumFactory - 1, i)].name); }
+int TopGenesisProcessor::getNumPrograms() { return bankCount(); }
+const juce::String TopGenesisProcessor::getProgramName (int i) { return juce::String::fromUTF8 (bankItems()[juce::jlimit (0, bankCount() - 1, i)].name); }
+juce::String TopGenesisProcessor::getProgramCategory (int i) { return juce::String::fromUTF8 (bankItems()[juce::jlimit (0, bankCount() - 1, i)].cat); }
 void TopGenesisProcessor::setCurrentProgram (int i)
 {
-    currentProgram = juce::jlimit (0, kNumFactory - 1, i);
+    currentProgram = juce::jlimit (0, bankCount() - 1, i);
     custom = false;
-    const auto& f = kFactory[currentProgram];
+    const auto& bi = bankItems()[currentProgram];
+    const Factory f { bi.name, bi.text, bi.var };
     if (currentProgram == 0)
     {
         applyPatch (gen::ai::Patch());
@@ -224,7 +204,7 @@ void TopGenesisProcessor::setStateInformation (const void* data, int size)
             const juce::ScopedLock sl (aiLock);
             ai.text = st.getProperty ("aiText").toString(); ai.understood = st.getProperty ("aiUnderstood").toString();
             ai.made = st.getProperty ("aiMade").toString(); ai.tip = st.getProperty ("aiTip").toString(); ai.variation = (int) st.getProperty ("aiVar", 0);
-            currentProgram = juce::jlimit (0, kNumFactory - 1, (int) st.getProperty ("program", 0));
+            currentProgram = juce::jlimit (0, bankCount() - 1, (int) st.getProperty ("program", 0));
             custom = (bool) st.getProperty ("custom", false);
         }
     if (onPatchChanged) onPatchChanged();

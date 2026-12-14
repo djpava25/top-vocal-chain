@@ -17,7 +17,7 @@ namespace gen
 namespace ai
 {
 enum Genre { gReggaeton = 0, gTrap, gSalsa, gMerengue, gReggae, gDembow, gBachata, gDancehall, gAfro, gDrill, gRnb, gHouse, gLofi, gCumbia, gSynthwave, gPop, kNumGenres };
-enum Role { rArp = 0, rPluck, rPiano, rEPiano, rOrgan, rBass, rBass808, rPad, rLead, rBell, rStrings, rBrass, rFlute, rGuitar, rMarimba, rAccordion, rChords, kNumRoles };
+enum Role { rArp = 0, rPluck, rPiano, rEPiano, rOrgan, rBass, rBass808, rPad, rLead, rBell, rStrings, rBrass, rFlute, rGuitar, rMarimba, rAccordion, rChords, rChoir, rFx, kNumRoles };
 enum Mod { mBright = 0, mWarm, mAggro, mSoft, mSad, mHappy, mSpace, mWide, mWet, mEcho, mShort, mLong, mFast, mSlow, mDirty, mRetro, mFuture, mBig, mLow, mHigh, mVibrato, mGlide,
            mTriplet, mR16, mR8, mR32, mR4, mNoArp, mArp, mMinor, mMajor, mDreamy, mHypno, kNumMods };
 
@@ -28,7 +28,7 @@ inline const char* genreName (int g)
 }
 inline const char* roleName (int r)
 {
-    static const char* n[] { "arpegio", "pluck", "piano", "piano eléctrico", "órgano", "bajo", "808", "pad", "lead", "campana", "cuerdas", "metales", "flauta", "guitarra", "marimba", "acordeón", "acordes" };
+    static const char* n[] { "arpegio", "pluck", "piano", "piano eléctrico", "órgano", "bajo", "808", "pad", "lead", "campana", "cuerdas", "metales", "flauta", "guitarra", "marimba", "acordeón", "acordes", "coro", "efecto" };
     return (r >= 0 && r < kNumRoles) ? n[r] : "";
 }
 inline const char* modName (int m)
@@ -203,6 +203,10 @@ inline const std::vector<Word>& lexicon()
         { "semicorcheas", kMod, mR16, 1 }, { "corcheas", kMod, mR8, 1 }, { "fusas", kMod, mR32, 1 }, { "negras", kMod, mR4, 1 },
         { "noarp", kMod, mNoArp, 1 }, { "menor", kMod, mMinor, 1 }, { "minor", kMod, mMinor, 1 }, { "mayor", kMod, mMajor, 1 }, { "major", kMod, mMajor, 1 },
         { "hipnotico", kMod, mHypno, 1 }, { "repetitivo", kMod, mHypno, 0.8f }, { "loop", kMod, mHypno, 0.6f },
+        { "coro", kRole, rChoir, 1 }, { "coros", kRole, rChoir, 1 }, { "voces", kRole, rChoir, 1 }, { "vocal", kRole, rChoir, 0.9f }, { "choir", kRole, rChoir, 1 },
+        { "aah", kRole, rChoir, 1 }, { "ooh", kRole, rChoir, 1 }, { "coral", kRole, rChoir, 1 },
+        { "efecto", kRole, rFx, 1 }, { "efectos", kRole, rFx, 1 }, { "fx", kRole, rFx, 1 }, { "riser", kRole, rFx, 1 }, { "subida", kRole, rFx, 1 },
+        { "barrido", kRole, rFx, 1 }, { "sweep", kRole, rFx, 1 }, { "transicion", kRole, rFx, 1 }, { "sirena", kRole, rFx, 1 },
         // intensidad y negacion
         { "muy", kIntens, 0, 1.6f }, { "mas", kIntens, 0, 1.4f }, { "extra", kIntens, 0, 1.6f }, { "demasiado", kIntens, 0, 1.8f }, { "bastante", kIntens, 0, 1.4f },
         { "poco", kIntens, 0, 0.5f }, { "algo", kIntens, 0, 0.6f }, { "ligeramente", kIntens, 0, 0.5f }, { "medio", kIntens, 0, 0.6f }, { "levemente", kIntens, 0, 0.5f },
@@ -400,6 +404,20 @@ inline void baseRole (Patch& p, int role)
             p.set ("cutoff", 1500); p.set ("reso", 0.15f); p.set ("fenv", 0.45f); p.set ("fD", 0.22f); p.set ("fS", 0.15f);
             p.set ("aA", 0.002f); p.set ("aD", 0.3f); p.set ("aS", 0.25f); p.set ("aR", 0.2f); p.set ("chord", cMin7); p.set ("reverb", 0.25f); p.set ("chorus", 0.2f);
             break;
+        case rChoir:
+            // coro: muchas voces desafinadas por un filtro de banda (la "a" de una voz) con vibrato suave
+            p.set ("engine", kAnalog); p.set ("wave1", kSaw); p.set ("wave2", kTri); p.set ("semi2", 12); p.set ("mix2", 0.25f); p.set ("unison", 6); p.set ("detune", 0.24f);
+            p.set ("ftype", kBP); p.set ("cutoff", 950); p.set ("reso", 0.32f); p.set ("fenv", 0.08f); p.set ("fA", 0.4f); p.set ("fD", 1.0f); p.set ("fS", 0.8f); p.set ("fkey", 0.25f);
+            p.set ("aA", 0.35f); p.set ("aD", 1.0f); p.set ("aS", 0.9f); p.set ("aR", 0.9f); p.set ("noise", 0.04f);
+            p.set ("lfoDest", kToPitch); p.set ("lfoRate", 5.2f); p.set ("lfoDepth", 0.12f); p.set ("chorus", 0.45f); p.set ("reverb", 0.42f); p.set ("revSize", 0.7f); p.set ("width", 0.75f);
+            break;
+        case rFx:
+            // efecto: sube desde muy abajo (riser) con ruido y filtro que se abre despacio
+            p.set ("engine", kAnalog); p.set ("wave1", kSaw); p.set ("wave2", kSaw); p.set ("semi2", 7); p.set ("mix2", 0.4f); p.set ("unison", 7); p.set ("detune", 0.4f);
+            p.set ("noise", 0.35f); p.set ("cutoff", 700); p.set ("reso", 0.35f); p.set ("fenv", 0.6f); p.set ("fA", 2.5f); p.set ("fD", 2.0f); p.set ("fS", 1.0f); p.set ("fR", 1.5f);
+            p.set ("aA", 0.8f); p.set ("aD", 1.0f); p.set ("aS", 1.0f); p.set ("aR", 1.8f); p.set ("pitchAmt", -24); p.set ("pitchDec", 0.9f);
+            p.set ("lfoDest", kToFilter); p.set ("lfoRate", 0.3f); p.set ("lfoDepth", 0.25f); p.set ("reverb", 0.5f); p.set ("revSize", 0.85f); p.set ("delay", 0.3f); p.set ("delayFb", 0.55f); p.set ("width", 0.85f);
+            break;
         default: break;
     }
 }
@@ -462,14 +480,14 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
     if (happy) minor = false;
     if (sad) minor = true;
     const bool arpRole = roleArps (r);
-    bool arp = (arpRole || P.wantArp) && r != rPad && r != rBass808;
+    bool arp = (arpRole || P.wantArp) && r != rPad && r != rBass808 && r != rFx;
     if (g >= 0)
     {
         // en salsa, merengue y reggae el patron del genero es lo importante: el piano/organo se arpegia solo
         const bool patternGenre = g == gSalsa || g == gMerengue || g == gReggae || g == gBachata || g == gCumbia || g == gAfro || g == gHouse;
         if (patternGenre && (r == rPiano || r == rOrgan || r == rGuitar || r == rAccordion || r == rMarimba || r == rEPiano || r == rChords || r == rPluck || r == rArp)) arp = true;
         if ((g == gRnb || g == gLofi) && ! P.wantArp) arp = arpRole && r != rEPiano && r != rPiano;
-        if (r == rBass || r == rBass808 || r == rLead || r == rPad || r == rStrings || r == rBrass || r == rFlute) arp = P.wantArp && r != rBass808;
+        if (r == rBass || r == rBass808 || r == rLead || r == rPad || r == rStrings || r == rBrass || r == rFlute || r == rChoir || r == rFx) arp = P.wantArp && r != rBass808 && r != rFx;
         p.set ("arpPattern", (float) gp.pattern);
         p.set ("arpRate", (float) gp.rate);
         p.set ("arpSwing", gp.swing);
@@ -517,9 +535,9 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
 
     // acorde automatico: con arpegio o con instrumentos de acordes
     int chord = cOff;
-    if (arp || r == rChords || r == rPad || r == rStrings || r == rEPiano || r == rOrgan || r == rPiano)
+    if (arp || r == rChords || r == rPad || r == rChoir || r == rStrings || r == rEPiano || r == rOrgan || r == rPiano)
         chord = minor ? gp.chordMin : gp.chordMaj;
-    if (r == rBass || r == rBass808 || r == rLead || r == rFlute || r == rBrass) chord = cOff;
+    if (r == rBass || r == rBass808 || r == rLead || r == rFlute || r == rBrass || r == rFx) chord = cOff;
     if ((g == gRnb || g == gLofi) && (r == rEPiano || r == rPiano || r == rPad)) chord = minor ? cMin9 : cMaj7;
     if (r == rChords) chord = minor ? cMin7 : cMaj7;
     if (M[mDreamy] > 0.3f && chord != cOff) chord = minor ? cMin9 : cMaj7;
@@ -659,6 +677,7 @@ inline Result interpret (const std::string& text, uint32_t variation = 0)
     R.made = m + ".";
     if (p.get ("arpOn") > 0.5f && ch != cOff) R.tip = "Toca UNA nota y suena el patrón con su acorde, o toca tu propio acorde. Va al tempo de FL Studio.";
     else if (p.get ("arpOn") > 0.5f) R.tip = "Mantén un acorde y el arpegiador lo toca al tempo de FL Studio.";
+    else if (r == rFx) R.tip = "Mantén la nota unos compases: el sonido sube solo. Úsalo antes de un cambio de la canción.";
     else if (r == rBass808 || r == rBass) R.tip = "Toca notas sueltas; si las ligas se deslizan de una a otra.";
     else if (ch != cOff) R.tip = "Cada tecla toca un acorde completo.";
     else R.tip = "Tócalo como un instrumento normal.";

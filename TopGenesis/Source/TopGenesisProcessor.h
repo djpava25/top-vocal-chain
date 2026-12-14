@@ -3,6 +3,7 @@
 #include "GenesisDsp.h"
 #include "GenesisArp.h"
 #include "GenesisAI.h"
+#include "GenesisBank.h"
 
 // TOP GENESIS (AnalogHM): sintetizador con IA propia. Le describes el sonido con palabras y lo crea:
 // motor, filtro, envolventes, arpegio con el patron del genero (dembow, trap, montuno, merengue, skank...),
@@ -27,6 +28,7 @@ public:
     int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram (int) override;
     const juce::String getProgramName (int) override;
+    static juce::String getProgramCategory (int);
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;

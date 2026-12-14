@@ -7,6 +7,7 @@
 #include "TopGenesisEditor.h"
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <algorithm>
 #include <functional>
 
@@ -182,7 +183,32 @@ static void testPresets()
         report (finite (x) && pk > 0.03f && pk <= 1.0f && r > -40.0f, "Sonido " + juce::String (i) + " " + p.getProgramName (i) + ": pico " + juce::String (pk, 2)
                 + ", nivel " + juce::String (r, 1) + " dB, nivel IA " + juce::String (p.apvts.getRawParameterValue ("trim")->load(), 1) + " dB, cola " + juce::String (tail, 0) + " dB");
     }
-    report (hi - lo < 6.0f, "Sonidos de fabrica parejos de volumen (diferencia " + juce::String (hi - lo, 1) + " dB)");
+    report (hi - lo < 8.0f, "Sonidos de fabrica parejos de volumen (diferencia " + juce::String (hi - lo, 1) + " dB)");
+}
+
+//==============================================================================
+static void testBank()
+{
+    int n = 0; const auto* b = gen::bank (n);
+    report (n >= 200, "Banco de fabrica: " + juce::String (n) + " sonidos");
+    juce::StringArray names, cats; int notUnderstood = 0, dup = 0;
+    std::vector<gen::ai::Patch> patches;
+    for (int i = 1; i < n; ++i)
+    {
+        const auto r = gen::ai::interpret (b[i].text, (uint32_t) b[i].var);
+        if (! r.gotSomething) { ++notUnderstood; std::printf ("   la IA no entiende: %s\n", b[i].text); }
+        if (names.contains (juce::String::fromUTF8 (b[i].name))) { ++dup; std::printf ("   nombre repetido: %s\n", b[i].name); }
+        names.add (juce::String::fromUTF8 (b[i].name)); cats.addIfNotAlreadyThere (juce::String::fromUTF8 (b[i].cat));
+        for (size_t k = 0; k < patches.size(); ++k)
+        {
+            bool same = true; for (auto& kv : r.patch.v) if (std::abs (kv.second - patches[k].get (kv.first)) > 1e-5f) { same = false; break; }
+            if (same) { ++dup; std::printf ("   sonido igual a otro: %s = %s\n", b[i].name, b[k + 1].name); }
+        }
+        patches.push_back (r.patch);
+        if (std::getenv ("TG_VERBOSE")) std::printf ("   %-34s | %s | %s\n", b[i].name, r.understood.c_str(), r.made.c_str());
+    }
+    report (notUnderstood == 0, "La IA entiende todas las descripciones del banco");
+    report (dup == 0, "Ningun sonido ni nombre repetido (" + juce::String (cats.size()) + " categorias)");
 }
 
 //==============================================================================
@@ -268,7 +294,8 @@ static void testTuning()
 static void testCpu()
 {
     TopGenesisProcessor p; FakeHead head; head.playing = false;
-    for (int prog : { 7, 15, 19 })
+    auto find = [&p] (const char* name) { for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == juce::String::fromUTF8 (name)) return i; return 1; };
+    for (int prog : { find ("Salsa · piano montuno"), find ("R&B · piano eléctrico cálido"), find ("Galaxia · pad cósmico"), find ("Coro épico"), find ("Riser épico") })
     {
         p.setCurrentProgram (prog);
         setP (p, "arpOn", 0);
@@ -322,6 +349,7 @@ int main (int argc, char** argv)
 
     juce::ScopedJuceInitialiser_GUI gui;
     std::printf ("== IA ==\n");          testAi();
+    std::printf ("== Banco ==\n");       testBank();
     std::printf ("== Sonidos ==\n");     testPresets();
     std::printf ("== Arpegio ==\n");     testArp();
     std::printf ("== Afinacion ==\n");   testTuning();

@@ -190,7 +190,7 @@ void LnF::drawTextEditorOutline (juce::Graphics& g, int w, int h, juce::TextEdit
 //==============================================================================
 struct Pill : juce::Button
 {
-    juce::Colour acc = C::cyan; float fontH = 12.5f; bool solid = false;
+    juce::Colour acc = C::cyan; float fontH = 12.5f; bool solid = false, dot = true;
     explicit Pill (const juce::String& t) : juce::Button (t) {}
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
@@ -210,6 +210,12 @@ struct Pill : juce::Button
         if (lit) glow (g, r.getCentre(), r.getWidth() * 0.6f, acc, 0.16f);
         g.setColour (juce::Colours::black.withAlpha (down ? 0.6f : 0.42f)); g.fillRoundedRectangle (r, rad);
         g.setColour (lit ? acc : C::edge.brighter (over ? 0.7f : 0.3f)); g.drawRoundedRectangle (r, rad, lit ? 1.5f : 1.0f);
+        if (! dot)
+        {
+            g.setColour (over ? acc : C::text); g.setFont (sans (fontH, true));
+            g.drawFittedText (getButtonText(), getLocalBounds(), juce::Justification::centred, 1);
+            return;
+        }
         const juce::Point<float> pl (r.getX() + rad, r.getCentreY());
         if (lit) glow (g, pl, 7.0f, acc, 0.8f);
         g.setColour (lit ? juce::Colours::white : C::faint); g.fillEllipse (pl.x - 2.3f, pl.y - 2.3f, 4.6f, 4.6f);
@@ -392,12 +398,27 @@ public:
             addAndMakeVisible (b);
         }
         // presets
-        presets.addItem (U ("— Sonidos de fábrica —"), 1000); presets.setItemEnabled (1000, false);
-        for (int i = 0; i < p.getNumPrograms(); ++i) presets.addItem (p.getProgramName (i), i + 1);
-        presets.onChange = [this] { const int i = presets.getSelectedId() - 1; if (i >= 0 && i < 999 && ! updating) { proc.setCurrentProgram (i); syncAi(); } };
+        // navegador por categorias (submenus), como el de un sintetizador
+        {
+            auto* root = presets.getRootMenu();
+            juce::String cat; juce::PopupMenu sub;
+            auto flush = [&] { if (cat.isNotEmpty()) root->addSubMenu (cat, sub); sub = juce::PopupMenu(); };
+            for (int i = 0; i < p.getNumPrograms(); ++i)
+            {
+                const auto c = TopGenesisProcessor::getProgramCategory (i);
+                if (i == 0) { root->addItem (i + 1, p.getProgramName (i)); root->addSeparator(); continue; }
+                if (c != cat) { flush(); cat = c; }
+                sub.addItem (i + 1, p.getProgramName (i));
+            }
+            flush();
+        }
+        prev.onClick = [this] { stepPreset (-1); }; next.onClick = [this] { stepPreset (1); };
+        prev.setTooltip (U ("Sonido anterior")); next.setTooltip (U ("Sonido siguiente"));
+        prev.acc = next.acc = C::gold; prev.fontH = next.fontH = 18.0f; prev.dot = next.dot = false;
+        presets.onChange = [this] { const int i = presets.getSelectedId() - 1; if (i >= 0 && i < proc.getNumPrograms() && ! updating) { proc.setCurrentProgram (i); syncAi(); } };
         presets.setTooltip (U ("Sonidos de fábrica hechos por la IA con descripciones por género."));
 
-        for (auto* c : std::initializer_list<juce::Component*> { &prompt, &create, &again, &lines, &presets, &engine, &wave1, &wave2, &ratio, &timbre, &body, &detune, &unison, &sub, &noise, &mix2, &semi2,
+        for (auto* c : std::initializer_list<juce::Component*> { &prev, &next, &prompt, &create, &again, &lines, &presets, &engine, &wave1, &wave2, &ratio, &timbre, &body, &detune, &unison, &sub, &noise, &mix2, &semi2,
                                                                    &ftype, &cutoff, &reso, &fenv, &fdec, &lfo, &lfoRate, &att, &dec, &sus, &rel, &punch, &glide, &mono,
                                                                    &drive, &chorusK, &delayK, &reverbK, &width, &volume, &dtime, &arpOn, &pattern, &order, &rate, &chord, &octK, &gateK, &swingK, &octave, &keys })
             addAndMakeVisible (c);
@@ -423,7 +444,7 @@ public:
     void layout()
     {
         // cabecera
-        presets.setBounds (930, 22, 320, 30);
+        prev.setBounds (872, 22, 32, 30); presets.setBounds (910, 22, 302, 30); next.setBounds (1218, 22, 32, 30);
         // IA
         prompt.setBounds (48, 112, 820, 46);
         create.setBounds (882, 112, 170, 46);
@@ -452,6 +473,14 @@ public:
         keys.setBounds (30, 778, 1220, 56);
     }
 
+    void stepPreset (int d)
+    {
+        const int n = proc.getNumPrograms();
+        int i = proc.isCustom() ? proc.getCurrentProgram() : proc.getCurrentProgram() + d;
+        if (proc.isCustom() && d < 0) i = proc.getCurrentProgram() - 1;
+        i = ((i % n) + n) % n;
+        proc.setCurrentProgram (i); syncAi();
+    }
     void doCreate (bool newVersion)
     {
         auto text = prompt.getText().trim();
@@ -498,7 +527,7 @@ public:
         g.setFont (sans (12.5f)); g.setColour (C::dim);
         g.drawText (U ("AnalogHM  ·  sintetizador que crea el sonido que le describes"), 46, 54, 520, 18, juce::Justification::centredLeft, false);
         g.setFont (sans (11.0f, true)); g.setColour (C::dim);
-        g.drawText (U ("SONIDOS"), 850, 22, 74, 30, juce::Justification::centredRight, false);
+        g.drawText (U ("SONIDOS"), 780, 22, 84, 30, juce::Justification::centredRight, false);
         // paneles
         glass (g, { 30, 84, 1220, 182 }, C::cyan);
         panelTitle (g, { 30, 84, 1220, 182 }, U ("IA GÉNESIS  ·  describe el sonido y la IA lo crea (funciona sin internet)"), C::cyan);
@@ -613,6 +642,7 @@ private:
     juce::OwnedArray<Pill> chips;
     AiLines lines;
     juce::ComboBox presets;
+    Pill prev { U ("‹") }, next { U ("›") };
     ChoiceRow engine;
     Combo wave1, wave2, ratio;
     Knob timbre, body, detune, unison, sub, noise, mix2, semi2;
