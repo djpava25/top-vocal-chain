@@ -57,9 +57,19 @@ private:
     juce::dsp::LinkwitzRileyFilter<float> lowpassR, highpassR;
     double currentMonoLowFreq = 0.0;
     bool monoLowEnabled = false;
+    bool monoLowWasEnabled = false;
+    double sampleRate = 44100.0;
 
     // Dry buffer for bypass crossfade
     juce::AudioBuffer<float> dryBuffer;
+
+    // Raw parameter pointers
+    std::atomic<float>* gainParam = nullptr;
+    std::atomic<float>* widthParam = nullptr;
+    std::atomic<float>* monoLowParam = nullptr;
+    std::atomic<float>* phaseLParam = nullptr;
+    std::atomic<float>* phaseRParam = nullptr;
+    std::atomic<float>* bypassParam = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopTrimProcessor)
 };

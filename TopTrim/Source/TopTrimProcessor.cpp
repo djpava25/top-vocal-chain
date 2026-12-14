@@ -15,6 +15,14 @@ TopTrimProcessor::TopTrimProcessor()
     gainSmooth.reset  (44100, 0.02);
     widthSmooth.reset (44100, 0.02);
     bypassSmooth.reset(44100, 0.02);
+
+    // Cache raw parameter pointers
+    gainParam    = apvts.getRawParameterValue ("gain");
+    widthParam   = apvts.getRawParameterValue ("width");
+    monoLowParam = apvts.getRawParameterValue ("monolow");
+    phaseLParam  = apvts.getRawParameterValue ("phaseL");
+    phaseRParam  = apvts.getRawParameterValue ("phaseR");
+    bypassParam  = apvts.getRawParameterValue ("bypass");
 }
 
 TopTrimProcessor::~TopTrimProcessor() = default;
@@ -26,15 +34,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopTrimProcessor::createLayo
 
     // Gain: -24 to +24 dB, step 0.1, default 0
     params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "gain", 1 },
-        "Ganancia", NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f));
+        "Ganancia", NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f,
+        AudioParameterFloatAttributes().withLabel ("dB")));
 
     // Width: 0 to 200 %, step 1, default 100
     params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "width", 1 },
-        "Ancho", NormalisableRange<float> (0.0f, 200.0f, 1.0f), 100.0f));
+        "Ancho", NormalisableRange<float> (0.0f, 200.0f, 1.0f), 100.0f,
+        AudioParameterFloatAttributes().withLabel ("%")));
 
     // MonoLow: 0 to 300 Hz, step 1, default 0 (0 = off)
     params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "monolow", 1 },
-        "Graves mono", NormalisableRange<float> (0.0f, 300.0f, 1.0f), 0.0f));
+        "Graves mono", NormalisableRange<float> (0.0f, 300.0f, 1.0f), 0.0f,
+        AudioParameterFloatAttributes().withLabel ("Hz")));
 
     // Phase L
     params.push_back (std::make_unique<AudioParameterBool> (ParameterID { "phaseL", 1 },
@@ -59,8 +70,10 @@ bool TopTrimProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     return (inSet == outSet) && (inSet == juce::AudioChannelSet::mono() || inSet == juce::AudioChannelSet::stereo());
 }
 
-void TopTrimProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void TopTrimProcessor::prepareToPlay (double sampleRate_, int samplesPerBlock)
 {
+    sampleRate = sampleRate_;
+
     gainSmooth.reset  (sampleRate, 0.02);
     widthSmooth.reset (sampleRate, 0.02);
     bypassSmooth.reset(sampleRate, 0.02);
@@ -72,8 +85,21 @@ void TopTrimProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     lowpassR.prepare  (spec);
     highpassR.prepare (spec);
 
-    // Allocate dry buffer for bypass crossfade
-    dryBuffer.setSize (2, samplesPerBlock);
+    // Set filter types: lowpass for lowpass, highpass for highpass
+    lowpassL.setType  (juce::dsp::LinkwitzRileyFilterType::lowpass);
+    lowpassR.setType  (juce::dsp::LinkwitzRileyFilterType::lowpass);
+    highpassL.setType (juce::dsp::LinkwitzRileyFilterType::highpass);
+    highpassR.setType (juce::dsp::LinkwitzRileyFilterType::highpass);
+
+    // Reset filters
+    lowpassL.reset();
+    highpassL.reset();
+    lowpassR.reset();
+    highpassR.reset();
+
+    // Allocate dry buffer for bypass crossfade (minimum 2 channels for stereo)
+    const int numOutChannels = juce::jmax (2, getTotalNumOutputChannels());
+    dryBuffer.setSize (numOutChannels, samplesPerBlock);
 }
 
 void TopTrimProcessor::releaseResources()
@@ -87,13 +113,13 @@ void TopTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int numChannels = buffer.getNumChannels();
     const int numSamples  = buffer.getNumSamples();
 
-    // Read parameters
-    const float gainDb   = apvts.getRawParameterValue ("gain")->load();
-    const float widthPct = apvts.getRawParameterValue ("width")->load();
-    const float monoLow  = apvts.getRawParameterValue ("monolow")->load();
-    const bool  phaseL   = apvts.getRawParameterValue ("phaseL")->load();
-    const bool  phaseR   = apvts.getRawParameterValue ("phaseR")->load();
-    const bool  bypass   = apvts.getRawParameterValue ("bypass")->load();
+    // Read parameters via cached pointers
+    const float gainDb   = gainParam->load();
+    const float widthPct = widthParam->load();
+    const float monoLow  = monoLowParam->load();
+    const bool  phaseL   = phaseLParam->load();
+    const bool  phaseR   = phaseRParam->load();
+    const bool  bypass   = bypassParam->load();
 
     // Update smoothed values
     gainSmooth.setTargetValue   (juce::Decibels::decibelsToGain (gainDb));
@@ -107,15 +133,33 @@ void TopTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         monoLowEnabled = (monoLow > 0.0f);
         if (monoLowEnabled)
         {
-            lowpassL.setCutoffFrequency  (monoLow);
-            highpassL.setCutoffFrequency (monoLow);
-            lowpassR.setCutoffFrequency  (monoLow);
-            highpassR.setCutoffFrequency (monoLow);
+            // Limit frequency to valid range
+            const float limitedFreq = juce::jlimit (20.0f, static_cast<float> (sampleRate * 0.45), monoLow);
+            lowpassL.setCutoffFrequency  (limitedFreq);
+            highpassL.setCutoffFrequency (limitedFreq);
+            lowpassR.setCutoffFrequency  (limitedFreq);
+            highpassR.setCutoffFrequency (limitedFreq);
+        }
+
+        // Reset filters when enabling/disabling mono-low
+        if (monoLowEnabled != monoLowWasEnabled)
+        {
+            lowpassL.reset();
+            highpassL.reset();
+            lowpassR.reset();
+            highpassR.reset();
+            monoLowWasEnabled = monoLowEnabled;
         }
     }
 
-    // Store dry signal for bypass crossfade
-    dryBuffer.makeCopyOf (buffer);
+    // Store dry signal for bypass crossfade (channel by channel, no allocation)
+    const int dryChannels = dryBuffer.getNumChannels();
+    const int copyChannels = juce::jmin (numChannels, dryChannels);
+    if (dryBuffer.getNumSamples() >= numSamples)
+    {
+        for (int ch = 0; ch < copyChannels; ++ch)
+            dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+    }
 
     // Input peak meter
     float inPeakVal = 0.0f;
@@ -167,23 +211,23 @@ void TopTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         l *= gain;
         if (chR) r *= gain;
 
+        // Bypass crossfade per sample
+        const float bypassMix = bypassSmooth.getNextValue();
+        if (bypassMix > 0.0f && dryBuffer.getNumSamples() >= numSamples)
+        {
+            const float wetMix = 1.0f - bypassMix;
+            const float dryL = dryBuffer.getReadPointer (0)[i];
+            l = l * wetMix + dryL * bypassMix;
+            if (chR && dryChannels > 1)
+            {
+                const float dryR = dryBuffer.getReadPointer (1)[i];
+                r = r * wetMix + dryR * bypassMix;
+            }
+        }
+
         // Write back
         chL[i] = l;
         if (chR) chR[i] = r;
-    }
-
-    // Bypass crossfade
-    const float bypassMix = bypassSmooth.getNextValue();
-    if (bypassMix > 0.0f)
-    {
-        const float wetMix = 1.0f - bypassMix;
-        for (int ch = 0; ch < numChannels; ++ch)
-        {
-            float* dst = buffer.getWritePointer (ch);
-            const float* src = dryBuffer.getReadPointer (ch);
-            for (int i = 0; i < numSamples; ++i)
-                dst[i] = dst[i] * wetMix + src[i] * bypassMix;
-        }
     }
 
     // Output peak meter
@@ -192,27 +236,27 @@ void TopTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         outPeakVal = juce::jmax (outPeakVal, buffer.getMagnitude (ch, 0, numSamples));
     outPeak.store (outPeakVal);
 
-    // Correlation meter (stereo only)
+    // Correlation meter (stereo only) - accumulate in double
     if (numChannels == 2)
     {
-        float sumL = 0.0f, sumR = 0.0f, sumLR = 0.0f, sumL2 = 0.0f, sumR2 = 0.0f;
+        double sumL = 0.0, sumR = 0.0, sumLR = 0.0, sumL2 = 0.0, sumR2 = 0.0;
         const float* l = buffer.getReadPointer (0);
         const float* r = buffer.getReadPointer (1);
         for (int i = 0; i < numSamples; ++i)
         {
             sumL  += l[i];
             sumR  += r[i];
-            sumLR += l[i] * r[i];
-            sumL2 += l[i] * l[i];
-            sumR2 += r[i] * r[i];
+            sumLR += static_cast<double> (l[i]) * r[i];
+            sumL2 += static_cast<double> (l[i]) * l[i];
+            sumR2 += static_cast<double> (r[i]) * r[i];
         }
-        const float meanL = sumL / numSamples;
-        const float meanR = sumR / numSamples;
-        const float cov   = (sumLR / numSamples) - meanL * meanR;
-        const float varL  = (sumL2 / numSamples) - meanL * meanL;
-        const float varR  = (sumR2 / numSamples) - meanR * meanR;
-        const float denom = std::sqrt (varL * varR);
-        float corr = (denom > 0.0f) ? cov / denom : 1.0f;
+        const double meanL = sumL / numSamples;
+        const double meanR = sumR / numSamples;
+        const double cov   = (sumLR / numSamples) - meanL * meanR;
+        const double varL  = (sumL2 / numSamples) - meanL * meanL;
+        const double varR  = (sumR2 / numSamples) - meanR * meanR;
+        const double denom = std::sqrt (varL * varR);
+        float corr = (denom > 0.0) ? static_cast<float> (cov / denom) : 1.0f;
         corr = juce::jlimit (-1.0f, 1.0f, corr);
         correlation.store (corr);
     }
