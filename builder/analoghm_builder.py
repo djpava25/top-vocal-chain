@@ -163,7 +163,9 @@ def pedir_clave(cfg_anterior=None):
         cfg = dict(cfg_anterior or {})
         cfg.update({"proveedor": proveedor, "max_tokens": cfg.get("max_tokens", 32768)})
         guardar_config(cfg, clave)
-        info("Clave guardada en " + carpeta_config())
+        info("Clave guardada (%d caracteres, empieza con %s) en %s" % (len(clave), clave[:6], carpeta_config()))
+        if proveedor == "nvidia" and len(clave) < 60:
+            aviso("Las claves de NVIDIA suelen tener unos 70 caracteres. Puede que no se pegara completa.")
         return cfg, clave
     fallo("No se guardo ninguna clave.")
 
@@ -413,6 +415,14 @@ def llamar_nemotron(cfg, clave, mensajes):
             return _una_llamada(cfg, clave, mensajes, max_tokens)
         except ErrorApi as e:
             if e.codigo in (401, 403):
+                if cfg.get("proveedor", "nvidia") == "nvidia":
+                    fallo("NVIDIA rechazo la llamada (%s): %s\n\n"
+                          "Tu clave tiene %d caracteres. Si son menos de 70, no se pego completa.\n"
+                          "Si esta completa, es un problema de permisos de la cuenta de NVIDIA que les pasa a muchas cuentas nuevas.\n"
+                          "Que hacer:\n"
+                          "  1) Crea una clave nueva en build.nvidia.com y corre:  py builder\\analoghm_builder.py --clave\n"
+                          "  2) O usa OpenRouter: crea una clave gratis en openrouter.ai, corre el mismo comando y elige 2."
+                          % (e.codigo, e.texto[:200], len(clave)))
                 fallo("La API rechazo tu clave (%s). Corre el programa con --clave para poner una nueva.\n%s"
                       % (e.codigo, e.texto[:300]))
             if e.codigo == 400 and "token" in e.texto.lower() and max_tokens > 16384:
