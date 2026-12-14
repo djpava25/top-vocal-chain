@@ -1084,3 +1084,21 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 - **EQ pasivo**: LOW PEAK 0 a +10 dB (20 Hz-1 kHz), MID DIP 0 a -10 dB (200 Hz-7 kHz), HI PEAK 0 a +10 dB (1.5-20 kHz), 11 frecuencias cada uno, XFMR IN (transformador de salida). **La forma de las bandas está ajustada a 14 mediciones por impulso** (paquete "VOXBOX IRS" de PastToFutureReverbs; los archivos no se incluyen): LOW Q 0.6, MID Q 1.1, HI Q 0.8. Ahora se calcula desde el prototipo analógico a 8x (sin compresión de frecuencias cerca de 20 kHz). 13 presets llevan el nombre y el ajuste de cada medición.
 - **De-esser LC / limitador** (después del EQ, antes de la etapa final): 3K, 6K, 9K o 12K con una red LC pasiva en serie con la fotorresistencia (con poca reducción la muesca es ancha y suave, con mucha es profunda y estrecha), 10:1, ataque 2 ms, release 0.5 s, hasta 32 dB. LIMIT 10:1 calibrado: 5 dB de reducción con +4 dBu y THRESHOLD al máximo.
 - **VU** con 5 lecturas: G-R, LINE IN, PRE OUT, EQ OUT y D-S. POWER, lámpara READY y OUTPUT. El interruptor de 48V y el jack son solo decorativos.
+
+## Top Mastering Rack
+
+**Rack de mastering analógico en un solo plugin**, con el mismo orden de una cadena de mastering de estudio: conversor D/A, cinco equipos analógicos uno debajo del otro y conversor A/D. Todo es diseño propio de AnalogHM (nombres, frentes y sonido); no está afiliado a ninguna marca de equipos. Se ve como un rack real, sin temática galáctica: orejas con tornillos, flechas de la señal entre los equipos y a la derecha la etapa y el modelo de cada uno.
+
+**Los equipos (cada uno con su BYPASS)**:
+
+- **CONVERT 32 (D/A)**: entrada ±12 dB, medidores de pico L/R y **RACK IN** para apagar todo el rack (queda la señal original, sin color).
+- **01 BUS-2**: compresor de bus estéreo (umbral, relación 1.5 a 10:1, ataque, soltado con AUTO, ganancia, filtro del detector, mezcla paralela, armónicos de VCA) más **EQ dinámica** de dos bandas (graves 60-250 Hz y agudos 3-12 kHz que suben o bajan solo cuando la música lo pide). VU de reducción y VU de salida.
+- **02 TQ-4**: EQ de válvulas de 4 bandas por lado (LF, LMF, HMF, HF ±15 dB con Q y estante en las puntas), pasa altos y pasa bajos, **THD** (armónicos con nivel compensado), salida de válvulas con transformador (**TUBE** y **DRIVE**) y modo **estéreo o M/S**.
+- **03 VM-2**: compresor de válvulas vari-mu (umbral, ataque 0.5-100 ms, soltado 0.1-3 s que depende del programa, mezcla, saturación, filtro del detector, entrada y salida) en estéreo enlazado o **M/S**, con VU de reducción por lado.
+- **04 MT-1**: procesador de transformador de master: trim de entrada y pasa altos, EQ de graves y agudos, **compresor de color** óptico (2:1 o 5:1, mezcla), **ANCHO** que abre solo los lados por encima de un filtro, **IRON TONE** (RED abre el brillo, BLUE engorda los graves, HARMONICS y recorte suave) y salida con medidor de LEDs.
+- **05 MSQ-3**: EQ Mid/Side de 3 bandas con frecuencias fijas (8 por banda), BOOST y CUT separados con Q, **SAT** de válvula en paralelo por banda, rango **2X**, solo Mid / solo Side, pasa altos y atenuador.
+- **CONVERT 32 (A/D)**: salida ±12 dB, medidores y **A/D CLIP** con **TECHO** para recortar suave como un conversor llevado al tope.
+
+**Presets**: Inicio (cadena suave), Transparente, Reggaeton / Dembow con pegada, Trap oscuro y ancho, Pop brillante, Salsa / merengue, Bachata / balada suave y Loud (fuerte con recorte A/D).
+
+**Técnica**: todo el rack trabaja a 2x de sobremuestreo en doble precisión, con un retraso fijo que el plugin informa al DAW. Los botones de encendido cruzan suave (sin clics) y la interfaz se puede ver al 55, 65, 72, 85, 100 o 115 %. Las pruebas (`tests/TopMasteringRackTest.cpp`) comprueban que el rack apagado devuelve la señal original, que cada equipo hace su trabajo, que el modo M/S no toca lo que no debe, el techo del A/D, los 8 presets y que se guardan los ajustes.

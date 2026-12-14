@@ -1019,6 +1019,37 @@ target_link_libraries(TopBusBot
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Mastering Rack: rack de mastering analogico de 5 equipos propios AnalogHM (D/A -> 01..05 -> A/D)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopMasteringRack
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.analoghm.topmasteringrack"
+    PRODUCT_NAME                "Top Mastering Rack"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tmrk
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Mastering
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopMasteringRack PRIVATE
+    TopMasteringRack/Source/TopMasteringRackProcessor.cpp
+    TopMasteringRack/Source/TopMasteringRackEditor.cpp
+)
+target_include_directories(TopMasteringRack PRIVATE Source TopMasteringRack/Source TopBusBot/Source)
+target_compile_definitions(TopMasteringRack PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopMasteringRack
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Top Vox Bot: channel strip vocal de 4 modulos (proyecto del usuario corregido; tambien compila solo desde su carpeta)
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopVoxBot
@@ -1412,6 +1443,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopBusBotTest PRIVATE Source TopBusBot/Source Top3A/Source)
     target_compile_definitions(TopBusBotTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Bus Bot")
     target_link_libraries(TopBusBotTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopMasteringRackTest PRODUCT_NAME "TopMasteringRackTest")
+    target_sources(TopMasteringRackTest PRIVATE tests/TopMasteringRackTest.cpp TopMasteringRack/Source/TopMasteringRackProcessor.cpp TopMasteringRack/Source/TopMasteringRackEditor.cpp)
+    target_include_directories(TopMasteringRackTest PRIVATE Source TopMasteringRack/Source TopBusBot/Source)
+    target_compile_definitions(TopMasteringRackTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Mastering Rack")
+    target_link_libraries(TopMasteringRackTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopVoxBotTest PRODUCT_NAME "TopVoxBotTest")
     target_sources(TopVoxBotTest PRIVATE tests/TopVoxBotTest.cpp TopVoxBot/Source/PluginProcessor.cpp TopVoxBot/Source/PluginEditor.cpp)
     target_include_directories(TopVoxBotTest PRIVATE TopVoxBot/Source TopVoxBot/Source/DSP)

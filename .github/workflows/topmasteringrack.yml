@@ -1,0 +1,19 @@
+# Top Mastering Rack: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Mastering Rack
+
+on:
+  push:
+    branches: [ main, topmasteringrack ]
+    paths:
+      - 'TopMasteringRack/**'
+      - 'tests/TopMasteringRackTest.cpp'
+      - 'TopBusBot/Source/BusBotDsp.h'
+      - '.github/workflows/topmasteringrack.yml'
+  workflow_dispatch:
+
+jobs:
+  topmasteringrack:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopMasteringRack
+      product: Top Mastering Rack
