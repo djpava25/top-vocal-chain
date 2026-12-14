@@ -512,6 +512,9 @@ def hacer_paso(raiz, nombre, general, paso, cfg, clave):
     else:
         mensaje = "Nemotron paso %d: respuesta incompleta (para revisar)" % paso.numero
     git("add", "--", *tocados, raiz=raiz)
+    if not git("diff", "--cached", "--name-only", raiz=raiz):
+        info("    Nemotron dio la misma respuesta que ya estaba guardada; no hay nada nuevo.")
+        return ok
     git("commit", "-m", mensaje, "-m", "Escrito por Nemotron 3 Ultra con AnalogHM Plugin Builder " + VERSION, raiz=raiz)
     info("    " + ("Listo: " if ok else "Guardado para revisar: ") + mensaje)
     return ok
@@ -576,7 +579,7 @@ def main():
     if args.sin_subir:
         info("\nNo subi nada (--sin-subir). Los commits estan en tu rama local %s." % rama)
     else:
-        info("\nSubiendo a GitHub...")
+        info("\nSubiendo a GitHub... Si se abre una ventana de GitHub, inicia sesion y no cierres esta.")
         git("push", "origin", rama, raiz=raiz, capturar=False)
         if dueno:
             info("Compilacion en GitHub: https://github.com/%s/%s/actions?query=branch%%3A%s"
