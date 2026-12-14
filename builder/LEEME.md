@@ -38,6 +38,11 @@ Opciones (desde una terminal en la carpeta del repositorio):
 | `py builder\analoghm_builder.py --plan TopTrim --repetir 2` | Vuelve a hacer el paso 2 |
 | `py builder\analoghm_builder.py --clave` | Cambia tu clave o pasa a OpenRouter |
 | `py builder\analoghm_builder.py --sin-subir` | Hace todo pero no sube a GitHub |
+| `py builder\analoghm_builder.py --vigilar` | Se queda esperando: cada vez que Claude sube un plan o una correccion, se la pasa a Nemotron y sube el codigo solo (Ctrl+C para salir) |
+
+## Modo vigilar
+
+Abre `builder\Vigilar Builder.cmd` (doble clic) y deja la ventana abierta con la PC encendida. Revisa GitHub cada minuto. Asi Claude dirige a Nemotron sin que tengas que correr comandos. Tu clave sigue solo en tu PC.
 
 ## Formato del plan (lo escribe Claude)
 

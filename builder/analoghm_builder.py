@@ -35,7 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.0"
+VERSION = "1.1"
 
 PROVEEDORES = {
     "nvidia": {
@@ -520,6 +520,96 @@ def hacer_paso(raiz, nombre, general, paso, cfg, clave):
     return ok
 
 
+def correr_plan(raiz, nombre, cfg, clave, repetir=(), sin_subir=False, callado=False):
+    """Hace los pasos pendientes de un plan y los sube. Devuelve True si hubo pasos."""
+    rama = preparar_rama(raiz, nombre)
+    general, pasos = leer_plan(raiz, nombre)
+    hechos = progreso(raiz, nombre) - set(repetir)
+    pendientes = [p for p in pasos if p.numero not in hechos]
+    if not pendientes:
+        if not callado:
+            info("Plan %s: %d pasos, ninguno pendiente. Si Claude agrega pasos nuevos, vuelve a correr el programa."
+                 % (nombre, len(pasos)))
+        return False
+    info("Plan %s: %d pasos, %d pendientes. Proveedor: %s"
+         % (nombre, len(pasos), len(pendientes), PROVEEDORES[cfg.get("proveedor", "nvidia")]["nombre"]))
+
+    todo_bien = True
+    hechos_ahora = 0
+    for paso in pendientes:
+        try:
+            ok = hacer_paso(raiz, nombre, general, paso, cfg, clave)
+        except SystemExit:
+            if not hechos_ahora:
+                raise
+            todo_bien = False
+            info("\nEl paso %d no se pudo hacer; subo los que ya estan listos." % paso.numero)
+            break
+        hechos_ahora += 1
+        if not ok:
+            todo_bien = False
+            info("\nMe detengo aqui para que Claude revise la respuesta del paso %d." % paso.numero)
+            break
+
+    dueno, repo = repo_github(raiz)
+    if sin_subir:
+        info("\nNo subi nada (--sin-subir). Los commits estan en tu rama local %s." % rama)
+    else:
+        info("\nSubiendo a GitHub... Si se abre una ventana de GitHub, inicia sesion y no cierres esta.")
+        git("push", "origin", rama, raiz=raiz, capturar=False)
+        if dueno:
+            info("Compilacion en GitHub: https://github.com/%s/%s/actions?query=branch%%3A%s"
+                 % (dueno, repo, rama.replace("/", "%2F")))
+    if callado:
+        info("\n" + ("Terminado. Claude revisa %s solo; no tienes que hacer nada." % nombre if todo_bien
+                     else "Un paso de %s quedo para revisar; Claude lo ve solo." % nombre))
+    else:
+        info("\n" + ("Terminado. Dile a Claude: \"Nemotron termino %s\" para que lo revise." % nombre if todo_bien
+                     else "Dile a Claude: \"Revisa el paso que fallo en %s\"." % nombre))
+    return True
+
+
+def ramas_remotas(raiz):
+    """Devuelve {plan: sha} de las ramas nemotron/* en GitHub."""
+    salida = git("ls-remote", "--heads", "origin", "refs/heads/" + RAMA_PREFIJO + "*", raiz=raiz)
+    prefijo = "refs/heads/" + RAMA_PREFIJO
+    planes = {}
+    for linea in salida.splitlines():
+        partes = linea.split()
+        if len(partes) == 2 and partes[1].startswith(prefijo):
+            nombre = partes[1][len(prefijo):]
+            if re.match(r"^[A-Za-z0-9_\-]+$", nombre):
+                planes[nombre] = partes[0]
+    return planes
+
+
+def vigilar(raiz, cfg, clave, cada):
+    info("=== Modo vigilar ===")
+    info("Deja esta ventana abierta y la PC encendida. Cada vez que Claude suba un plan o una correccion,")
+    info("se la paso a Nemotron y subo el codigo solo. Para salir pulsa Ctrl+C.\n")
+    vistos = {}
+    avisado = False
+    while True:
+        try:
+            remotos = ramas_remotas(raiz)
+            for nombre, sha in sorted(remotos.items()):
+                if vistos.get(nombre) == sha:
+                    continue
+                try:
+                    if correr_plan(raiz, nombre, cfg, clave, callado=True):
+                        info("\n[%s] Sigo vigilando...\n" % time.strftime("%H:%M"))
+                except SystemExit:
+                    info("\n[%s] Ese plan fallo. Lo vuelvo a intentar cuando Claude suba algo nuevo.\n"
+                         % time.strftime("%H:%M"))
+                vistos[nombre] = ramas_remotas(raiz).get(nombre, sha)
+            if not avisado:
+                info("[%s] Todo al dia. Esperando instrucciones de Claude..." % time.strftime("%H:%M"))
+                avisado = True
+        except SystemExit:
+            info("[%s] No pude revisar GitHub; lo intento de nuevo en un rato." % time.strftime("%H:%M"))
+        time.sleep(cada)
+
+
 def main():
     if sys.version_info < (3, 9):
         fallo("Necesitas Python 3.9 o mas nuevo.")
@@ -532,6 +622,8 @@ def main():
     ap.add_argument("--repetir", type=int, action="append", default=[], help="vuelve a hacer este paso")
     ap.add_argument("--clave", action="store_true", help="cambia tu clave o el proveedor")
     ap.add_argument("--sin-subir", action="store_true", help="no sube los cambios a GitHub")
+    ap.add_argument("--vigilar", action="store_true", help="se queda esperando los planes de Claude y los hace solo")
+    ap.add_argument("--cada", type=int, default=60, help="segundos entre revisiones en modo vigilar (minimo 30)")
     args = ap.parse_args()
 
     info("AnalogHM Plugin Builder %s  (Claude planea, Nemotron escribe)\n" % VERSION)
@@ -540,8 +632,12 @@ def main():
     cfg, clave = cargar_config()
     if args.clave or not clave:
         cfg, clave = pedir_clave(cfg)
-        if args.clave and not args.plan:
+        if args.clave and not args.plan and not args.vigilar:
             return
+
+    if args.vigilar:
+        vigilar(raiz, cfg, clave, max(30, args.cada))
+        return
 
     nombre = args.plan
     if not nombre:
@@ -558,34 +654,7 @@ def main():
     if not re.match(r"^[A-Za-z0-9_\-]+$", nombre):
         fallo("Nombre de plan no valido: %s" % nombre)
 
-    rama = preparar_rama(raiz, nombre)
-    general, pasos = leer_plan(raiz, nombre)
-    hechos = progreso(raiz, nombre) - set(args.repetir)
-    pendientes = [p for p in pasos if p.numero not in hechos]
-    info("Plan %s: %d pasos, %d pendientes. Proveedor: %s"
-         % (nombre, len(pasos), len(pendientes), PROVEEDORES[cfg.get("proveedor", "nvidia")]["nombre"]))
-    if not pendientes:
-        info("No hay pasos pendientes. Si Claude agrega pasos nuevos, vuelve a correr el programa.")
-        return
-
-    todo_bien = True
-    for paso in pendientes:
-        if not hacer_paso(raiz, nombre, general, paso, cfg, clave):
-            todo_bien = False
-            info("\nMe detengo aqui para que Claude revise la respuesta del paso %d." % paso.numero)
-            break
-
-    dueno, repo = repo_github(raiz)
-    if args.sin_subir:
-        info("\nNo subi nada (--sin-subir). Los commits estan en tu rama local %s." % rama)
-    else:
-        info("\nSubiendo a GitHub... Si se abre una ventana de GitHub, inicia sesion y no cierres esta.")
-        git("push", "origin", rama, raiz=raiz, capturar=False)
-        if dueno:
-            info("Compilacion en GitHub: https://github.com/%s/%s/actions?query=branch%%3A%s"
-                 % (dueno, repo, rama.replace("/", "%2F")))
-    info("\n" + ("Terminado. Dile a Claude: \"Nemotron termino %s\" para que lo revise." % nombre if todo_bien
-                 else "Dile a Claude: \"Revisa el paso que fallo en %s\"." % nombre))
+    correr_plan(raiz, nombre, cfg, clave, repetir=args.repetir, sin_subir=args.sin_subir)
 
 
 if __name__ == "__main__":
