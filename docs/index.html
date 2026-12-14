@@ -318,6 +318,23 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
 @media (max-width:999px){.hud{display:none}}
 .card.warpin{animation:warpin .8s cubic-bezier(.16,.8,.2,1) both;animation-delay:calc(var(--d,0s)*2)}
 @keyframes warpin{from{opacity:0;transform:perspective(900px) translateZ(-520px) rotateX(16deg);filter:blur(8px) brightness(2)}}
+/* phones and tablets: the same look with far less memory (iOS closes a tab that uses too much, worst when you pinch to zoom) */
+@media (hover:none),(pointer:coarse),(max-width:900px){
+ #nebula{inset:0;will-change:auto}
+ .top{-webkit-backdrop-filter:none;backdrop-filter:none;background:#04030bed}
+ dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none;background:#03020af2}
+ .js .rv{filter:none}
+ .card{transform:none}
+ .card.space::before{animation:none}
+ .planet{left:0;right:0;top:auto;bottom:0;width:auto;height:calc(clamp(90px,11vw,170px)*2.4);aspect-ratio:auto;translate:none;border-radius:0;box-shadow:none;
+  background:radial-gradient(240% 100% at 50% 100%,#07051a 0,#0f0b30 34%,#24195e 39.5%,#3ff0ff55 41.2%,#d8fdff 41.7%,#3ff0ffaa 42.5%,#a27bff66 47%,#3ff0ff22 58%,transparent 72%)}
+ .planet::before{display:none}
+ .js .planet{animation:fadeup 2.4s ease backwards;animation-delay:var(--start,.15s)}
+}
+@keyframes fadeup{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.js .planet{animation:none}}
+.zoomed #deep,.zoomed .galaxy,.zoomed #nebula{visibility:hidden}
+.zoomed .top{-webkit-backdrop-filter:none;backdrop-filter:none;background:#04030bed}
 @media (max-width:900px){.hero{min-height:0}.hero>.wrap,.brand .wrap{grid-template-columns:minmax(0,1fr)}.system{max-width:620px;margin-top:8px}.scroll-cue{display:none}}
 @media (max-width:720px){.packs,.cols,.dlg{grid-template-columns:minmax(0,1fr)}.dlg .pic img{max-height:46vh}#q{width:100%}}
 @media (max-width:600px){.top nav{margin-left:0;width:100%}.top nav a{padding:8px 10px}.facts{grid-template-columns:minmax(0,1fr)}.sat figcaption{font-size:11px}.sector::after{width:28px}.hero{padding-bottom:110px}}
@@ -608,7 +625,7 @@ const onScroll=()=>{
   prog.style.setProperty('--p',max>0?(y/max).toFixed(4):0);
   let cur=null;for(const [a,s] of links){if(s&&s.getBoundingClientRect().top<innerHeight*.4)cur=a}
   for(const [a] of links)a.classList.toggle('on',a===cur);
-  if(!still&&y<innerHeight*1.2){planet.style.translate=`-50% ${(y*.32).toFixed(1)}px`;rise.style.translate=`-50% calc(-54% + ${(y*.32).toFixed(1)}px)`;sys.style.translate=`0 ${(y*-.08).toFixed(1)}px`}
+  if(!still&&fine&&y<innerHeight*1.2){planet.style.translate=`-50% ${(y*.32).toFixed(1)}px`;rise.style.translate=`-50% calc(-54% + ${(y*.32).toFixed(1)}px)`;sys.style.translate=`0 ${(y*-.08).toFixed(1)}px`}
 };
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 // nebulosa: se pinta una sola vez (ruido fractal) y se usa como fondo
@@ -633,14 +650,16 @@ const paintNebula=()=>{
 };
 (window.requestIdleCallback||(f=>setTimeout(f,60)))(paintNebula,{timeout:600});
 // cielo en 3D: viajas entre las estrellas; al bajar la página aceleras, y el puntero curva la luz como un pequeño agujero negro
-const FX={boost:0,v:0,jump:0,bh:null};
+const FX={boost:0,v:0,jump:0,bh:null,zoom:false,dlg:false};
+const off=()=>document.hidden||FX.zoom||FX.dlg;
+const widthChanged=()=>{let w=innerWidth;return()=>{const c=fine||innerWidth!==w;w=innerWidth;return c}};
 const sky=$('sky');
 const ctx=sky&&sky.getContext&&sky.getContext('2d');
 if(ctx){
   let W=0,H=0,stars=[],boost=0,warp=0,bgA=0,px=-1e4,py=-1e4,tx=0,ty=0,mx=0,my=0,lastY=scrollY,lastT=0,met=[],nextMet=2500;
   const BASE=.018,COLS=['#ffffff','#ffffff','#ffffff','#c9ecff','#d9cfff','#ffd9b0'];
   const spawn=(s,far)=>{const z=far?1:Math.random()*.97+.03;s.z=z;s.x=(Math.random()-.5)*W*1.15*z;s.y=(Math.random()-.5)*H*1.15*z;s.s=Math.pow(Math.random(),2.2)*1.3+.45;s.a=Math.random()*.5+.5;s.t=Math.random()*6.3;s.c=COLS[Math.random()*COLS.length|0];return s};
-  const size=()=>{const dpr=Math.min(fine?2:1.5,devicePixelRatio||1);W=innerWidth;H=innerHeight;sky.width=W*dpr;sky.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  const size=()=>{if(!fine&&stars.length&&innerWidth===W&&Math.abs(innerHeight-H)<200)return;const dpr=Math.min(fine?2:1.25,devicePixelRatio||1);W=innerWidth;H=innerHeight;sky.width=W*dpr;sky.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
     const n=Math.min(fine?950:420,Math.round(W*H/(fine?1500:1700)));stars=Array.from({length:n},()=>spawn({},false));if(still)draw(0,0)};
   const draw=(time,dt)=>{
     ctx.clearRect(0,0,W,H);
@@ -695,20 +714,20 @@ if(ctx){
   };
   const frame=time=>{
     const dt=lastT?Math.min(.05,(time-lastT)/1000):.016;
-    if(!document.hidden&&(fine||time-lastT>30||intro)){
+    if(!off()&&(fine||time-lastT>30||intro)){
       if(intro)runIntro(time);
       const y=scrollY;boost=Math.min(1.4,boost*.9+Math.abs(y-lastY)*.0011);lastY=y;FX.boost=boost;
       const jb=FX.jump?Math.max(0,1-(time-FX.jump)/1000):0;if(jb>0)boost=Math.max(boost,jb*jb*2.6);FX.v=boost+warp;
-      neb.style.transform=`translate3d(${(-mx*18).toFixed(1)}px,${(-Math.min(y*.03,H*.1)-my*12).toFixed(1)}px,0)`;
+      if(fine)neb.style.transform=`translate3d(${(-mx*18).toFixed(1)}px,${(-Math.min(y*.03,H*.1)-my*12).toFixed(1)}px,0)`;
       draw(time,dt);lastT=time;
-    }else if(document.hidden)lastT=0;
+    }else if(off())lastT=0;
     requestAnimationFrame(frame);
   };
   if(!still)requestAnimationFrame(frame);
 }
 // ---- versión 2: agujero negro, galaxia, marca de estrellas, sonido, mira y textos que se descifran ----
 const seen=(el,cb,th)=>{if(!el)return;if(!('IntersectionObserver' in window)){cb(true);return}new IntersectionObserver(es=>es.forEach(e=>cb(e.isIntersecting)),{threshold:th||0}).observe(el)};
-const DPR=()=>Math.min(fine?2:1.5,devicePixelRatio||1);
+const DPR=()=>Math.min(fine?2:1.25,devicePixelRatio||1);
 const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)};
 const mix=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t));
 const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
@@ -762,8 +781,8 @@ const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
       for(const p of ps){const co=Math.cos(p.th),si=Math.sin(p.th);if(si<0)continue;if(p.c!==c){c=p.c;g.fillStyle=COLS[c]}dot(p,cx+p.R*r*co,cy+p.R*r*si*TILT,p.a*(.35+.65*(.5-.5*co)))}
       g.globalCompositeOperation='source-over';g.globalAlpha=1;
     };
-    const loop=t=>{if(!run){raf=0;FX.bh=null;return}const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;if(!document.hidden){draw(dt);const rc=cv.getBoundingClientRect();FX.bh=rc.bottom>-200&&rc.top<innerHeight+200?[rc.left+cx,rc.top+cy,r]:null}raf=requestAnimationFrame(loop)};
-    let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(build,200)});
+    const loop=t=>{if(!run){raf=0;FX.bh=null;return}const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;if(!off()){draw(dt);const rc=cv.getBoundingClientRect();FX.bh=rc.bottom>-200&&rc.top<innerHeight+200?[rc.left+cx,rc.top+cy,r]:null}raf=requestAnimationFrame(loop)};
+    let rz=0;const wc=widthChanged();addEventListener('resize',()=>{if(!wc())return;clearTimeout(rz);rz=setTimeout(build,200)});
     build();
     if(!still)seen(box,v=>{run=v;if(!v)FX.bh=null;if(v&&!raf){last=0;raf=requestAnimationFrame(loop)}});
   }
@@ -805,9 +824,9 @@ const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
       }
       g.globalCompositeOperation='source-over';g.globalAlpha=1;
     };
-    const loop=t=>{if(!run){raf=0;return}const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;if(!document.hidden){rot+=dt*.045;mx+=(tx-mx)*.03;draw()}raf=requestAnimationFrame(loop)};
+    const loop=t=>{if(!run){raf=0;return}const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;if(!off()){rot+=dt*.045;mx+=(tx-mx)*.03;draw()}raf=requestAnimationFrame(loop)};
     make();size();cv.classList.add('on');
-    let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{make();size()},200)});
+    let rz=0;const wc=widthChanged();addEventListener('resize',()=>{if(!wc())return;clearTimeout(rz);rz=setTimeout(()=>{make();size()},200)});
     if(fine)addEventListener('pointermove',e=>{tx=e.clientX/innerWidth-.5},{passive:true});
     if(!still)seen(sec,v=>{run=v;if(v&&!raf){last=0;raf=requestAnimationFrame(loop)}});
   }
@@ -857,13 +876,13 @@ const rgb=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
         }
         g.globalCompositeOperation='source-over';g.globalAlpha=1;
       };
-      const loop=t=>{if(!run){raf=0;return}const dt=last?Math.min(.04,(t-last)/1000):.016;last=t;if(!document.hidden)draw(t,dt);raf=requestAnimationFrame(loop)};
+      const loop=t=>{if(!run){raf=0;return}const dt=last?Math.min(.04,(t-last)/1000):.016;last=t;if(!off())draw(t,dt);raf=requestAnimationFrame(loop)};
       const start=()=>{
         if(live)return;hm.append(cv);
         if(!build(true)){cv.remove();return}
         live=true;born=performance.now();hm.classList.add('pt');
         seen(hero,v=>{run=v;if(v&&!raf){last=0;raf=requestAnimationFrame(loop)}});
-        let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>build(false),200)});
+        let rz=0;const wc=widthChanged();addEventListener('resize',()=>{if(!wc())return;clearTimeout(rz);rz=setTimeout(()=>build(false),200)});
         if(fine)addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();qx=e.clientX-r.left;qy=e.clientY-r.top},{passive:true});
         else addEventListener('touchstart',e=>{const r=cv.getBoundingClientRect(),q=e.touches[0];qx=q.clientX-r.left;qy=q.clientY-r.top;setTimeout(()=>{qx=qy=-1e4},350)},{passive:true});
       };
@@ -957,6 +976,9 @@ if(fine&&!still){
     document.addEventListener('visibilitychange',()=>{if(A&&on){document.hidden?A.suspend():A.resume()}});
   }
 }
+// pausa los efectos mientras acercas con los dedos o mientras ves la ficha de un plugin
+if(window.visualViewport){const vv=visualViewport,z=()=>{const on=vv.scale>1.05;if(on!==FX.zoom){FX.zoom=on;document.documentElement.classList.toggle('zoomed',on)}};vv.addEventListener('resize',z);z()}
+{const d=$('dlg');if(d&&'MutationObserver' in window){const m=()=>{FX.dlg=d.open};new MutationObserver(m).observe(d,{attributes:true,attributeFilter:['open']});m()}}
 // ---- versión 3: viaje en vivo por la nebulosa (WebGL), saltos al hiperespacio, cabina y botones magnéticos ----
 const jump=()=>{if(still)return;FX.jump=performance.now();document.dispatchEvent(new Event('hm:jump'))};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(a&&!a.hasAttribute('data-open')&&a.getAttribute('href').length>1)jump()});
@@ -965,7 +987,7 @@ document.addEventListener('animationend',e=>{if(e.animationName==='warpin')e.tar
 // nebulosa viva: atraviesas nubes de gas que cambian de color al bajar la página; al final el agujero negro curva la luz
 {
   const cv=document.createElement('canvas');
-  let gl=null;try{gl=!still&&cv.getContext&&cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'})}catch(e){}
+  let gl=null;try{gl=!still&&fine&&cv.getContext&&cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'})}catch(e){}
   if(gl){
     const hp=gl.getShaderPrecisionFormat&&gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT),prec=hp&&hp.precision>0?'highp':'mediump',L=fine?4:3,O=fine?5:4;
     const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
@@ -1000,7 +1022,7 @@ gl_FragColor=vec4(vec3(.016,.012,.043)+col,1.);}`;
       cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cv.remove();document.documentElement.classList.remove('gl')});
       const frame=t=>{
         if(lost)return;requestAnimationFrame(frame);
-        if(document.hidden){last=0;return}
+        if(off()){last=0;return}
         if(!fine&&last&&t-last<30)return;
         const dt=last?Math.min(.05,(t-last)/1000):.016;
         if(last&&dt>.045){if(++slow>45&&S>.26){S*=.75;size();slow=0}}else if(slow)slow--;
