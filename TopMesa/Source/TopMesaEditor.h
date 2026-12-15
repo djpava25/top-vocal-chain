@@ -16,7 +16,7 @@ public:
                            float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
                            juce::Slider& slider) override
     {
-        auto bounds = juce::Rectangle<float> (x, y, width, height).reduced (4.0f);
+        auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (4.0f);
         auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) / 2.0f;
         auto centre = bounds.getCentre();
 
@@ -84,6 +84,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto bounds = getLocalBounds().toFloat();
+        auto labelArea = bounds.removeFromBottom (14.0f);
 
         // Riel oscuro
         g.setColour (juce::Colour (0xff101114));
@@ -101,6 +102,11 @@ public:
 
         g.setColour (barColour);
         g.fillRect (bounds.getX(), y, bounds.getWidth(), bounds.getBottom() - y);
+
+        // Etiqueta
+        g.setColour (juce::Colour (0xff9a9ca3));
+        g.setFont (juce::Font (juce::FontOptions (11.0f)));
+        g.drawText (labelText, labelArea.toNearestInt(), juce::Justification::centred);
     }
 
     void updateSmoothing()
@@ -111,7 +117,7 @@ public:
 
     void resized() override
     {
-        // La etiqueta se dibuja en su propia franja abajo (manejada por el padre)
+        // La etiqueta se dibuja en paint()
     }
 
 private:

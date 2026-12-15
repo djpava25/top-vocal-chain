@@ -224,14 +224,8 @@ void TopMesaEditor::resized()
     auto meters = area.removeFromRight (84);
     area.removeFromRight (14); // gap
     
-    // Etiquetas de medidores en franja inferior propia (14 px)
-    auto inMeterBounds = meters.removeFromLeft (meters.getWidth() / 2);
-    auto inLabelArea = inMeterBounds.removeFromBottom (14);
-    inMeter.setBounds (inMeterBounds.reduced (4, 0));
-    
-    auto outMeterBounds = meters;
-    auto outLabelArea = outMeterBounds.removeFromBottom (14);
-    outMeter.setBounds (outMeterBounds.reduced (4, 0));
+    inMeter.setBounds (meters.removeFromLeft (meters.getWidth() / 2).reduced (4, 0));
+    outMeter.setBounds (meters.reduced (4, 0));
 
     // Cinco columnas iguales
     const int w = area.getWidth() / 5;
