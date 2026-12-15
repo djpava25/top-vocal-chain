@@ -1,0 +1,18 @@
+# Top Capsula: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Capsula
+
+on:
+  push:
+    branches: [ main, topcapsula ]
+    paths:
+      - 'TopCapsula/**'
+      - 'tests/TopCapsulaTest.cpp'
+      - '.github/workflows/topcapsula.yml'
+  workflow_dispatch:
+
+jobs:
+  topcapsula:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopCapsula
+      product: Top Capsula
