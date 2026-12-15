@@ -5,7 +5,8 @@ Claude dirige y Nemotron 3 Ultra (la IA gratis de NVIDIA) escribe el código.
 1. **Claude** escribe el plan de un plugin en una rama `nemotron/<Plugin>` (archivo `builder/planes/<Plugin>/plan.md`), dividido en pasos pequeños.
 2. **Tú** corres este programa en tu PC. Le pasa cada paso a Nemotron con tu clave, guarda los archivos que escribe y los sube a GitHub.
 3. **GitHub** compila el plugin solo (workflow "Nemotron (Plugin Builder)") cuando ya están todos los archivos.
-4. **Claude** revisa la compilación y el código, y si algo falla agrega pasos de arreglo al plan. Vuelves a correr el programa.
+4. **Nemotron se corrige solo:** el programa espera la compilación. Si falla, le pasa a Nemotron los errores del compilador y de las pruebas, y Nemotron arregla su código (hasta 3 intentos). Cuando un arreglo funciona, anota la lección para no repetir ese error.
+5. **Claude** revisa el resultado solo si Nemotron no pudo arreglarlo, o cuando tú quieras.
 
 ## Instalar (una sola vez)
 
@@ -38,11 +39,31 @@ Opciones (desde una terminal en la carpeta del repositorio):
 | `py builder\analoghm_builder.py --plan TopTrim --repetir 2` | Vuelve a hacer el paso 2 |
 | `py builder\analoghm_builder.py --clave` | Cambia tu clave o pasa a OpenRouter |
 | `py builder\analoghm_builder.py --sin-subir` | Hace todo pero no sube a GitHub |
+| `py builder\analoghm_builder.py --plan TopTrim --arreglar` | Espera la última compilación de ese plan y, si falla, Nemotron se corrige solo |
+| `py builder\analoghm_builder.py --intentos 5` | Cuántas veces Nemotron intenta corregirse solo (de 0 a 5; 0 = nunca). Normal: 3 |
 | `py builder\analoghm_builder.py --vigilar` | Se queda esperando: cada vez que Claude sube un plan o una correccion, se la pasa a Nemotron y sube el codigo solo (Ctrl+C para salir) |
 
 ## Modo vigilar
 
 Abre `builder\Vigilar Builder.cmd` (doble clic) y deja la ventana abierta con la PC encendida. Revisa GitHub cada minuto. Asi Claude dirige a Nemotron sin que tengas que correr comandos. Tu clave sigue solo en tu PC.
+
+## Se corrige solo (versión 1.3)
+
+Después de subir los pasos, el programa se queda esperando la compilación de GitHub (revisa cada minuto; suele tardar de 10 a 20 minutos). No hace falta tu clave de GitHub: lee el resultado desde la parte pública de GitHub.
+
+- **Si compila y pasan las pruebas:** te avisa y termina.
+- **Si falla:** el flujo de GitHub junta los errores del compilador (Windows y macOS) y las pruebas que dicen FALLO en el trabajo **"Errores para Nemotron"**. El programa se los pasa a Nemotron con el código actual, y Nemotron cambia solo lo necesario. Lo sube y vuelve a esperar. Hasta 3 intentos.
+- **Si Claude sube algo a la rama mientras tanto,** el programa se detiene para hacer primero lo de Claude.
+- Cada intento queda en `builder/planes/<Plugin>/respuestas/arreglo-N-....md`.
+
+## Cuaderno de lecciones
+
+Cuando un arreglo automático funciona, Nemotron escribe de 1 a 3 lecciones cortas y concretas (qué función de JUCE o de C++ usó mal y cómo se hace bien). Se guardan en dos lugares:
+
+- `builder/lecciones.md` en la rama del plugin, para que Claude las vea y pase las buenas a `builder/reglas.md`.
+- En tu PC (`%APPDATA%\AnalogHM\PluginBuilder\lecciones.md`), así sirven en todos los plugins siguientes aunque estén en otra rama.
+
+El Builder le manda a Nemotron las reglas, el método **y sus lecciones** en cada paso y en cada arreglo, y el Chat también las usa. Esto no cambia el modelo de NVIDIA (eso no se puede): es como un cuaderno que Nemotron relee antes de trabajar.
 
 ## Formato del plan (lo escribe Claude)
 
@@ -88,7 +109,7 @@ Lo que el programa manda a Nemotron (el plan y el código) lo recibe NVIDIA, que
 
 ## Chat con Nemotron
 
-Para conversar con Nemotron en una página con el estilo de la app de Claude en el teléfono (fondo negro, burbujas). Nemotron tiene como contexto las reglas, el método y el ejemplo de Top Mesa del Builder, así que sabe cómo trabaja AnalogHM.
+Para conversar con Nemotron en una página con el estilo de la app de Claude en el teléfono (fondo negro, burbujas). Nemotron tiene como contexto las reglas, el método, el ejemplo de Top Mesa y sus lecciones aprendidas del Builder, así que sabe cómo trabaja AnalogHM.
 
 - **Solo en la PC:** doble clic en `builder\Chat Nemotron.cmd`. Se abre el navegador en `http://127.0.0.1:8765`.
 - **En la PC y el teléfono:** doble clic en `builder\Chat Nemotron (PC y telefono).cmd`. La ventana muestra una dirección (por ejemplo `http://192.168.1.20:8765`) y un código de 6 letras. En el teléfono, conectado al **mismo wifi de la casa**, abre esa dirección en Safari o Chrome y escribe el código (solo la primera vez). Para tenerlo como app: Compartir → "Agregar a pantalla de inicio".
