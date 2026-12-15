@@ -35,7 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 PROVEEDORES = {
     "nvidia": {
@@ -312,6 +312,9 @@ def leer_archivo(raiz, rel, limite=120000):
 
 def armar_mensajes(raiz, general, paso):
     reglas = leer_archivo(raiz, "builder/reglas.md") or ""
+    metodo = leer_archivo(raiz, "builder/metodo.md")
+    if metodo:
+        reglas = reglas.rstrip() + "\n\n" + metodo
     partes = ["# Proyecto\n" + general, "# Paso %d: %s\n" % (paso.numero, paso.titulo) + "\n".join(paso.texto).strip()]
     for rel in paso.leer:
         txt = leer_archivo(raiz, rel)

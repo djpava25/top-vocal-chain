@@ -67,6 +67,20 @@ Instrucciones del paso.
 - Las reglas que Nemotron sigue siempre están en `builder/reglas.md`.
 - `builder/reglas.md` también tiene los errores que Nemotron ya cometió, para que no los repita. Claude los actualiza después de cada plugin.
 - `builder/ejemplos/` tiene código ya revisado que Claude pone en la línea `leer:` de los planes nuevos como referencia.
+- `builder/metodo.md` es el método de trabajo de Claude (de la idea a la compilación y las pruebas). El Builder se lo manda a Nemotron en cada paso, junto con las reglas.
+- Pruebas de audio: el último paso de cada plan pide `tests/<Plugin>Test.cpp` (como `builder/ejemplos/TopMesa/TopMesaTest.cpp`). Si el `nemotron-plugin.cmake` define el objetivo `<Plugin>Test` con `TVC_BUILD_TESTS`, GitHub las corre y muestra el resultado en el resumen de la compilación.
+
+Bloque que Claude agrega al final de `<Plugin>/nemotron-plugin.cmake` para las pruebas:
+
+```
+if(TVC_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/<Plugin>Test.cpp")
+    juce_add_console_app(<Plugin>Test PRODUCT_NAME "<Plugin>Test")
+    target_sources(<Plugin>Test PRIVATE tests/<Plugin>Test.cpp <Plugin>/Source/<Plugin>Processor.cpp <Plugin>/Source/<Plugin>Editor.cpp)
+    target_include_directories(<Plugin>Test PRIVATE <Plugin>/Source)
+    target_compile_definitions(<Plugin>Test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="<Producto>")
+    target_link_libraries(<Plugin>Test PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+endif()
+```
 
 ## Privacidad
 

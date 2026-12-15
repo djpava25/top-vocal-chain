@@ -15,6 +15,7 @@ jobs:
       target: ${{ steps.p.outputs.target }}
       product: ${{ steps.p.outputs.product }}
       ready: ${{ steps.p.outputs.ready }}
+      tests: ${{ steps.p.outputs.tests }}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -38,6 +39,7 @@ jobs:
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "product=$product" >> "$GITHUB_OUTPUT"
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          if [ -f "tests/${target}Test.cpp" ]; then echo "tests=true" >> "$GITHUB_OUTPUT"; else echo "tests=false" >> "$GITHUB_OUTPUT"; fi
 
   build:
     needs: prep
@@ -46,3 +48,35 @@ jobs:
     with:
       target: ${{ needs.prep.outputs.target }}
       product: ${{ needs.prep.outputs.product }}
+
+  # Pruebas de audio: si existe tests/<Target>Test.cpp, la compila y la corre (Windows).
+  # El archivo <Target>/nemotron-plugin.cmake define el objetivo <Target>Test cuando TVC_BUILD_TESTS=ON.
+  pruebas:
+    needs: prep
+    if: needs.prep.outputs.ready == 'true' && needs.prep.outputs.tests == 'true'
+    name: Pruebas de audio
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-${{ runner.os }}
+      - name: Configurar
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTVC_BUILD_TESTS=ON
+      - name: Compilar las pruebas
+        shell: bash
+        run: cmake --build build --config Release --parallel 4 --target "${{ needs.prep.outputs.target }}Test"
+      - name: Correr las pruebas
+        shell: bash
+        run: |
+          exe=$(find build -name "${{ needs.prep.outputs.target }}Test.exe" | head -1)
+          set +e
+          "$exe" | tee pruebas.txt
+          rc=${PIPESTATUS[0]}
+          set -e
+          { echo '### Pruebas de audio'; echo '```'; cat pruebas.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Falla si el programa falla o se cae (codigo distinto de 0) o si alguna prueba dice FALLO
+          if [ "$rc" -ne 0 ] || grep -q FALLO pruebas.txt; then echo "Hay pruebas que fallan"; exit 1; fi
