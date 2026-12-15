@@ -88,7 +88,7 @@ Lo que el programa manda a Nemotron (el plan y el código) lo recibe NVIDIA, que
 
 ## Chat con Nemotron
 
-Para conversar con Nemotron en una página con el estilo de la app de Claude en el teléfono (fondo negro, burbujas).
+Para conversar con Nemotron en una página con el estilo de la app de Claude en el teléfono (fondo negro, burbujas). Nemotron tiene como contexto las reglas, el método y el ejemplo de Top Mesa del Builder, así que sabe cómo trabaja AnalogHM.
 
 - **Solo en la PC:** doble clic en `builder\Chat Nemotron.cmd`. Se abre el navegador en `http://127.0.0.1:8765`.
 - **En la PC y el teléfono:** doble clic en `builder\Chat Nemotron (PC y telefono).cmd`. La ventana muestra una dirección (por ejemplo `http://192.168.1.20:8765`) y un código de 6 letras. En el teléfono, conectado al **mismo wifi de la casa**, abre esa dirección en Safari o Chrome y escribe el código (solo la primera vez). Para tenerlo como app: Compartir → "Agregar a pantalla de inicio".

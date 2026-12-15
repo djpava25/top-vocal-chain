@@ -35,7 +35,27 @@ SISTEMA = (
     "Si escribes codigo, ponlo en bloques ``` con el lenguaje. Si no sabes algo, dilo."
 )
 
+
+
+def contexto_del_builder():
+    """Reglas, metodo y el ejemplo revisado de Top Mesa: lo que Nemotron sabe de como trabaja AnalogHM."""
+    aqui = os.path.dirname(os.path.abspath(__file__))
+    partes = []
+    for titulo, rel in (("Reglas de AnalogHM", "reglas.md"), ("Metodo de trabajo", "metodo.md"),
+                        ("Ejemplo revisado: TopMesaProcessor.h", "ejemplos/TopMesa/TopMesaProcessor.h"),
+                        ("Ejemplo revisado: TopMesaProcessor.cpp", "ejemplos/TopMesa/TopMesaProcessor.cpp")):
+        ruta = os.path.join(aqui, *rel.split("/"))
+        if os.path.exists(ruta):
+            with open(ruta, encoding="utf-8", errors="replace") as f:
+                partes.append("## %s\n%s" % (titulo, f.read()))
+    if not partes:
+        return ""
+    return ("\n\nContexto del Plugin Builder (es lo que sigues cuando programas plugins para AnalogHM; "
+            "usalo cuando Juan te pregunte de plugins, no lo recites):\n\n" + "\n\n".join(partes))
+
+
 CFG, CLAVE = None, None
+CONTEXTO = ""
 CODIGO = None          # codigo de acceso para el modo wifi
 SOLO_LOCAL = True
 
@@ -68,7 +88,7 @@ def hablar_con_nemotron(mensajes, enviar):
     url = os.environ.get("ANALOGHM_BUILDER_URL") or CFG.get("url") or p["url"]
     cuerpo = {
         "model": CFG.get("modelo") or p["modelo"],
-        "messages": [{"role": "system", "content": SISTEMA}] + mensajes,
+        "messages": [{"role": "system", "content": SISTEMA + CONTEXTO}] + mensajes,
         "temperature": 0.6,
         "top_p": 0.95,
         "max_tokens": 8192,
@@ -207,7 +227,7 @@ class Manejador(http.server.BaseHTTPRequestHandler):
 
 
 def main():
-    global CFG, CLAVE, CODIGO, SOLO_LOCAL
+    global CFG, CLAVE, CODIGO, SOLO_LOCAL, CONTEXTO
     ap = argparse.ArgumentParser(description="Chat con Nemotron (AnalogHM)")
     ap.add_argument("--wifi", action="store_true", help="permite abrirlo desde el telefono en el wifi de la casa")
     ap.add_argument("--puerto", type=int, default=PUERTO)
@@ -224,6 +244,7 @@ def main():
         print("    py builder\\analoghm_builder.py --clave")
         return 1
 
+    CONTEXTO = contexto_del_builder()
     direccion = "127.0.0.1"
     if args.wifi:
         ip = ip_de_la_casa()
