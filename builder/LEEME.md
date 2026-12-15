@@ -85,3 +85,14 @@ endif()
 ## Privacidad
 
 Lo que el programa manda a Nemotron (el plan y el código) lo recibe NVIDIA, que puede guardarlo para mejorar sus productos. No pongas contraseñas ni datos privados en los planes.
+
+## Chat con Nemotron
+
+Para conversar con Nemotron en una página con el estilo de la app de Claude en el teléfono (fondo negro, burbujas).
+
+- **Solo en la PC:** doble clic en `builder\Chat Nemotron.cmd`. Se abre el navegador en `http://127.0.0.1:8765`.
+- **En la PC y el teléfono:** doble clic en `builder\Chat Nemotron (PC y telefono).cmd`. La ventana muestra una dirección (por ejemplo `http://192.168.1.20:8765`) y un código de 6 letras. En el teléfono, conectado al **mismo wifi de la casa**, abre esa dirección en Safari o Chrome y escribe el código (solo la primera vez). Para tenerlo como app: Compartir → "Agregar a pantalla de inicio".
+- La primera vez Windows pregunta por el Firewall: marca **solo "Redes privadas"**, nunca "Redes públicas".
+- Deja la ventana abierta mientras usas el chat; al cerrarla, el chat se apaga.
+
+Seguridad: usa la clave que ya guardó el Builder, pero la clave nunca sale de la PC (ni a la página ni al teléfono). El chat solo responde a equipos de la red de la casa con el código, y no abre nada hacia internet: fuera de tu casa no funciona. La conversación se guarda solo en el navegador de cada equipo; el botón "Nuevo" la borra.
