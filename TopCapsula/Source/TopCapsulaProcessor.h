@@ -38,7 +38,7 @@ private:
     cap::Designer designer;
     std::array<cap::PartConv, 2> conv;
     std::vector<float> ir;
-    cap::Settings applied; bool pending = true;
+    cap::Settings applied; bool pending = true; int sinceDesign = 0;
     std::array<std::vector<float>, 2> dry; int dryPos = 0;
     float power = 1.0f, powerStep = 0.0f, lvOut = 0.0f, lvIn = 0.0f, decay = 0.0f;
     int program = 0;

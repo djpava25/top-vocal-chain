@@ -89,12 +89,12 @@ static void drawSilk (Graphics& g)
     textAt (g, U ("Los nombres de los modelos son marcas de sus due\xc3\xb1os; solo indican a qu\xc3\xa9 sonido se parece."), 539, 380, sans (7.6f, false), Justification::centred, 420);
     // cantidad: 0 a 200 %
     scaleTicks (g, cAmt, rAmt + 9.0f, 21, 4.0f, 8.0f, 5);
-    const String lab[] { "0", "50", "NORM", "150", U ("M\xc3\x81X") };
-    for (int i = 0; i < 5; ++i)
+    const String lab[] { "MIN", "NORM", U ("M\xc3\x81X") };
+    for (int i = 0; i < 3; ++i)
     {
-        const float a = a0 + (a1 - a0) * (float) i / 4.0f;
-        const Pt p = polar (cAmt, rAmt + 27.0f, a);
-        textAt (g, lab[i], p.x, p.y + 3.0f, sans (i == 2 ? 10.5f : 9.5f, true));
+        const float a = a0 + (a1 - a0) * (float) i / 2.0f;
+        const Pt p = polar (cAmt, rAmt + 28.0f, a);
+        textAt (g, lab[i], p.x, p.y + 3.0f, sans (10.5f, true));
     }
     // perillas chicas
     scaleTicks (g, cProx, rSmall + 5.0f, 11, 3.0f, 5.0f, 5);
@@ -519,7 +519,7 @@ public:
         const int teeth[] { 40, 28, 48, 28, 28, 28 };
         const char* tips[] { "Tu micr\xc3\xb3" "fono: el modelo con el que grabaste. Top C\xc3\xa1psula le quita su color antes de poner el del micr\xc3\xb3" "fono cl\xc3\xa1sico. Tambi\xc3\xa9n puedes hacer clic en la pantalla de arriba para elegirlo de una lista.",
                              "Correcci\xc3\xb3n: cu\xc3\xa1nto se quita del color de tu micr\xc3\xb3" "fono (100 % = todo).",
-                             "Cantidad: cu\xc3\xa1nto color del micr\xc3\xb3" "fono cl\xc3\xa1sico se pone. NORM = como el original, M\xc3\x81X = el doble, 0 = nada. Doble clic = NORM.",
+                             "Cantidad: cu\xc3\xa1nto color del micr\xc3\xb3" "fono cl\xc3\xa1sico se pone. MIN = poco, NORM = como el original, M\xc3\x81X = exagerado. Doble clic = NORM.",
                              "Proximidad: graves de cuando cantas cerca del micr\xc3\xb3" "fono (hasta +6 dB).",
                              "Corte de graves: el filtro del micr\xc3\xb3" "fono (apagado, 40, 80 o 120 Hz).",
                              "Salida: volumen final (-12 a +12 dB)." };
@@ -764,7 +764,8 @@ public:
         const auto s = proc.settings();
         lcd (g, srcLcd, upper (U (cap::sourceName (s.src))), 14.0f);
         lcd (g, descLcd, U (cap::profileText (s.mic)) + "  (" + U (cap::profileStyle (s.mic)) + ")", 12.5f);
-        lcd (g, amtLcd, String (roundToInt (s.amt)) + " %", 15.0f);
+        const int am = roundToInt (s.amt);
+        lcd (g, amtLcd, am == 0 ? String ("MIN") : am == 100 ? String ("NORM") : am == 200 ? U ("M\xc3\x81X") : String (am) + " %", 15.0f);
         lcd (g, presetLcd, proc.getProgramName (proc.getCurrentProgram()), 13.0f);
         g.setColour (Colour (0xffffc46b).withAlpha (param ("power") > 0.5f ? 0.8f : 0.2f));
         Path l, r;

@@ -72,11 +72,14 @@ void TopCapsulaProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer&)
     for (int c = nch; c < buf.getNumChannels(); ++c) buf.clear (c, 0, n);
     if (nch == 0) return;
 
-    // curva nueva: se disena aqui (es rapido y no reserva memoria) y entra con un fundido de un bloque
+    // curva nueva: se disena aqui (unos 2 ms, sin reservar memoria) y entra con un fundido de un bloque
     const auto s = settings();
     if (s != applied) { applied = s; pending = true; }
-    if (pending && ! conv[0].busy() && ! conv[1].busy())
+    sinceDesign += n;
+    const bool canDesign = isNonRealtime() || sinceDesign >= (int) (0.03 * sampleRate.load());   // en vivo, como mucho cada 30 ms
+    if (pending && canDesign && ! conv[0].busy() && ! conv[1].busy())
     {
+        sinceDesign = 0;
         designer.design (applied, sampleRate.load(), ir.data());
         for (auto& c : conv) c.setIR (ir.data(), false);
         pending = false;

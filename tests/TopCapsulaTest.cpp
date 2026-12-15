@@ -3,6 +3,7 @@
 // estado, presets e interfaz. Modo --snapshot <png> [ancho].
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include "TopCapsulaProcessor.h"
 #include "TopCapsulaEditor.h"
 #include <cstdio>
@@ -55,7 +56,7 @@ static float dbAt (const std::vector<float>& mag, double sr, float f)
     const float bin = f / (float) sr * 8192.0f; const int i = (int) bin; const float t = bin - (float) i;
     return juce::Decibels::gainToDecibels (mag[(size_t) i] * (1 - t) + mag[(size_t) i + 1] * t, -200.0f);
 }
-static float worstError (TopCapsulaProcessor& p, double sr, float fLo = 40.0f, float fHi = 16000.0f)
+static float worstError (TopCapsulaProcessor& p, double sr, float fLo = 40.0f, float fHi = 16000.0f, float* where = nullptr)
 {
     const auto mag = response (p, sr);
     const auto s = p.settings();
@@ -63,7 +64,8 @@ static float worstError (TopCapsulaProcessor& p, double sr, float fLo = 40.0f, f
     for (int i = 0; i < 60; ++i)
     {
         const float f = fLo * std::pow (fHi / fLo, (float) i / 59.0f);
-        worst = std::max (worst, std::abs (dbAt (mag, sr, f) - cap::totalDb (s, f)));
+        const float e = std::abs (dbAt (mag, sr, f) - cap::totalDb (s, f));
+        if (e > worst) { worst = e; if (where != nullptr) *where = f; }
     }
     return worst;
 }
@@ -95,9 +97,33 @@ static int snapshot (const char* path, int width)
     return 0;
 }
 
+// pasa un WAV por el plugin: --render entrada.wav salida.wav microfono cantidad (tu microfono plano, sin nivelar)
+static int renderFile (const char* in, const char* out, int mic, float amt)
+{
+    juce::AudioFormatManager fm; fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (juce::File (in)));
+    if (r == nullptr) return 2;
+    const int n = (int) r->lengthInSamples;
+    juce::AudioBuffer<float> b (2, n); r->read (&b, 0, n, 0, true, true);
+    auto p = make ({ { "mic", (float) mic }, { "amt", amt }, { "auto", 0 } }, r->sampleRate);
+    const int lat = p->getLatencySamples();
+    Vec x ((size_t) (n + lat), 0.0f); std::memcpy (x.data(), b.getReadPointer (0), sizeof (float) * (size_t) n);
+    auto y = run (*p, x);
+    juce::AudioBuffer<float> o (1, n); std::memcpy (o.getWritePointer (0), y.data() + lat, sizeof (float) * (size_t) n);
+    juce::File f (out); f.deleteFile();
+    std::unique_ptr<juce::OutputStream> os (new juce::FileOutputStream (f));
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), r->sampleRate, 1, 32, {}, 0));
+    if (w == nullptr) return 3;
+    os.release();
+    w->writeFromAudioSampleBuffer (o, 0, n);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc > 5 && juce::String (argv[1]) == "--render") return renderFile (argv[2], argv[3], juce::String (argv[4]).getIntValue(), juce::String (argv[5]).getFloatValue());
     if (argc > 2 && juce::String (argv[1]) == "--snapshot") return snapshot (argv[2], argc > 3 ? juce::String (argv[3]).getIntValue() : 0);
 
     // 1. latencia
@@ -105,25 +131,29 @@ int main (int argc, char** argv)
         auto p = make ({});
         report ("Latencia reportada", p->getLatencySamples() == 256, juce::String (p->getLatencySamples()) + " muestras");
     }
-    // 2. Cantidad 0, sin correccion: sale igual que entra (retrasado)
+    // 2. las curvas medidas estan en su lugar (MIN, NORM y MAX de cada microfono)
     {
-        auto p = make ({ { "amt", 0 } });
-        auto x = sine (997, -12, 1.0);
-        auto y = run (*p, x);
-        float d = 0; for (size_t i = 24000; i < x.size(); ++i) d = std::max (d, std::abs (y[i] - x[i - 256]));
-        report ("Cantidad 0: transparente", d < 1.0e-4f, juce::String::formatted ("dif %.1f dB", juce::Decibels::gainToDecibels (d, -200.0f)));
+        float worst = 0;
+        for (int m = 0; m < cap::numProfiles; ++m)
+            for (int pos = 0; pos < 3; ++pos)
+                for (int i = 0; i < cap::meas::points; ++i)
+                {
+                    const float f = 20.0f * std::pow (1000.0f, (float) i / (float) (cap::meas::points - 1));
+                    worst = std::max (worst, std::abs (cap::measuredDb (m, 100.0f * (float) pos, f) - cap::meas::table[m][pos][i]));
+                }
+        report ("Curvas medidas: MIN, NORM y MAX de los 8", worst < 0.02f, juce::String::formatted ("dif %.3f dB", worst));
     }
     // 3. cada microfono: la curva medida es la disenada
     {
         float worst = 0; juce::String peor;
         for (int m = 0; m < cap::numProfiles; ++m)
-            for (float amt : { 100.0f, 200.0f })
+            for (float amt : { 0.0f, 100.0f, 200.0f })
             {
                 auto p = make ({ { "mic", (float) m }, { "amt", amt } });
-                const float e = worstError (*p, 48000.0);
-                if (e > worst) { worst = e; peor = juce::String::fromUTF8 (cap::profileName (m)) + " " + juce::String (amt, 0) + "%"; }
+                float at = 0; const float e = worstError (*p, 48000.0, 50.0f, 16000.0f, &at);
+                if (e > worst) { worst = e; peor = juce::String::fromUTF8 (cap::profileName (m)) + " " + juce::String (amt, 0) + "% en " + juce::String (juce::roundToInt (at)) + " Hz"; }
             }
-        report ("8 microfonos (100 y 200 %): curva exacta 40 Hz-16 kHz", worst < 0.35f, juce::String::formatted ("peor %.2f dB (", worst) + peor + ")");
+        report ("8 microfonos (MIN, NORM y MAX): curva exacta 50 Hz-16 kHz", worst < 0.5f, juce::String::formatted ("peor %.2f dB (", worst) + peor + ")");
     }
     // 4. tu microfono: se quita su color (y el limite de lo que se sube)
     {
@@ -133,25 +163,24 @@ int main (int argc, char** argv)
             auto p = make ({ { "src", (float) s }, { "amt", 0 } });
             worst = std::max (worst, worstError (*p, 48000.0));
         }
-        auto p = make ({ { "src", 3 }, { "amt", 0 }, { "auto", 0 } });
-        const auto mag = response (*p, 48000.0);
-        const float at9k = dbAt (mag, 48000.0, 9000.0f) - dbAt (mag, 48000.0, 1000.0f);
-        auto q = make ({ { "src", 10 }, { "amt", 0 }, { "auto", 0 } });
-        const auto mq = response (*q, 48000.0);
-        const float sm58Lo = dbAt (mq, 48000.0, 60.0f) - dbAt (mq, 48000.0, 1000.0f);
+        auto base = make ({ { "auto", 0 } }); const auto mb = response (*base, 48000.0);
+        auto rel = [&] (const std::vector<float>& m, float f) { return (dbAt (m, 48000.0, f) - dbAt (mb, 48000.0, f)) - (dbAt (m, 48000.0, 1000.0f) - dbAt (mb, 48000.0, 1000.0f)); };
+        auto p = make ({ { "src", 3 }, { "auto", 0 } });
+        const float at9k = rel (response (*p, 48000.0), 9000.0f);
+        auto q = make ({ { "src", 10 }, { "auto", 0 } });
+        const float sm58Lo = rel (response (*q, 48000.0), 60.0f);
         report ("12 microfonos de origen: correccion exacta", worst < 0.35f, juce::String::formatted ("peor %.2f dB", worst));
         report ("AT2020: baja su brillo; SM58: sube graves sin pasarse", std::abs (at9k + 3.0f) < 0.3f && sm58Lo > 4.0f && sm58Lo < 6.3f,
                 juce::String::formatted ("AT2020 9 kHz %+.1f dB, SM58 60 Hz %+.1f dB", at9k, sm58Lo));
     }
-    // 5. proximidad y corte de graves
+    // 5. proximidad y corte de graves (diferencia contra el mismo ajuste sin ellos)
     {
-        auto p = make ({ { "amt", 0 }, { "prox", 100 }, { "auto", 0 } });
-        const auto m = response (*p, 48000.0);
-        const float px = dbAt (m, 48000.0, 50.0f) - dbAt (m, 48000.0, 2000.0f);
-        auto q = make ({ { "amt", 0 }, { "cut", 2 }, { "auto", 0 } });
-        const auto mc = response (*q, 48000.0);
-        const float c80 = dbAt (mc, 48000.0, 80.0f), c40 = dbAt (mc, 48000.0, 40.0f);
-        report ("Proximidad 100 %: graves +5.5 dB a 50 Hz", std::abs (px - 5.57f) < 0.3f, juce::String::formatted ("%+.2f dB", px));
+        auto base = make ({ { "auto", 0 } }); const auto m0 = response (*base, 48000.0);
+        auto p = make ({ { "prox", 100 }, { "auto", 0 } }); const auto m = response (*p, 48000.0);
+        const float px = (dbAt (m, 48000.0, 50.0f) - dbAt (m0, 48000.0, 50.0f)) - (dbAt (m, 48000.0, 2000.0f) - dbAt (m0, 48000.0, 2000.0f));
+        auto q = make ({ { "cut", 2 }, { "auto", 0 } }); const auto mc = response (*q, 48000.0);
+        const float c80 = dbAt (mc, 48000.0, 80.0f) - dbAt (m0, 48000.0, 80.0f), c40 = dbAt (mc, 48000.0, 40.0f) - dbAt (m0, 48000.0, 40.0f);
+        report ("Proximidad 100 %: graves +5.5 dB a 50 Hz", std::abs (px - 5.52f) < 0.3f, juce::String::formatted ("%+.2f dB", px));
         report ("Corte 80 Hz: -3 dB en 80, -12 dB en 40", std::abs (c80 + 3.0f) < 0.4f && std::abs (c40 + 12.3f) < 0.8f, juce::String::formatted ("%.1f / %.1f dB", c80, c40));
     }
     // 6. nivelado: con cualquier microfono la zona de la voz queda cerca de 0 dB

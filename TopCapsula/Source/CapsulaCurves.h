@@ -1,10 +1,10 @@
 #pragma once
 #include <cmath>
 #include <algorithm>
+#include "CapsulaMeasured.h"
 
-// Curvas de respuesta de Top Capsula (dB contra frecuencia, a 30 cm en cardioide).
-//  - Microfonos (lo que se pone): el color de cada microfono clasico respecto de uno plano.
-//    Valores iniciales de caracter; se reemplazan por los medidos con la referencia que eligio el usuario.
+// Curvas de respuesta de Top Capsula (dB contra frecuencia).
+//  - Microfonos (lo que se pone): medidos de la referencia que eligio el usuario en MIN, NORM y MAX.
 //  - Tu microfono (lo que se quita): respuesta aproximada de cada modelo segun las graficas publicadas
 //    por cada fabricante. La correccion es suave y limitada (no inventa lo que el microfono no capto).
 namespace cap
@@ -28,32 +28,24 @@ inline float at (const Curve& c, float f)
 }
 
 //==============================================================================
-// Los 8 microfonos que se pueden poner
-namespace prof
-{
-    constexpr Pt terciopelo[] { { 20, -1.0f }, { 60, 0.5f }, { 130, 1.6f }, { 260, 1.2f }, { 600, 0.2f }, { 1500, 0.0f }, { 3000, -0.8f },
-                                { 5000, -0.4f }, { 8000, 1.2f }, { 11000, 1.4f }, { 14000, 0.2f }, { 17000, -1.8f }, { 20000, -3.5f } };
-    constexpr Pt estudio[]    { { 20, -2.5f }, { 45, -0.8f }, { 100, 0.0f }, { 1000, 0.0f }, { 3000, 0.4f }, { 5500, 1.2f }, { 8000, 2.4f },
-                                { 10500, 2.8f }, { 13000, 1.8f }, { 16000, 0.0f }, { 20000, -3.0f } };
-    constexpr Pt calido[]     { { 20, -1.5f }, { 60, 0.2f }, { 160, 1.0f }, { 320, 1.0f }, { 800, 0.5f }, { 1600, 0.3f }, { 3500, 0.2f },
-                                { 6500, 1.4f }, { 9500, 1.6f }, { 12500, 0.4f }, { 16000, -1.5f }, { 20000, -4.0f } };
-    constexpr Pt gigante[]    { { 20, -0.5f }, { 70, 1.2f }, { 140, 2.4f }, { 260, 2.0f }, { 550, 0.8f }, { 1200, 0.0f }, { 2500, 0.4f },
-                                { 4200, 1.2f }, { 7000, 0.4f }, { 11000, -0.8f }, { 15000, -2.8f }, { 20000, -5.5f } };
-    constexpr Pt golpe[]      { { 20, -4.0f }, { 40, -1.0f }, { 90, 1.0f }, { 180, 0.6f }, { 500, -0.4f }, { 1200, 0.0f }, { 3000, 1.2f },
-                                { 5000, 2.0f }, { 7500, 1.0f }, { 11000, -0.5f }, { 14000, -2.0f }, { 20000, -5.0f } };
-    constexpr Pt seda[]       { { 20, -1.0f }, { 70, 0.5f }, { 200, 0.4f }, { 800, 0.0f }, { 2200, -0.4f }, { 4000, -1.0f }, { 6500, 0.6f },
-                                { 9500, 2.6f }, { 13000, 3.2f }, { 16000, 2.0f }, { 20000, -0.5f } };
-    constexpr Pt brillo[]     { { 20, -2.0f }, { 60, -1.0f }, { 120, -0.8f }, { 300, -0.2f }, { 1000, 0.0f }, { 2500, 0.8f }, { 5000, 2.6f },
-                                { 7500, 3.0f }, { 10000, 2.0f }, { 12500, 2.2f }, { 16000, 0.5f }, { 20000, -2.5f } };
-    constexpr Pt aire[]       { { 20, -3.0f }, { 60, -1.5f }, { 150, -0.5f }, { 500, 0.0f }, { 1500, 0.2f }, { 3500, 1.0f }, { 5500, 2.0f },
-                                { 8500, 3.2f }, { 12000, 4.2f }, { 15000, 4.0f }, { 18000, 2.0f }, { 20000, 0.5f } };
-}
+// Los 8 microfonos que se pueden poner: curvas MEDIDAS de la referencia (MIN, NORM y MAX)
 constexpr int numProfiles = 8;
-inline const Curve& profile (int i)
+// curva en dB de un microfono para una cantidad de 0 (MIN) a 100 (NORM) a 200 (MAX).
+// Entre las medidas se interpola con la misma curva de la barra de la referencia (medida con P1 y P2).
+inline float measuredDb (int mic, float amt, float f)
 {
-    static const Curve c[] { mk (prof::terciopelo), mk (prof::estudio), mk (prof::calido), mk (prof::gigante),
-                             mk (prof::golpe), mk (prof::seda), mk (prof::brillo), mk (prof::aire) };
-    return c[std::clamp (i, 0, numProfiles - 1)];
+    mic = std::clamp (mic, 0, numProfiles - 1);
+    const float u = std::clamp (std::log (std::max (f, 20.0f) / 20.0f) / std::log (1000.0f), 0.0f, 1.0f) * (float) (meas::points - 1);
+    const int i = std::min ((int) u, meas::points - 2); const float t = u - (float) i;
+    auto val = [&] (int p) { return meas::table[mic][p][i] + (meas::table[mic][p][i + 1] - meas::table[mic][p][i]) * t; };
+    amt = std::clamp (amt, 0.0f, 200.0f);
+    if (amt <= 100.0f)
+    {
+        const float x = amt * 0.01f, a = (meas::fracLow - 0.25f) / 0.25f, w = a * x + (1.0f - a) * x * x;
+        return val (0) + w * (val (1) - val (0));
+    }
+    const float x = (amt - 100.0f) * 0.01f, a = (meas::fracHigh - 0.25f) / 0.25f, w = a * x + (1.0f - a) * x * x;
+    return val (1) + w * (val (2) - val (1));
 }
 inline const char* profileName (int i)
 {

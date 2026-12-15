@@ -7,7 +7,7 @@
 // Motor de Top Capsula
 //   1. Se arma una curva en dB: color del microfono elegido (x Cantidad) - color de tu microfono (x Correccion)
 //      + proximidad (graves por cercania) + corte de graves (paso alto de 12 dB/oct).
-//   2. Esa curva se convierte en un filtro FIR de fase minima de 2048 puntos (metodo del cepstrum): suena como
+//   2. Esa curva se convierte en un filtro FIR de fase minima de 4096 puntos (metodo del cepstrum): suena como
 //      un microfono de verdad (sin pre-eco) y sigue la curva con precision de una fraccion de dB.
 //   3. El FIR se aplica con convolucion por particiones (FFT de 512): 256 muestras de latencia, que el host
 //      compensa. Al cambiar algo, la curva nueva entra con un fundido de 256 muestras (sin clicks).
@@ -31,7 +31,7 @@ inline float cutHz (int i) { static const float c[] { 0.0f, 40.0f, 80.0f, 120.0f
 inline float curveDb (const Settings& s, float f)
 {
     f = std::clamp (f, 10.0f, 24000.0f);
-    float d = s.amt * 0.01f * at (profile (s.mic), f);
+    float d = measuredDb (s.mic, s.amt, f);
     d += s.corr * 0.01f * correction (s.src, f);
     d += s.prox * 0.01f * 6.0f / (1.0f + (f / 180.0f) * (f / 180.0f));
     if (s.cut > 0)
@@ -55,7 +55,7 @@ inline float totalDb (const Settings& s, float f) { return curveDb (s, f) + s.ou
 class Designer
 {
 public:
-    static constexpr int order = 12, N = 1 << order, irLen = 2048, fadeLen = 256;
+    static constexpr int order = 14, N = 1 << order, irLen = 4096, fadeLen = 512;
     Designer() : fft (order), a ((size_t) N), b ((size_t) N) {}
 
     void design (const Settings& s, double sr, float* ir)
