@@ -1,0 +1,18 @@
+# Top Cosmos: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Cosmos
+
+on:
+  push:
+    branches: [ main, topcosmos ]
+    paths:
+      - 'TopCosmos/**'
+      - 'tests/TopCosmosTest.cpp'
+      - '.github/workflows/topcosmos.yml'
+  workflow_dispatch:
+
+jobs:
+  topcosmos:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopCosmos
+      product: Top Cosmos

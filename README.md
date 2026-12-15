@@ -1084,3 +1084,14 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 - **EQ pasivo**: LOW PEAK 0 a +10 dB (20 Hz-1 kHz), MID DIP 0 a -10 dB (200 Hz-7 kHz), HI PEAK 0 a +10 dB (1.5-20 kHz), 11 frecuencias cada uno, XFMR IN (transformador de salida). **La forma de las bandas está ajustada a 14 mediciones por impulso** (paquete "VOXBOX IRS" de PastToFutureReverbs; los archivos no se incluyen): LOW Q 0.6, MID Q 1.1, HI Q 0.8. Ahora se calcula desde el prototipo analógico a 8x (sin compresión de frecuencias cerca de 20 kHz). 13 presets llevan el nombre y el ajuste de cada medición.
 - **De-esser LC / limitador** (después del EQ, antes de la etapa final): 3K, 6K, 9K o 12K con una red LC pasiva en serie con la fotorresistencia (con poca reducción la muesca es ancha y suave, con mucha es profunda y estrecha), 10:1, ataque 2 ms, release 0.5 s, hasta 32 dB. LIMIT 10:1 calibrado: 5 dB de reducción con +4 dBu y THRESHOLD al máximo.
 - **VU** con 5 lecturas: G-R, LINE IN, PRE OUT, EQ OUT y D-S. POWER, lámpara READY y OUTPUT. El interruptor de 48V y el jack son solo decorativos.
+
+## Top Cosmos
+
+Limpieza de ruido de piso y nivelador de voz en un solo plugin (VST3, y AU en Mac).
+
+- **LIMPIEZA:** quita el ruido de fondo (PC, aire, hiss) sin tocar la voz. Modo RUIDO para ruido constante y SALA para cuartos sin tratar. REDUCCIÓN dice cuánto quita y AMBIENTE cuánto aire deja cerca de la voz.
+- **NIVELADOR:** sube las partes bajas y baja las fuertes hacia el OBJETIVO, dentro del RANGO que elijas. FUERZA, VELOCIDAD (lenta, media, rápida) y SENSIBILIDAD ajustan cómo trabaja. Las pausas nunca se suben, así el ruido no vuelve a aparecer.
+- 10 presets (voz grabada en casa, cuarto sin tratar, reggaetón/trap, balada/bachata, coros, podcast y más).
+- Latencia fija de unos 31 ms, que el DAW compensa solo.
+
+Se compila con el workflow **Top Cosmos** (artefactos `TopCosmos-Windows` y `TopCosmos-macOS`).
