@@ -127,16 +127,6 @@ void TopMesaProcessor::prepareToPlay (double sr, int samplesPerBlock)
     sampleRate = sr;
     maxBlock = samplesPerBlock;
 
-    // Coeficientes iniciales antes de preparar filtros
-    updateCoefficients();
-
-    // Filtros
-    juce::dsp::ProcessSpec spec { sr, (juce::uint32) samplesPerBlock, 2 };
-    for (auto& f : hpfFilters)  { f.prepare (spec); f.reset(); }
-    for (auto& f : loFilters)   { f.prepare (spec); f.reset(); }
-    for (auto& f : midFilters)  { f.prepare (spec); f.reset(); }
-    for (auto& f : hiFilters)   { f.prepare (spec); f.reset(); }
-
     // Suavizadores
     smInputGain .reset (sr, 0.02);
     smHpfFreq   .reset (sr, 0.03);
@@ -170,6 +160,16 @@ void TopMesaProcessor::prepareToPlay (double sr, int samplesPerBlock)
     smHiGain    .setCurrentAndTargetValue (hiG);
     smMidQ      .setCurrentAndTargetValue (midQv);
     smHpfMix    .setCurrentAndTargetValue (0.0f);
+
+    // Coeficientes iniciales DESPUES de setCurrentAndTargetValue
+    updateCoefficients();
+
+    // Filtros
+    juce::dsp::ProcessSpec spec { sr, (juce::uint32) samplesPerBlock, 2 };
+    for (auto& f : hpfFilters)  { f.prepare (spec); f.reset(); }
+    for (auto& f : loFilters)   { f.prepare (spec); f.reset(); }
+    for (auto& f : midFilters)  { f.prepare (spec); f.reset(); }
+    for (auto& f : hiFilters)   { f.prepare (spec); f.reset(); }
 
     // Sobremuestreo 2x
     oversampling = std::make_unique<juce::dsp::Oversampling<float>> (
@@ -249,7 +249,7 @@ float TopMesaProcessor::saturate (float x)
 {
     constexpr float H = 2.0f;
     constexpr float b = 0.08f;
-    constexpr float t0 = std::tanh (b);
+    constexpr float t0 = 0.07982977f; // tanh(0.08)
     constexpr float denom = 1.0f - t0 * t0;
     float u = x / H;
     float y = (std::tanh (u + b) - t0) / denom;
@@ -333,14 +333,15 @@ void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
             // Ganancia de entrada (multiplicativa) - leer una vez por muestra
             const float gIn = smInputGain.getNextValue();
+            // Mezcla HPF - leer una vez por muestra (fuera del bucle de canales)
+            const float mix = smHpfMix.getNextValue();
 
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 float x = buffer.getSample (ch, idx) * gIn;
 
-                // HPF con mezcla suave - leer mix una vez por muestra
+                // HPF con mezcla suave
                 float hpfOut = hpfFilters[ch].processSample (x);
-                float mix = smHpfMix.getNextValue();
                 x = x + mix * (hpfOut - x);
 
                 // EQ
@@ -369,8 +370,8 @@ void TopMesaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         auto subBlock = channelBlock.getSubBlock ((size_t) start, (size_t) len);
         auto upBlock = oversampling->processSamplesUp (subBlock);
 
-        const int upChannels = upBlock.getNumChannels();
-        const int upSamples  = upBlock.getNumSamples();
+        const int upChannels = (int) upBlock.getNumChannels();
+        const int upSamples  = (int) upBlock.getNumSamples();
 
         for (int ch = 0; ch < upChannels; ++ch)
         {
