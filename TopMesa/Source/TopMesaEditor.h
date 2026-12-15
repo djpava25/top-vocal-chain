@@ -35,13 +35,27 @@ public:
 
         // Arco de valor con color de acento
         auto accent = slider.getProperties().contains ("accent")
-                        ? juce::Colour ((juce::uint32) slider.getProperties()["accent"])
+                        ? juce::Colour ((juce::uint32) (juce::int64) slider.getProperties()["accent"])
                         : juce::Colour (0xffe8dcc2);
+        
+        bool bipolar = slider.getProperties().contains ("bipolar") && slider.getProperties()["bipolar"];
+        auto centreAngle = (rotaryStartAngle + rotaryEndAngle) / 2.0f;
         auto angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
 
         juce::Path valueArc;
-        valueArc.addCentredArc (centre.x, centre.y, radius - 4.0f, radius - 4.0f, 0.0f,
-                                rotaryStartAngle, angle, true);
+        if (bipolar)
+        {
+            // Arco desde el centro hasta el valor
+            if (angle >= centreAngle)
+                valueArc.addCentredArc (centre.x, centre.y, radius - 4.0f, radius - 4.0f, 0.0f, centreAngle, angle, true);
+            else
+                valueArc.addCentredArc (centre.x, centre.y, radius - 4.0f, radius - 4.0f, 0.0f, angle, centreAngle, true);
+        }
+        else
+        {
+            // Arco desde el inicio hasta el valor
+            valueArc.addCentredArc (centre.x, centre.y, radius - 4.0f, radius - 4.0f, 0.0f, rotaryStartAngle, angle, true);
+        }
         g.setColour (accent);
         g.strokePath (valueArc, juce::PathStrokeType (6.0f));
 
@@ -87,17 +101,17 @@ public:
 
         g.setColour (barColour);
         g.fillRect (bounds.getX(), y, bounds.getWidth(), bounds.getBottom() - y);
-
-        // Etiqueta abajo
-        g.setColour (juce::Colour (0xff9a9ca3));
-        g.setFont (juce::FontOptions (10.0f));
-        g.drawText (labelText, bounds.reduced (2.0f), juce::Justification::centredBottom);
     }
 
     void updateSmoothing()
     {
         displayLevel = juce::jmax (targetLevel, displayLevel * 0.85f);
         repaint();
+    }
+
+    void resized() override
+    {
+        // La etiqueta se dibuja en su propia franja abajo (manejada por el padre)
     }
 
 private:
@@ -155,6 +169,13 @@ public:
 private:
     TopMesaProcessor& processor;
     TopMesaLookAndFeel lnf;
+
+    // Titulos de columna (miembros para evitar new en resized)
+    juce::Label titleIn  { {}, "ENTRADA" };
+    juce::Label titleHpf { {}, "FILTRO" };
+    juce::Label titleLo  { {}, "GRAVES" };
+    juce::Label titleMid { {}, "MEDIOS" };
+    juce::Label titleHi  { {}, "AGUDOS" };
 
     // Controles
     juce::Slider inputSlider;
@@ -214,7 +235,7 @@ private:
     // Funciones de formato para cajas de texto
     static juce::String gainToText (double value)
     {
-        return juce::String (value, 1) + " dB";
+        return (value > 0.0 ? "+" : "") + juce::String (value, 1) + " dB";
     }
     static double textToGain (const juce::String& text)
     {
@@ -243,9 +264,7 @@ private:
         return text.getDoubleValue();
     }
 
-    void setupSlider (juce::Slider& slider, const juce::Colour& accent,
-                      std::function<juce::String(double)> textFn,
-                      std::function<double(const juce::String&)> valueFn);
+    void setupSlider (juce::Slider& slider, const juce::Colour& accent);
     void setupLabel (juce::Label& label);
     void setupButton (juce::TextButton& button, const juce::Colour& accent);
 

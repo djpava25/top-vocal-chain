@@ -14,75 +14,61 @@ TopMesaEditor::TopMesaEditor (TopMesaProcessor& p)
     const juce::Colour accentHi  (0xff8fa8d8); // azul claro
 
     // ---- ENTRADA ----
-    setupSlider (inputSlider, accentIn, gainToText, textToGain);
-    inputSlider.setRange (-20.0, 20.0, 0.1);
-    inputSlider.setValue (0.0);
+    setupSlider (inputSlider, accentIn);
+    inputSlider.getProperties().set ("bipolar", true);
     setupLabel (inputLabel);
     addAndMakeVisible (inputSlider);
     addAndMakeVisible (inputLabel);
     addAndMakeVisible (satLed);
 
     // ---- FILTRO ----
-    setupSlider (hpfFreqSlider, accentIn, freqToText, textToFreq);
-    hpfFreqSlider.setRange (20.0, 500.0, 1.0);
-    hpfFreqSlider.setValue (80.0);
+    setupSlider (hpfFreqSlider, accentIn);
     setupLabel (hpfFreqLabel);
     addAndMakeVisible (hpfFreqSlider);
     addAndMakeVisible (hpfFreqLabel);
 
     hpfTextLabel.setColour (juce::Label::textColourId, juce::Colour (0xff9a9ca3));
-    hpfTextLabel.setFont (juce::FontOptions (12.0f));
+    hpfTextLabel.setFont (juce::Font (juce::FontOptions (12.0f)));
     hpfTextLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (hpfTextLabel);
 
     // ---- GRAVES ----
-    setupSlider (loFreqSlider, accentLo, freqToText, textToFreq);
-    loFreqSlider.setRange (40.0, 800.0, 1.0);
-    loFreqSlider.setValue (120.0);
+    setupSlider (loFreqSlider, accentLo);
     setupLabel (loFreqLabel);
     addAndMakeVisible (loFreqSlider);
     addAndMakeVisible (loFreqLabel);
 
-    setupSlider (loGainSlider, accentLo, gainToText, textToGain);
-    loGainSlider.setRange (-10.0, 10.0, 0.1);
-    loGainSlider.setValue (0.0);
+    setupSlider (loGainSlider, accentLo);
+    loGainSlider.getProperties().set ("bipolar", true);
     setupLabel (loGainLabel);
     addAndMakeVisible (loGainSlider);
     addAndMakeVisible (loGainLabel);
 
     // ---- MEDIOS ----
-    setupSlider (midFreqSlider, accentMid, freqToText, textToFreq);
-    midFreqSlider.setRange (400.0, 8000.0, 1.0);
-    midFreqSlider.setValue (1500.0);
+    setupSlider (midFreqSlider, accentMid);
     setupLabel (midFreqLabel);
     addAndMakeVisible (midFreqSlider);
     addAndMakeVisible (midFreqLabel);
 
-    setupSlider (midGainSlider, accentMid, gainToText, textToGain);
-    midGainSlider.setRange (-10.0, 10.0, 0.1);
-    midGainSlider.setValue (0.0);
+    setupSlider (midGainSlider, accentMid);
+    midGainSlider.getProperties().set ("bipolar", true);
     setupLabel (midGainLabel);
     addAndMakeVisible (midGainSlider);
     addAndMakeVisible (midGainLabel);
 
-    setupSlider (midQSlider, accentMid, qToText, textToQ);
-    midQSlider.setRange (0.4, 4.0, 0.01);
-    midQSlider.setValue (0.9);
+    setupSlider (midQSlider, accentMid);
     setupLabel (midQLabel);
     addAndMakeVisible (midQSlider);
     addAndMakeVisible (midQLabel);
 
     // ---- AGUDOS ----
-    setupSlider (hiFreqSlider, accentHi, freqToText, textToFreq);
-    hiFreqSlider.setRange (800.0, 15000.0, 1.0);
-    hiFreqSlider.setValue (8000.0);
+    setupSlider (hiFreqSlider, accentHi);
     setupLabel (hiFreqLabel);
     addAndMakeVisible (hiFreqSlider);
     addAndMakeVisible (hiFreqLabel);
 
-    setupSlider (hiGainSlider, accentHi, gainToText, textToGain);
-    hiGainSlider.setRange (-10.0, 10.0, 0.1);
-    hiGainSlider.setValue (0.0);
+    setupSlider (hiGainSlider, accentHi);
+    hiGainSlider.getProperties().set ("bipolar", true);
     setupLabel (hiGainLabel);
     addAndMakeVisible (hiGainSlider);
     addAndMakeVisible (hiGainLabel);
@@ -113,6 +99,32 @@ TopMesaEditor::TopMesaEditor (TopMesaProcessor& p)
     };
     hiBellButton.setButtonText (processor.apvts.getRawParameterValue ("hiBell")->load() > 0.5f ? "CAMPANA" : "SHELF");
     addAndMakeVisible (hiBellButton);
+
+    // ---- TITULOS DE COLUMNA ----
+    titleIn.setColour (juce::Label::textColourId, juce::Colour (0xffe8dcc2));
+    titleIn.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    titleIn.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (titleIn);
+
+    titleHpf.setColour (juce::Label::textColourId, juce::Colour (0xffe8dcc2));
+    titleHpf.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    titleHpf.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (titleHpf);
+
+    titleLo.setColour (juce::Label::textColourId, juce::Colour (0xffe8dcc2));
+    titleLo.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    titleLo.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (titleLo);
+
+    titleMid.setColour (juce::Label::textColourId, juce::Colour (0xffe8dcc2));
+    titleMid.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    titleMid.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (titleMid);
+
+    titleHi.setColour (juce::Label::textColourId, juce::Colour (0xffe8dcc2));
+    titleHi.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    titleHi.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (titleHi);
 
     // ---- MEDIDORES ----
     addAndMakeVisible (inMeter);
@@ -187,20 +199,20 @@ void TopMesaEditor::paint (juce::Graphics& g)
 
     // Titulo izquierda
     g.setColour (juce::Colour (0xffe8dcc2));
-    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
     g.drawText ("TOP MESA", 20, 0, 200, 44, juce::Justification::centredLeft);
 
     // Texto derecha
     g.setColour (juce::Colour (0xff9a9ca3));
-    g.setFont (juce::FontOptions (13.0f));
+    g.setFont (juce::Font (juce::FontOptions (13.0f)));
     g.drawText ("EQ de consola  -  AnalogHM", getWidth() - 260, 0, 240, 44, juce::Justification::centredRight);
 
     // Separadores verticales entre columnas
     g.setColour (juce::Colour (0xff3a4048));
     for (int i = 0; i < 4; ++i)
     {
-        auto x = columnBounds[i].getRight();
-        g.drawLine (x, 44, x, getHeight(), 1.0f);
+        auto x = (float) columnBounds[i].getRight() + 6.0f;
+        g.drawLine (x, 44.0f, x, (float) getHeight(), 1.0f);
     }
 }
 
@@ -211,8 +223,15 @@ void TopMesaEditor::resized()
     // Medidores a la derecha
     auto meters = area.removeFromRight (84);
     area.removeFromRight (14); // gap
-    inMeter  = meters.removeFromLeft (meters.getWidth() / 2).reduced (4, 0);
-    outMeter = meters.reduced (4, 0);
+    
+    // Etiquetas de medidores en franja inferior propia (14 px)
+    auto inMeterBounds = meters.removeFromLeft (meters.getWidth() / 2);
+    auto inLabelArea = inMeterBounds.removeFromBottom (14);
+    inMeter.setBounds (inMeterBounds.reduced (4, 0));
+    
+    auto outMeterBounds = meters;
+    auto outLabelArea = outMeterBounds.removeFromBottom (14);
+    outMeter.setBounds (outMeterBounds.reduced (4, 0));
 
     // Cinco columnas iguales
     const int w = area.getWidth() / 5;
@@ -221,7 +240,7 @@ void TopMesaEditor::resized()
     // Arreglo de punteros a controles por columna para layout generico
     struct ColControls
     {
-        juce::Component* title = nullptr;
+        juce::Label* title = nullptr;
         juce::Component* btn = nullptr;
         juce::Component* row1Label = nullptr;
         juce::Component* row1Knob = nullptr;
@@ -234,21 +253,21 @@ void TopMesaEditor::resized()
     std::array<ColControls, 5> cols;
 
     // Columna 0: ENTRADA
-    cols[0].title = new juce::Label ({}, "ENTRADA");
+    cols[0].title = &titleIn;
     cols[0].row1Label = &inputLabel;
     cols[0].row1Knob = &inputSlider;
     cols[0].row2Knob = &satLed; // LED en fila 2
     cols[0].btn = &eqOnButton;
 
     // Columna 1: FILTRO
-    cols[1].title = new juce::Label ({}, "FILTRO");
+    cols[1].title = &titleHpf;
     cols[1].row1Label = &hpfFreqLabel;
     cols[1].row1Knob = &hpfFreqSlider;
     cols[1].row2Knob = &hpfTextLabel; // Texto fijo en fila 2
     cols[1].btn = &hpfOnButton;
 
     // Columna 2: GRAVES
-    cols[2].title = new juce::Label ({}, "GRAVES");
+    cols[2].title = &titleLo;
     cols[2].row1Label = &loFreqLabel;
     cols[2].row1Knob = &loFreqSlider;
     cols[2].row2Label = &loGainLabel;
@@ -256,7 +275,7 @@ void TopMesaEditor::resized()
     cols[2].btn = &loBellButton;
 
     // Columna 3: MEDIOS
-    cols[3].title = new juce::Label ({}, "MEDIOS");
+    cols[3].title = &titleMid;
     cols[3].row1Label = &midFreqLabel;
     cols[3].row1Knob = &midFreqSlider;
     cols[3].row2Label = &midGainLabel;
@@ -266,7 +285,7 @@ void TopMesaEditor::resized()
     cols[3].btn = nullptr;
 
     // Columna 4: AGUDOS
-    cols[4].title = new juce::Label ({}, "AGUDOS");
+    cols[4].title = &titleHi;
     cols[4].row1Label = &hiFreqLabel;
     cols[4].row1Knob = &hiFreqSlider;
     cols[4].row2Label = &hiGainLabel;
@@ -282,10 +301,6 @@ void TopMesaEditor::resized()
         auto titleArea = col.removeFromTop (22);
         if (cols[i].title)
         {
-            cols[i].title->setColour (juce::Label::textColourId, juce::Colour (0xffe8dcc2));
-            cols[i].title->setFont (juce::FontOptions (13.0f, juce::Font::bold));
-            cols[i].title->setJustificationType (juce::Justification::centred);
-            addAndMakeVisible (cols[i].title);
             cols[i].title->setBounds (titleArea);
         }
 
@@ -340,9 +355,7 @@ void TopMesaEditor::timerCallback()
 }
 
 // ================================================================================
-void TopMesaEditor::setupSlider (juce::Slider& slider, const juce::Colour& accent,
-                                 std::function<juce::String(double)> textFn,
-                                 std::function<double(const juce::String&)> valueFn)
+void TopMesaEditor::setupSlider (juce::Slider& slider, const juce::Colour& accent)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 64, 18);
@@ -355,14 +368,14 @@ void TopMesaEditor::setupSlider (juce::Slider& slider, const juce::Colour& accen
 void TopMesaEditor::setupLabel (juce::Label& label)
 {
     label.setColour (juce::Label::textColourId, juce::Colour (0xff9a9ca3));
-    label.setFont (juce::FontOptions (12.0f));
+    label.setFont (juce::Font (juce::FontOptions (12.0f)));
     label.setJustificationType (juce::Justification::centred);
 }
 
 void TopMesaEditor::setupButton (juce::TextButton& button, const juce::Colour& accent)
 {
-    button.setColour (juce::TextButton::buttonColourId, accent);
-    button.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff1a1d22));
+    button.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff1a1d22));
+    button.setColour (juce::TextButton::textColourOffId, juce::Colour (0xff9a9ca3));
     button.setColour (juce::TextButton::textColourOnId, juce::Colour (0xff1a1d22));
     button.setColour (juce::TextButton::buttonOnColourId, accent);
 }
