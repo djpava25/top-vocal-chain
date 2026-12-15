@@ -117,3 +117,20 @@ Claude reviso tu interfaz del paso 2. El diseno va bien, pero NO compila y tiene
 8. Medidor: la etiqueta va en su propia franja abajo (bounds.removeFromBottom (14)), con el riel y la barra encima, no dibujada sobre la barra.
 9. Separadores: dibuja la linea en el punto medio entre columnas, x = columnBounds[i].getRight() + 6 (como float).
 10. Fuentes: envuelve las FontOptions en juce::Font (...) en g.setFont y Label::setFont: g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold))).
+
+## Paso 5: Arreglar la compilacion del procesador (revision de Claude)
+archivos: TopMesa/Source/TopMesaProcessor.h, TopMesa/Source/TopMesaProcessor.cpp
+
+Claude compilo el paso 3 con Visual Studio. Casi todo quedo bien (rangos, coeficientes, sub-bloques, DC), pero queda un error y un punto sin arreglar. Corrige SOLO esto y deja el resto igual:
+1. Error C2131 en saturate: std::tanh no es constexpr. Escribe los valores ya calculados: constexpr float t0 = 0.07982977f; (tanh de 0.08) y constexpr float denom = 1.0f - t0 * t0;
+2. Sigue mal el punto 3 del paso 3: float mix = smHpfMix.getNextValue(); esta DENTRO del bucle de canales, asi que en estereo avanza dos veces por muestra. Sacalo del bucle de canales: justo despues de const float gIn = smInputGain.getNextValue(); escribe const float mix = smHpfMix.getNextValue(); y dentro del bucle de canales solo usa mix.
+3. En prepareToPlay, los setCurrentAndTargetValue de los suavizadores deben ir ANTES de la llamada a updateCoefficients() (si no, los primeros coeficientes salen con valores viejos). El orden queda: suavizadores (reset y setCurrentAndTargetValue) -> updateCoefficients() -> prepare/reset de filtros -> sobremuestreo -> DC.
+4. Advertencias C4267 en el bucle de sub-bloques: upBlock.getNumChannels() y getNumSamples() devuelven size_t. Escribe const int upChannels = (int) upBlock.getNumChannels(); y const int upSamples = (int) upBlock.getNumSamples();
+
+## Paso 6: Detalles de la interfaz (revision de Claude)
+archivos: TopMesa/Source/TopMesaEditor.h, TopMesa/Source/TopMesaEditor.cpp
+leer: TopMesa/Source/TopMesaProcessor.h
+
+Claude compilo el paso 4: la interfaz ya compila y los arreglos de titulos, botones, signo y arco bipolar estan bien. Faltan dos detalles. Corrige SOLO esto:
+1. Medidor: la franja de la etiqueta tiene que estar DENTRO de VerticalMeter::paint, no en resized() del editor. En paint: auto bounds = getLocalBounds().toFloat(); auto labelArea = bounds.removeFromBottom (14.0f); el riel y la barra usan bounds (lo que queda arriba) y la etiqueta se dibuja en labelArea. En resized() del editor borra inLabelArea, outLabelArea, inMeterBounds y outMeterBounds y deja: inMeter.setBounds (meters.removeFromLeft (meters.getWidth() / 2).reduced (4, 0)); outMeter.setBounds (meters.reduced (4, 0));
+2. Advertencia C4244 en drawRotarySlider: juce::Rectangle<float> (x, y, width, height) recibe int. Usa juce::Rectangle<int> (x, y, width, height).toFloat().reduced (4.0f).
