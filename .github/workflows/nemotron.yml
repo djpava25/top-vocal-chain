@@ -80,3 +80,51 @@ jobs:
           { echo '### Pruebas de audio'; echo '```'; cat pruebas.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # Falla si el programa falla o se cae (codigo distinto de 0) o si alguna prueba dice FALLO
           if [ "$rc" -ne 0 ] || grep -q FALLO pruebas.txt; then echo "Hay pruebas que fallan"; exit 1; fi
+
+  # Si algo falla, junta los errores del compilador (Windows y macOS) y las pruebas que fallan en avisos de este
+  # trabajo. El Builder los lee sin clave desde la API publica de GitHub y se los pasa a Nemotron para que se
+  # corrija solo.
+  errores:
+    needs: [prep, build, pruebas]
+    if: always() && needs.prep.outputs.ready == 'true' && (needs.build.result == 'failure' || needs.pruebas.result == 'failure')
+    name: Errores para Nemotron
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Juntar los errores
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p logs
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | .id' > fallidos.txt || true
+          while read -r id; do
+            [ -n "$id" ] && gh api "repos/$REPO/actions/jobs/$id/logs" > "logs/$id.txt" 2>/dev/null || true
+          done < fallidos.txt
+          python3 - <<'PY'
+          import glob, os, re
+          patron = re.compile(r"(error C\d{4}|error LNK\d+|fatal error|\berror:|CMake Error|FALLO)")
+          errores, vistos = [], set()
+          for ruta in sorted(glob.glob("logs/*.txt")):
+              with open(ruta, encoding="utf-8", errors="replace") as f:
+                  for linea in f:
+                      linea = re.sub(r"^\d{4}-\d\d-\d\dT[\d:.]+Z\s?", "", linea.rstrip())
+                      if "##[" in linea or not patron.search(linea):
+                          continue
+                      linea = re.sub(r"[A-Za-z]:\\a\\[^\\]+\\[^\\]+\\", "", linea)          # D:\a\repo\repo\
+                      linea = re.sub(r"/(?:Users|home)/runner/work/[^/]+/[^/]+/", "", linea)   # macOS y Linux
+                      linea = re.sub(r"\s*\[[^\]]*\.vcxproj\]\s*$", "", linea).strip()[:400]
+                      if linea and linea not in vistos:
+                          vistos.add(linea)
+                          errores.append(linea)
+          errores = errores[:30] or ["No encontre errores del compilador ni pruebas que fallan en los registros."]
+          esc = lambda t: t.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          for i in range(0, len(errores), 3):
+              print("::error title=Errores para Nemotron %d::%s" % (i // 3 + 1, esc("\n".join(errores[i:i + 3]))))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("### Errores para Nemotron\n```\n" + "\n".join(errores) + "\n```\n")
+          PY

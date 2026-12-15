@@ -38,7 +38,7 @@ SISTEMA = (
 
 
 def contexto_del_builder():
-    """Reglas, metodo y el ejemplo revisado de Top Mesa: lo que Nemotron sabe de como trabaja AnalogHM."""
+    """Reglas, metodo, el ejemplo revisado de Top Mesa y las lecciones aprendidas: lo que Nemotron sabe de AnalogHM."""
     aqui = os.path.dirname(os.path.abspath(__file__))
     partes = []
     for titulo, rel in (("Reglas de AnalogHM", "reglas.md"), ("Metodo de trabajo", "metodo.md"),
@@ -48,6 +48,9 @@ def contexto_del_builder():
         if os.path.exists(ruta):
             with open(ruta, encoding="utf-8", errors="replace") as f:
                 partes.append("## %s\n%s" % (titulo, f.read()))
+    lecciones = builder.leer_lecciones(os.path.dirname(aqui))
+    if lecciones:
+        partes.append("## Lecciones que aprendiste tu solo arreglando tus errores\n" + "\n".join(lecciones))
     if not partes:
         return ""
     return ("\n\nContexto del Plugin Builder (es lo que sigues cuando programas plugins para AnalogHM; "

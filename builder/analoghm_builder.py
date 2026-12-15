@@ -19,6 +19,13 @@ Uso (doble clic en "Ejecutar Builder.cmd", o desde una terminal):
   py builder\\analoghm_builder.py --plan TopTrim --repetir 2   -> vuelve a hacer el paso 2
   py builder\\analoghm_builder.py --clave         -> cambia tu clave o el proveedor
   py builder\\analoghm_builder.py --sin-subir     -> hace todo pero no sube a GitHub
+  py builder\\analoghm_builder.py --plan TopTrim --arreglar   -> espera la compilacion y, si falla, Nemotron se corrige solo
+  py builder\\analoghm_builder.py --intentos 0    -> no intenta corregirse solo
+
+Se corrige solo (1.3): despues de subir, espera la compilacion de GitHub. Si falla, le pasa a Nemotron los
+errores del compilador y de las pruebas (los junta el flujo "Nemotron (Plugin Builder)" en avisos que se leen
+sin clave) y reintenta hasta 3 veces. Cuando un arreglo funciona, Nemotron escribe la leccion en
+builder/lecciones.md (y en tu PC) para no repetir ese error en los proximos plugins.
 Solo usa la biblioteca estandar de Python 3.9+ y git.
 """
 
@@ -32,10 +39,12 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
-VERSION = "1.2"
+VERSION = "1.3"
 
 PROVEEDORES = {
     "nvidia": {
@@ -54,6 +63,10 @@ PROVEEDORES = {
 
 RAMA_PREFIJO = "nemotron/"
 CARPETA_PLANES = "builder/planes"
+NOMBRE_FLUJO = "Nemotron (Plugin Builder)"     # el flujo de GitHub que compila los planes
+JOB_ERRORES = "Errores para Nemotron"          # el trabajo de ese flujo que junta los errores
+LECCIONES = "builder/lecciones.md"
+MAX_LECCIONES = 80
 
 
 # ---------------------------------------------------------------------------
@@ -310,11 +323,21 @@ def leer_archivo(raiz, rel, limite=120000):
     return txt
 
 
-def armar_mensajes(raiz, general, paso):
+def cargar_reglas(raiz):
+    """Reglas + metodo + las lecciones que Nemotron aprendio solo: el mensaje de sistema de cada llamada."""
     reglas = leer_archivo(raiz, "builder/reglas.md") or ""
     metodo = leer_archivo(raiz, "builder/metodo.md")
     if metodo:
         reglas = reglas.rstrip() + "\n\n" + metodo
+    lecciones = leer_lecciones(raiz)
+    if lecciones:
+        reglas = (reglas.rstrip() + "\n\nLecciones que aprendiste tu solo arreglando tus propios errores en plugins anteriores "
+                  "(ya te costaron una compilacion fallida; no los repitas):\n" + "\n".join(lecciones))
+    return reglas
+
+
+def armar_mensajes(raiz, general, paso):
+    reglas = cargar_reglas(raiz)
     partes = ["# Proyecto\n" + general, "# Paso %d: %s\n" % (paso.numero, paso.titulo) + "\n".join(paso.texto).strip()]
     for rel in paso.leer:
         txt = leer_archivo(raiz, rel)
@@ -483,6 +506,282 @@ def escribir(raiz, rel, txt):
 
 
 # ---------------------------------------------------------------------------
+# Cuaderno de lecciones: lo que Nemotron aprende al arreglar sus propios errores
+# ---------------------------------------------------------------------------
+def ruta_lecciones_local():
+    return os.path.join(carpeta_config(), "lecciones.md")
+
+
+def _clave_leccion(linea):
+    t = unicodedata.normalize("NFKD", linea.lower())
+    return re.sub(r"[^a-z0-9]+", " ", t.encode("ascii", "ignore").decode()).strip()
+
+
+def leer_lecciones(raiz):
+    """Lecciones del repositorio (las ve Claude) y de esta PC (sirven en todas las ramas), sin repetir."""
+    vistas, salida = set(), []
+    for ruta in (os.path.join(raiz, *LECCIONES.split("/")), ruta_lecciones_local()):
+        if not os.path.exists(ruta):
+            continue
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            for linea in f:
+                linea = linea.strip()
+                k = _clave_leccion(linea)
+                if linea.startswith("- ") and k and k not in vistas:
+                    vistas.add(k)
+                    salida.append(linea)
+    return salida[-MAX_LECCIONES:]
+
+
+def _anotar(ruta, nuevas):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    nuevo = not os.path.exists(ruta)
+    with open(ruta, "a", encoding="utf-8", newline="\n") as f:
+        if nuevo:
+            f.write("# Lecciones que Nemotron aprendio solo (las escribe el Plugin Builder)\n\n"
+                    "Cada linea es un error que Nemotron cometio y despues arreglo solo. Se le dan en cada paso para que no lo repita.\n"
+                    "Claude las revisa y pasa las buenas a reglas.md.\n\n")
+        for l in nuevas:
+            f.write(l + "\n")
+
+
+def aprender(raiz, cfg, clave, errores, diff):
+    """Nemotron escribe de 1 a 3 lecciones cortas a partir de sus errores y del arreglo que funciono."""
+    existentes = leer_lecciones(raiz)
+    reglas = leer_archivo(raiz, "builder/reglas.md") or ""
+    mensajes = [
+        {"role": "system", "content": "Eres el programador de plugins de audio de AnalogHM (C++17 y JUCE 8). "
+                                      "Escribes lecciones cortas para no repetir tus propios errores."},
+        {"role": "user", "content":
+            "Tu codigo fallo en GitHub con estos errores:\n```\n%s\n```\n\nEste arreglo tuyo funciono (diff):\n```diff\n%s\n```\n\n"
+            "Reglas y lecciones que ya tienes (no las repitas):\n%s\n%s\n\n"
+            "Escribe de 1 a 3 lecciones NUEVAS que te sirvan en cualquier plugin futuro. Cada leccion en UNA linea que empiece con \"- \", "
+            "en espanol sin tildes, concreta: que funcion o tipo de JUCE/C++, que estaba mal y como se hace bien "
+            "(por ejemplo: \"- juce::X::y devuelve void: ...\"). Nada de lecciones vagas como \"revisar mejor el codigo\". "
+            "Si el error fue un descuido que no se repite (un nombre mal escrito), o ya esta en las reglas, escribe solo: NADA"
+            % ("\n".join(errores[:30]), diff[:12000], reglas[-6000:], "\n".join(existentes))},
+    ]
+    try:
+        texto, _ = llamar_nemotron(cfg, clave, mensajes)
+    except SystemExit:
+        aviso("No pude pedirle la leccion a Nemotron; sigo sin ella.")
+        return []
+    texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.S)
+    vistas = {_clave_leccion(l) for l in existentes}
+    nuevas = []
+    for linea in texto.splitlines():
+        linea = linea.strip()
+        if not linea.startswith("- "):
+            continue
+        linea = unicodedata.normalize("NFKD", linea).encode("ascii", "ignore").decode()   # solo ASCII
+        k = _clave_leccion(linea)
+        if 20 <= len(linea) <= 400 and k not in vistas:
+            vistas.add(k)
+            nuevas.append(linea)
+    nuevas = nuevas[:3]
+    if nuevas:
+        _anotar(ruta_lecciones_local(), nuevas)
+        _anotar(os.path.join(raiz, *LECCIONES.split("/")), nuevas)
+    return nuevas
+
+
+# ---------------------------------------------------------------------------
+# GitHub: esperar la compilacion y leer los errores (API publica, sin clave)
+# ---------------------------------------------------------------------------
+_etags = {}
+
+
+def github_api(ruta):
+    """GET a la API publica de GitHub. Usa ETag: si nada cambio, la respuesta no gasta del limite sin clave."""
+    url = (os.environ.get("ANALOGHM_GITHUB_API") or "https://api.github.com") + ruta   # variable solo para pruebas
+    enc = {"Accept": "application/vnd.github+json", "User-Agent": "AnalogHM-Plugin-Builder/" + VERSION,
+           "X-GitHub-Api-Version": "2022-11-28"}
+    previo = _etags.get(url)
+    if previo:
+        enc["If-None-Match"] = previo[0]
+    for intento in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=enc), timeout=30) as r:
+                datos = json.loads(r.read().decode("utf-8"))
+                if r.headers.get("ETag"):
+                    _etags[url] = (r.headers["ETag"], datos)
+                return datos
+        except urllib.error.HTTPError as e:
+            if e.code == 304 and previo:
+                return previo[1]
+            if e.code in (403, 429) and e.headers.get("X-RateLimit-Remaining") == "0":
+                reset = int(e.headers.get("X-RateLimit-Reset") or 0)
+                espera = max(30, min(3600, reset - int(time.time()) + 5))
+                aviso("GitHub pide esperar (limite de consultas sin clave). Espero %d min..." % (espera // 60 + 1))
+                time.sleep(espera)
+                continue
+            raise ErrorApi(e.code, e.read().decode("utf-8", "replace")[:300])
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if intento < 3:
+                time.sleep(15)
+                continue
+            raise ErrorApi(0, str(e))
+    raise ErrorApi(0, "GitHub no respondio")
+
+
+def esperar_compilacion(dueno, repo, rama, sha, minutos=75):
+    """Espera la corrida del flujo de Nemotron para ese commit. Devuelve la corrida terminada o None."""
+    info("\nEsperando la compilacion en GitHub (reviso cada minuto; suele tardar de 10 a 20 min)...")
+    ruta = "/repos/%s/%s/actions/runs?branch=%s&per_page=20" % (dueno, repo, urllib.parse.quote(rama, safe=""))
+    nombres = {"queued": "en cola", "waiting": "en cola", "pending": "en cola", "in_progress": "compilando", "completed": "terminado"}
+    inicio, ultimo = time.time(), None
+    while time.time() - inicio < minutos * 60:
+        try:
+            datos = github_api(ruta)
+        except ErrorApi as e:
+            aviso("No pude consultar GitHub (%s); reintento en un minuto." % e)
+            time.sleep(60)
+            continue
+        corrida = next((r for r in datos.get("workflow_runs", []) if r.get("head_sha") == sha and r.get("name") == NOMBRE_FLUJO), None)
+        estado = corrida["status"] if corrida else "sin empezar"
+        if estado != ultimo:
+            info("    [%s] %s" % (time.strftime("%H:%M"), nombres.get(estado, estado)))
+            ultimo = estado
+        if corrida and corrida.get("status") == "completed":
+            return corrida
+        time.sleep(float(os.environ.get("ANALOGHM_BUILDER_ESPERA", "60")))
+    return None
+
+
+def leer_resultado(dueno, repo, corrida):
+    """('verde' | 'faltan' | 'rojo', [lineas de error])"""
+    jobs = github_api("/repos/%s/%s/actions/runs/%d/jobs?per_page=100" % (dueno, repo, corrida["id"])).get("jobs", [])
+    compilo = [j for j in jobs if (j.get("name") or "").lower().startswith("build") and j.get("conclusion") not in (None, "skipped")]
+    if corrida.get("conclusion") == "success":
+        return ("verde" if compilo else "faltan"), []
+    job = next((j for j in jobs if j.get("name") == JOB_ERRORES), None)
+    if not job:
+        return "rojo", []
+    m = re.search(r"/check-runs/(\d+)", job.get("check_run_url") or "")
+    ident = int(m.group(1)) if m else job["id"]
+    notas = github_api("/repos/%s/%s/check-runs/%d/annotations?per_page=50" % (dueno, repo, ident))
+    errores = []
+    for n in notas if isinstance(notas, list) else []:
+        if (n.get("title") or "").startswith(JOB_ERRORES):
+            errores.extend(x for x in (n.get("message") or "").splitlines() if x.strip() and not x.startswith("No encontre"))
+    return "rojo", errores
+
+
+def archivos_del_plan(pasos):
+    todos = []
+    for p in pasos:
+        for a in p.archivos:
+            if a not in todos:
+                todos.append(a)
+    return todos
+
+
+def hacer_arreglo(raiz, nombre, general, pasos, errores, intento, cfg, clave):
+    """Nemotron corrige su propio codigo con los errores de GitHub. Devuelve True si guardo cambios."""
+    permitidos = archivos_del_plan(pasos)
+    partes = ["# Proyecto\n" + general,
+              "# Arreglo automatico %d\n"
+              "GitHub compilo tu codigo y fallo. Estos son los errores del compilador y las pruebas que fallan, tal cual:\n"
+              "```\n%s\n```\n"
+              "Como lo hace Claude: lee cada error (archivo, linea y que dice) y busca la causa, no solo el sintoma. "
+              "Si varios errores vienen de uno solo (por ejemplo una clase mal declarada), arregla ese. "
+              "Si falla una prueba, decide con el plan si el error esta en el procesador o en la prueba. "
+              "Cambia SOLO lo necesario y deja todo lo demas exactamente igual." % (intento, "\n".join(errores[:40]))]
+    for rel in permitidos:
+        txt = leer_archivo(raiz, rel)
+        if txt is not None:
+            partes.append("# Version actual de %s\n```\n%s\n```" % (rel, txt))
+    partes.append("# Que entregar\nEntrega SOLO los archivos que cambias, de esta lista, cada uno COMPLETO:\n" +
+                  "\n".join("- " + a for a in permitidos) +
+                  "\n\nFormato exacto, sin nada mas fuera de los bloques:\n<<<ARCHIVO: ruta/del/archivo>>>\n(contenido completo)\n<<<FIN>>>")
+    info("\n--- Arreglo automatico %d (%d errores) ---" % (intento, len(errores)))
+    for e in errores[:6]:
+        info("    " + e[:160])
+    inicio = time.time()
+    texto, fin = llamar_nemotron(cfg, clave, [{"role": "system", "content": cargar_reglas(raiz)}, {"role": "user", "content": "\n\n".join(partes)}])
+    info("    Respuesta en %d s." % (time.time() - inicio))
+    rel_resp = posixpath.join(CARPETA_PLANES, nombre, "respuestas", "arreglo-%d-%s.md" % (intento, time.strftime("%Y%m%d-%H%M")))
+    escribir(raiz, rel_resp, "# Arreglo automatico %d de Nemotron\n\n## Errores\n```\n%s\n```\n\n## Respuesta\n%s\n"
+             % (intento, "\n".join(errores[:40]), texto))
+    archivos = extraer_archivos(texto)
+    cambiados = [r for r in archivos if r in permitidos]
+    for r in archivos:
+        if r not in permitidos:
+            aviso("Nemotron quiso escribir %s, que no es de este plan; lo ignoro." % r)
+    if fin == "length":
+        aviso("La respuesta se corto por largo; no la uso.")
+        cambiados = []
+    for r in cambiados:
+        escribir(raiz, r, archivos[r])
+    git("add", "--", rel_resp, *cambiados, raiz=raiz)
+    if not cambiados or not git("diff", "--cached", "--name-only", "--", *cambiados, raiz=raiz):
+        if git("diff", "--cached", "--name-only", raiz=raiz):
+            git("commit", "-m", "Nemotron arreglo automatico %d: no encontro que cambiar [skip ci]" % intento, raiz=raiz)
+        aviso("Nemotron no cambio ningun archivo.")
+        return False
+    git("commit", "-m", "Nemotron arreglo automatico %d: %s" % (intento, (errores[0] if errores else "errores")[:90]),
+        "-m", "Escrito por Nemotron 3 Ultra con AnalogHM Plugin Builder " + VERSION, raiz=raiz)
+    info("    Guardado: " + ", ".join(cambiados))
+    return True
+
+
+def autocorregir(raiz, nombre, rama, general, pasos, cfg, clave, intentos):
+    """Espera la compilacion; si falla, Nemotron se corrige solo hasta `intentos` veces.
+    Devuelve True (compila), False (no pudo) o None (no habia que compilar o no se pudo esperar)."""
+    dueno, repo = repo_github(raiz)
+    if not dueno:
+        return None
+    antes = git("rev-parse", "HEAD", raiz=raiz)
+    todos_errores = []
+    for vuelta in range(intentos + 1):
+        sha = git("rev-parse", "HEAD", raiz=raiz)
+        corrida = esperar_compilacion(dueno, repo, rama, sha)
+        if not corrida:
+            aviso("La compilacion tarda demasiado; dejo de esperar. Mirala en GitHub.")
+            return None
+        try:
+            estado, errores = leer_resultado(dueno, repo, corrida)
+        except ErrorApi as e:
+            aviso("No pude leer el resultado de la compilacion (%s)." % e)
+            return None
+        info("    Resultado: %s" % corrida.get("html_url", ""))
+        if estado == "verde":
+            info("\nGitHub compilo %s y las pruebas pasaron." % nombre)
+            if todos_errores:
+                diff = git("diff", antes, "HEAD", "--", *archivos_del_plan(pasos), raiz=raiz, check=False)
+                info("Nemotron anota lo que aprendio de este arreglo...")
+                nuevas = aprender(raiz, cfg, clave, todos_errores, diff)
+                for l in nuevas:
+                    info("    Leccion: " + l[2:])
+                if nuevas:
+                    git("add", "--", LECCIONES, raiz=raiz)
+                    git("commit", "-m", "Nemotron aprendio %d leccion(es) arreglando %s [skip ci]" % (len(nuevas), nombre), raiz=raiz)
+                    git("push", "origin", rama, raiz=raiz, capturar=False)
+            return True
+        if estado == "faltan":
+            info("GitHub todavia no compila %s: faltan archivos del plan." % nombre)
+            return None
+        if not errores:
+            aviso("La compilacion fallo, pero no encontre los errores del compilador.")
+            return False
+        if vuelta >= intentos:
+            break
+        # si Claude subio algo nuevo mientras tanto, eso va primero
+        git("fetch", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (rama, rama), raiz=raiz)
+        if git("rev-parse", "origin/" + rama, raiz=raiz) != sha:
+            info("Claude subio cambios a %s mientras compilaba; esos van primero." % rama)
+            return None
+        todos_errores.extend(errores)
+        if not hacer_arreglo(raiz, nombre, general, pasos, errores, vuelta + 1, cfg, clave):
+            break
+        info("Subiendo el arreglo a GitHub...")
+        git("push", "origin", rama, raiz=raiz, capturar=False)
+    git("push", "origin", rama, raiz=raiz, check=False, capturar=False)   # sube las respuestas para que Claude las vea
+    info("\nNemotron no pudo arreglarlo solo en %d intento(s)." % intentos)
+    return False
+
+
+# ---------------------------------------------------------------------------
 # Programa principal
 # ---------------------------------------------------------------------------
 def hacer_paso(raiz, nombre, general, paso, cfg, clave):
@@ -523,8 +822,9 @@ def hacer_paso(raiz, nombre, general, paso, cfg, clave):
     return ok
 
 
-def correr_plan(raiz, nombre, cfg, clave, repetir=(), sin_subir=False, callado=False):
-    """Hace los pasos pendientes de un plan y los sube. Devuelve True si hubo pasos."""
+def correr_plan(raiz, nombre, cfg, clave, repetir=(), sin_subir=False, callado=False, intentos=3):
+    """Hace los pasos pendientes de un plan, los sube y espera la compilacion (se corrige solo si falla).
+    Devuelve True si hubo pasos."""
     rama = preparar_rama(raiz, nombre)
     general, pasos = leer_plan(raiz, nombre)
     hechos = progreso(raiz, nombre) - set(repetir)
@@ -563,6 +863,15 @@ def correr_plan(raiz, nombre, cfg, clave, repetir=(), sin_subir=False, callado=F
         if dueno:
             info("Compilacion en GitHub: https://github.com/%s/%s/actions?query=branch%%3A%s"
                  % (dueno, repo, rama.replace("/", "%2F")))
+    if todo_bien and not sin_subir and intentos > 0:
+        compila = autocorregir(raiz, nombre, rama, general, pasos, cfg, clave, intentos)
+        if compila is True:
+            info("\n" + ("Listo: %s compila y pasa sus pruebas. Claude lo revisa cuando quieras." % nombre if callado
+                          else "Listo: %s compila y pasa sus pruebas. Dile a Claude: \"Nemotron termino %s\" si quieres que lo revise." % (nombre, nombre)))
+            return True
+        if compila is False:
+            info("\n" + ("Claude lo ve solo." if callado else "Dile a Claude: \"Nemotron no pudo arreglar %s\"." % nombre))
+            return True
     if callado:
         info("\n" + ("Terminado. Claude revisa %s solo; no tienes que hacer nada." % nombre if todo_bien
                      else "Un paso de %s quedo para revisar; Claude lo ve solo." % nombre))
@@ -586,7 +895,7 @@ def ramas_remotas(raiz):
     return planes
 
 
-def vigilar(raiz, cfg, clave, cada):
+def vigilar(raiz, cfg, clave, cada, intentos=3):
     info("=== Modo vigilar ===")
     info("Deja esta ventana abierta y la PC encendida. Cada vez que Claude suba un plan o una correccion,")
     info("se la paso a Nemotron y subo el codigo solo. Para salir pulsa Ctrl+C.\n")
@@ -599,7 +908,7 @@ def vigilar(raiz, cfg, clave, cada):
                 if vistos.get(nombre) == sha:
                     continue
                 try:
-                    if correr_plan(raiz, nombre, cfg, clave, callado=True):
+                    if correr_plan(raiz, nombre, cfg, clave, callado=True, intentos=intentos):
                         info("\n[%s] Sigo vigilando...\n" % time.strftime("%H:%M"))
                 except SystemExit:
                     info("\n[%s] Ese plan fallo. Lo vuelvo a intentar cuando Claude suba algo nuevo.\n"
@@ -627,6 +936,8 @@ def main():
     ap.add_argument("--sin-subir", action="store_true", help="no sube los cambios a GitHub")
     ap.add_argument("--vigilar", action="store_true", help="se queda esperando los planes de Claude y los hace solo")
     ap.add_argument("--cada", type=int, default=60, help="segundos entre revisiones en modo vigilar (minimo 30)")
+    ap.add_argument("--intentos", type=int, default=3, help="veces que Nemotron intenta corregirse solo si GitHub no compila (0 = nunca)")
+    ap.add_argument("--arreglar", action="store_true", help="solo espera la ultima compilacion del plan y, si falla, Nemotron se corrige")
     args = ap.parse_args()
 
     info("AnalogHM Plugin Builder %s  (Claude planea, Nemotron escribe)\n" % VERSION)
@@ -638,8 +949,9 @@ def main():
         if args.clave and not args.plan and not args.vigilar:
             return
 
+    intentos = max(0, min(5, args.intentos))
     if args.vigilar:
-        vigilar(raiz, cfg, clave, max(30, args.cada))
+        vigilar(raiz, cfg, clave, max(30, args.cada), intentos)
         return
 
     nombre = args.plan
@@ -657,7 +969,14 @@ def main():
     if not re.match(r"^[A-Za-z0-9_\-]+$", nombre):
         fallo("Nombre de plan no valido: %s" % nombre)
 
-    correr_plan(raiz, nombre, cfg, clave, repetir=args.repetir, sin_subir=args.sin_subir)
+    if args.arreglar:
+        rama = preparar_rama(raiz, nombre)
+        general, pasos = leer_plan(raiz, nombre)
+        r = autocorregir(raiz, nombre, rama, general, pasos, cfg, clave, max(1, intentos))
+        info("\n" + {True: "Listo: %s compila y pasa sus pruebas." % nombre,
+                      False: "Dile a Claude: \"Nemotron no pudo arreglar %s\"." % nombre}.get(r, "No habia nada que arreglar."))
+        return
+    correr_plan(raiz, nombre, cfg, clave, repetir=args.repetir, sin_subir=args.sin_subir, intentos=intentos)
 
 
 if __name__ == "__main__":
