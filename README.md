@@ -1015,6 +1015,33 @@ Colección virtual de 12 micrófonos (versión 2.0) con preamp y sala integrados
 - 19 presets (Male/Female Vocal, Trap, Dembow, Reggaeton, Rap, R&B, Pop, Balada, Drill, Afrobeat, Podcast, Rock, Coro, Plate, Transformador, Lofi 610...). Los presets no cambian tu SOURCE MIC. **Save/Load** para tus propios presets.
 - Sobremuestreo 2x (49 muestras de latencia, compensada). Ventana escalable.
 
+## Top Cápsula
+
+Armario de micrófonos en forma de equipo de rack de 3 unidades con aspecto real: pintura en polvo azul grafito, placa de latón grabada, 8 teclas de tapa crema que se iluminan, perillas moleteadas con tapa de aluminio, pantallas ámbar, pantalla de fósforo verde con la curva y medidor de LEDs. Quita el color de **tu micrófono** y le pone el de uno de **8 micrófonos clásicos**.
+
+- **Tu micrófono** (13): Ninguno (plano), Neumann TLM 103, AKG C414 XLII, Audio-Technica AT2020, Rode NT1-A, Audio-Technica AT2035, Rode NT1, Behringer C-1, MXL 990, Samson C01, Shure SM58, Shure SM7B y Blue Yeti. Curvas aproximadas a partir de las gráficas publicadas por cada fabricante. **Corrección** de 0 a 100 %. La corrección es completa de 50 Hz a 14 kHz y se apaga suave fuera de ese rango; lo que sube se limita a +6 dB y lo que baja a -9 dB (no inventa lo que el micrófono no captó).
+- **Micrófono clásico** (8, con nombres propios): Terciopelo, Estudio, Cálido, Gigante, Golpe, Seda, Brillo y Aire.
+- **Cantidad**: 0 (nada) a 200 % (MÁX); NORM = 100 %.
+- **Proximidad**: graves de cercanía hasta +6 dB. **Corte de graves**: apagado, 40, 80 o 120 Hz (12 dB/oct). **Salida** ±12 dB.
+- **Nivelar** (viene encendido): la zona de la voz (150 Hz a 6 kHz) queda en el mismo volumen al cambiar de micrófono o de cantidad, para comparar con justicia.
+- Motor: la curva total se convierte en un filtro FIR de fase mínima de 2048 puntos (método del cepstrum), aplicado con convolución por particiones. 256 muestras de latencia (compensada). Al cambiar algo, la curva nueva entra con un fundido (sin clicks).
+- 9 presets; los presets no cambian tu micrófono. Ventana de cualquier tamaño (40 % a 250 %) que recuerda el último tamaño.
+
+Qué se comprobó (`tests/TopCapsulaTest.cpp`):
+
+| Prueba | Resultado |
+|---|---|
+| Cantidad 0 | transparente (diferencia -138 dB) |
+| 8 micrófonos al 100 y 200 % | la curva medida es la diseñada: error máximo 0.23 dB (40 Hz a 16 kHz) |
+| 12 micrófonos de origen | corrección con error máximo 0.26 dB |
+| Proximidad 100 % | +5.5 dB a 50 Hz |
+| Corte 80 Hz | -3.0 dB en 80 Hz, -12.3 dB en 40 Hz |
+| Nivelar | zona de la voz en 0.00 dB |
+| Cambio de micrófono con sonido | sin clicks |
+| 44.1, 96 y 192 kHz | misma curva (error 0.14 dB) |
+
+Las curvas de los 8 micrófonos son valores iniciales de carácter: se igualan con las mediciones de una referencia de software que eligió el usuario (archivo de prueba con clics, barridos a tres niveles, escaleras de nivel, ruido rosa y voz; exportaciones R0, N1 a N8, X1 a X8, M1 a M8, P1 y P2).
+
 ## Top EQ-1A
 
 Ecualizador pasivo a válvulas con el panel distribuido como el original de los años 50 (placa azul pizarra pintada, perillas de baquelita con falda y estrella, perillas de barra para CPS y KCS, selector de pico para ATTEN SEL, palanca **IN** que saca solo el EQ, lámpara piloto de joya y perilla **OFF/ON**). El texto de marca es propio ("TOP / PROGRAM EQUALIZER / EQ-1A").

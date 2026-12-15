@@ -1239,6 +1239,37 @@ endforeach()
 # Prueba offline opcional:  cmake -DTVC_BUILD_TESTS=ON
 # ---------------------------------------------------------------------------
 option(TVC_BUILD_TESTS "Compilar prueba offline del DSP" OFF)
+# ---------------------------------------------------------------------------
+# TOP CAPSULA: armario de microfonos (quita el color de tu microfono y pone el de 8 clasicos)
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopCapsula
+    VERSION                     1.0.0
+    COMPANY_NAME                "TopVocal"
+    BUNDLE_ID                   "com.topvocal.topcapsula"
+    PRODUCT_NAME                "Top Capsula"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tcps
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx EQ
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopCapsula PRIVATE
+    TopCapsula/Source/TopCapsulaProcessor.cpp
+    TopCapsula/Source/TopCapsulaEditor.cpp
+)
+target_include_directories(TopCapsula PRIVATE Source Top3A/Source TopCapsula/Source)
+target_compile_definitions(TopCapsula PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopCapsula
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
 if(TVC_BUILD_TESTS)
     juce_add_console_app(TVCOfflineTest PRODUCT_NAME "TVCOfflineTest")
     target_sources(TVCOfflineTest PRIVATE tests/OfflineTest.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UI/ConsoleWidgets.cpp)
@@ -1454,4 +1485,9 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopSpectraTest PRIVATE Source TopSpectra/Source)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopCapsulaTest PRODUCT_NAME "TopCapsulaTest")
+    target_sources(TopCapsulaTest PRIVATE tests/TopCapsulaTest.cpp TopCapsula/Source/TopCapsulaProcessor.cpp TopCapsula/Source/TopCapsulaEditor.cpp)
+    target_include_directories(TopCapsulaTest PRIVATE Source Top3A/Source TopCapsula/Source)
+    target_compile_definitions(TopCapsulaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Capsula")
+    target_link_libraries(TopCapsulaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
