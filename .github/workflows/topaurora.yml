@@ -1,0 +1,18 @@
+# Top Aurora: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Aurora
+
+on:
+  push:
+    branches: [ main, topaurora ]
+    paths:
+      - 'TopAurora/**'
+      - 'tests/TopAuroraTest.cpp'
+      - '.github/workflows/topaurora.yml'
+  workflow_dispatch:
+
+jobs:
+  topaurora:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopAurora
+      product: Top Aurora

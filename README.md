@@ -1084,3 +1084,19 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 - **EQ pasivo**: LOW PEAK 0 a +10 dB (20 Hz-1 kHz), MID DIP 0 a -10 dB (200 Hz-7 kHz), HI PEAK 0 a +10 dB (1.5-20 kHz), 11 frecuencias cada uno, XFMR IN (transformador de salida). **La forma de las bandas está ajustada a 14 mediciones por impulso** (paquete "VOXBOX IRS" de PastToFutureReverbs; los archivos no se incluyen): LOW Q 0.6, MID Q 1.1, HI Q 0.8. Ahora se calcula desde el prototipo analógico a 8x (sin compresión de frecuencias cerca de 20 kHz). 13 presets llevan el nombre y el ajuste de cada medición.
 - **De-esser LC / limitador** (después del EQ, antes de la etapa final): 3K, 6K, 9K o 12K con una red LC pasiva en serie con la fotorresistencia (con poca reducción la muesca es ancha y suave, con mucha es profunda y estrecha), 10:1, ataque 2 ms, release 0.5 s, hasta 32 dB. LIMIT 10:1 calibrado: 5 dB de reducción con +4 dBu y THRESHOLD al máximo.
 - **VU** con 5 lecturas: G-R, LINE IN, PRE OUT, EQ OUT y D-S. POWER, lámpara READY y OUTPUT. El interruptor de 48V y el jack son solo decorativos.
+
+## Top Aurora
+
+Realzador dinámico multibanda de AnalogHM, con interfaz galáctica (una aurora en el cielo de otro planeta). Diseño propio: la señal se reparte en cuatro bandas (graves, medios, medios altos y agudos, cortes en 120 Hz, 3 kHz y 9 kHz) y cada banda tiene una "luz" lateral que se suma o se resta. Con poco nivel la luz sale entera; con mucho nivel se frena. Así lo bajito cambia y lo fuerte casi no. No crea armónicos nuevos y no tiene latencia.
+
+| Modo | Qué hace |
+|---|---|
+| **NOVA** | Las cuatro bandas suman: el detalle bajito (respiraciones, colas, ambiente) sube hasta 10 dB y lo fuerte queda igual. |
+| **NEBULOSA** | Lo contrario: lo bajito baja (limpia soplido y ruido de fondo). Con la misma CANTIDAD y MEZCLA deshace a NOVA. La señal original siempre pasa; la MEZCLA dice cuánto se resta. |
+| **ÉTER** | Solo medios altos y agudos: aire y brillo que se calman solos cuando la voz sube. Mejor con poca MEZCLA (15 a 30 %). |
+| **COLAPSO** | Compresor de una banda (4:1 o variable) para aplastar en paralelo. |
+| **DESTELLO** | Compuerta delante de COLAPSO: la sala suena gorda y se corta de golpe. Con MEZCLA en 0 queda solo la compuerta. |
+
+Controles: **CANTIDAD** (mueve el umbral, con compensación automática de volumen), **MEZCLA** (seco a procesado), **FILTRO SC** del detector (APAGADO, CORTE 150 = 12 dB/oct en 150 Hz para que el bombo no haga bombear, INCLINA = +3 dB/oct), medidor **IN / GR** (IN: entrada comparada con el umbral; GR: cuánto realza, baja o comprime la banda más activa) y **POWER**. En **AJUSTES**: Margen (umbral fino), Liberación, Salida, Ratio (4:1 o variable), Rodilla (suave o dura) y Enlace L/R. Trae 13 presets.
+
+Pruebas: `tests/TopAuroraTest.cpp` (respuesta plana con MEZCLA 0, realce de hasta 10 dB en lo bajito, NOVA → NEBULOSA vuelve a la original, ÉTER solo en agudos, relación 4:1, compuerta, filtro del detector, compensación de volumen, enlace estéreo, 44.1/96 kHz). Compilación propia en Actions: flujo **Top Aurora**, artefactos **TopAurora-Windows** y **TopAurora-macOS**.
