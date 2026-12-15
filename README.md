@@ -545,14 +545,50 @@ Realzador de volumen (VST3 Windows/macOS + AU en macOS) con diseño espacial pro
 
 ## Top Orbit
 
-Imagen estéreo multibanda (VST3 Windows/macOS + AU en macOS) con diseño espacial propio: un mapa de órbitas muestra lo ancho que suena cada frecuencia como una nebulosa, y un radar (vectorscopio) muestra la salida.
+Imagen estéreo multibanda (VST3 Windows/macOS + AU en macOS) con diseño espacial propio: un sistema planetario vivo. Cada banda es una aurora de su color en el mapa de órbitas, una corriente de estrellas se abre tanto como suena de ancha cada frecuencia, el radar barre la salida y las perillas son planetas con su satélite.
 
 - Todo trabaja en Medio/Lados. El ancho solo cambia los Lados, así que la suma en mono queda igual.
 - Hasta 4 bandas con cortes Linkwitz-Riley de 4.º orden; las bandas se compensan en fase y con ancho 0 suman plano.
 - Sin latencia.
+- **Ventana de cualquier tamaño** (del 40 % al 250 %, sin deformarse ni verse borrosa); recuerda el último tamaño en el proyecto.
 
 | Control | Qué hace |
 |---|---|
+| **Bandas 1 a 4** | Cuántas bandas usar. Los cortes son estrellas que se arrastran en el mapa (doble clic = valor inicial) |
+| **Ancho** (por banda) | -100 = mono, 0 = como entra, +100 = el doble de lados. Rueda del ratón sobre el mapa también lo cambia |
+| **Paneo** (por banda) | Balance de la banda: el lado contrario baja (-100 = solo izquierda, +100 = solo derecha) |
+| **Giro** (por banda) | Rota toda la imagen de la banda hasta 45° a cada lado sin perder volumen (en el radar se ve girar) |
+| **Fase** (por banda) | Medidor de correlación de cada banda (+1 a -1) y el escudo encendido cuando actúa |
+| **Activa / Solo** | Apagar una banda la deja pasar sin cambios; Solo escucha solo esa banda (o varias) |
+| **Unir bandas** | Al mover el ancho de una banda, las demás se mueven lo mismo |
+| **Escudo de fase** | **Proteger** (viene encendido): si al abrir una banda la correlación va a bajar de 0, frena el ancho lo justo; nunca cierra más de como entra. **Corregir**: además cierra lo que ya llega fuera de fase. **Apagado**: el ancho hace exactamente lo que pides |
+| **Recuperar lados** | Lo que se quita de los lados al estrechar vuelve al centro con la fase girada: no se pierde volumen ni ambiente y se oye en mono |
+| **Expansor de mono** | Crea estéreo en fuentes mono o estrechas sin cambiar la suma en mono. **Cometa**: copia retrasada (11 ms) del centro a los lados. **Nebulosa**: gira la fase del centro distinto en cada frecuencia, más natural y respeta los golpes. **Cantidad** 0 a 100 % |
+| **Gravedad** | Todo lo que está por debajo de la frecuencia elegida (40 a 400 Hz) queda en mono |
+| **Radar** | Vectorscopio en tres vistas: **Puntos**, **Rayos** (hacia dónde va la energía) y **Lissajous**; barra de correlación (+1 a -1) y balance L/R |
+| **Salida** | Volumen final (-12 a +12 dB) |
+| **Encendido** | Apagado = señal original, para comparar |
+
+Presets: Voz principal centrada, Coros envolventes, Master ancho y seguro, Graves en mono, Pad gigante, Mono a estéreo (Nebulosa), Guitarra doblada (Cometa), Brillo abierto, Estrechar agudos, Batería con aire, Revisar en mono, Estrechar sin perder volumen, Mezcla ancha protegida y Agudos girados a la derecha.
+
+Qué se comprobó (`tests/TopOrbitTest.cpp`, 30 pruebas):
+
+| Prueba | Resultado |
+|---|---|
+| Inicial | sale igual que entra |
+| 4 bandas en 0 | suma plana (0.000 dB), sin fuga de L a R |
+| Escudo con ruido estéreo y +100 | sin escudo la correlación baja a -0.60; con Proteger queda en 0.00 |
+| Escudo con material sano | no toca nada |
+| Escudo Corregir | lo que llega en contra (-0.93) queda en +0.06 |
+| Giro ±45° | el centro pasa entero a un lado (x1.414, el otro lado en silencio) |
+| Paneo | +100 apaga L; -50 baja R a x0.707 |
+| Recuperar lados | al llevar a mono un sonido ancho: sin recuperar -3.0 dB, con 100 % +0.0 dB |
+| Medidores por banda | mono +1, invertido -1 |
+| Ventana | se escala x0.4 a x2 y reabre al último tamaño |
+
+Mediciones para igualarlo a una referencia de software que eligió el usuario: archivo de prueba con clics, barridos solo en L y solo en R, ruido rosa mono, estéreo e invertido, y una mini mezcla (lista de exportaciones R0, A1 a A6, B1 a B6, C1 a C5).
+
+---|---|
 | **Bandas 1 a 4** | Cuántas bandas usar. Los cortes se arrastran en el mapa (doble clic = valor inicial) |
 | **Ancho** (por banda) | -100 = mono, 0 = como entra, +100 = el doble de lados. Rueda del ratón sobre el mapa también lo cambia |
 | **Activa / Solo** | Apagar una banda la deja pasar sin cambios; Solo escucha solo esa banda (o varias) |
