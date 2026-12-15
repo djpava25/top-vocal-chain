@@ -15,7 +15,7 @@ const Rectangle<float> brassR { 46, 14, 1148, 54 };
 const Pt slots[] { { 22, 46 }, { 22, 374 }, { 1218, 46 }, { 1218, 374 } };
 const Pt brassScrews[] { { 62, 41 }, { 1178, 41 } };
 const float secX[] { 324.0f, 754.0f, 968.0f };
-const Rectangle<float> srcLcd { 68, 100, 232, 36 }, descLcd { 350, 310, 378, 32 }, amtLcd { 811, 328, 100, 30 }, presetLcd { 660, 25, 290, 32 };
+const Rectangle<float> srcLcd { 68, 100, 232, 36 }, descLcd { 350, 320, 378, 30 }, amtLcd { 811, 328, 100, 30 }, presetLcd { 660, 25, 290, 32 };
 const Rectangle<float> crtR { 988, 98, 190, 118 }, meterR { 988, 230, 190, 9 };
 const Pt cSrc { 184, 220 }, cCorr { 184, 334 }, cAmt { 861, 214 }, cProx { 1012, 292 }, cCut { 1083, 292 }, cOut { 1154, 292 };
 constexpr float rSrc = 50.0f, rCorr = 21.0f, rAmt = 64.0f, rSmall = 21.0f;
@@ -79,8 +79,12 @@ static void drawSilk (Graphics& g)
     textAt (g, U ("CORRECCI\xc3\x93N"), cCorr.x, 378, tracked (10.5f, true, 0.1f));
     // nombres de los 8 microfonos (debajo de la vitrina, con su piloto)
     for (int i = 0; i < cap::numProfiles; ++i)
-        textAt (g, upper (U (cap::profileName (i))), micSlot (i).getCentreX(), 295.0f, tracked (8.6f, true, 0.02f), Justification::centred, 60.0f);
-    textAt (g, U ("QUITA EL COLOR DE TU MICR\xc3\x93" "FONO Y PONE EL DEL CL\xc3\x81SICO"), 539, 358, tracked (9.0f, true, 0.1f), Justification::centred, 420);
+    {
+        textAt (g, upper (U (cap::profileName (i))), micSlot (i).getCentreX(), 294.0f, tracked (8.6f, true, 0.02f), Justification::centred, 60.0f);
+        textAt (g, U (cap::profileStyle (i)).fromFirstOccurrenceOf (" ", false, false), micSlot (i).getCentreX(), 306.0f, sans (8.4f, false), Justification::centred, 60.0f);
+    }
+    textAt (g, U ("QUITA EL COLOR DE TU MICR\xc3\x93" "FONO Y PONE EL DEL CL\xc3\x81SICO"), 539, 366, tracked (9.0f, true, 0.1f), Justification::centred, 420);
+    textAt (g, U ("Los nombres de los modelos son marcas de sus due\xc3\xb1os; solo indican a qu\xc3\xa9 sonido se parece."), 539, 380, sans (7.6f, false), Justification::centred, 420);
     // cantidad: 0 a 200 %
     scaleTicks (g, cAmt, rAmt + 9.0f, 21, 4.0f, 8.0f, 5);
     const String lab[] { "0", "50", "NORM", "150", U ("M\xc3\x81X") };
@@ -507,7 +511,8 @@ public:
         }
         for (int i = 0; i < 8; ++i)
         {
-            btn[(size_t) i].setTooltip (U (cap::profileName (i)) + ": " + U (cap::profileText (i)));
+            btn[(size_t) i].setTooltip (U (cap::profileName (i)) + " (" + U (cap::profileStyle (i)) + "): " + U (cap::profileText (i))
+                                        + U (". Los nombres de los modelos son marcas de sus due\xc3\xb1os y solo indican a qu\xc3\xa9 sonido se parece."));
             btn[(size_t) i].onClick = [this, i] { setParam ("mic", (float) i); };
             addAndMakeVisible (btn[(size_t) i]);
         }
@@ -711,7 +716,7 @@ public:
     {
         const auto s = proc.settings();
         lcd (g, srcLcd, upper (U (cap::sourceName (s.src))), 14.0f);
-        lcd (g, descLcd, U (cap::profileText (s.mic)), 13.0f);
+        lcd (g, descLcd, U (cap::profileText (s.mic)) + "  (" + U (cap::profileStyle (s.mic)) + ")", 12.5f);
         lcd (g, amtLcd, String (roundToInt (s.amt)) + " %", 15.0f);
         lcd (g, presetLcd, proc.getProgramName (proc.getCurrentProgram()), 13.0f);
         g.setColour (Colour (0xffffc46b).withAlpha (param ("power") > 0.5f ? 0.8f : 0.2f));

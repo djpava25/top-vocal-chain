@@ -60,6 +60,12 @@ inline const char* profileName (int i)
     static const char* n[] { "Terciopelo", "Estudio", "C\xc3\xa1lido", "Gigante", "Golpe", "Seda", "Brillo", "Aire" };
     return n[std::clamp (i, 0, numProfiles - 1)];
 }
+// a que microfono se parece cada sonido (solo como referencia; los nombres son marcas de sus duenos)
+inline const char* profileStyle (int i)
+{
+    static const char* n[] { "estilo M 49", "estilo U 87", "estilo U 67", "estilo U 47", "estilo 47 FET", "estilo C12", "estilo C414", "estilo C-800G" };
+    return n[std::clamp (i, 0, numProfiles - 1)];
+}
 inline const char* profileText (int i)
 {
     static const char* t[] { "V\xc3\xa1lvula suave y c\xc3\xa1lida, agudos de seda",
