@@ -3,8 +3,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopOrbitProcessor.h"
 
-// TOP ORBIT: un sistema planetario. Cada banda es una orbita: cuanto mas ancha, mas se abre la nebulosa de su
-// zona en el mapa. El vectorscopio es el radar de la nave y la Gravedad mantiene los graves en el centro.
+// TOP ORBIT: un sistema planetario vivo. Cada banda es una orbita: cuanto mas ancha, mas se abre la corriente de
+// estrellas de su zona en el mapa. El radar barre la salida, el escudo cuida la fase y la Gravedad mantiene los
+// graves en el centro. La ventana se agranda o se achica a cualquier tamano sin perder nitidez.
 namespace orbui
 {
 class LnF : public juce::LookAndFeel_V4
@@ -30,12 +31,14 @@ public:
     void resized() override;
     void tickNow();
     void setScopeMode (int);
-    static constexpr int baseW = 1000, baseH = 640;
+    static constexpr int baseW = 1160, baseH = 780;
 
 private:
     void timerCallback() override { tickNow(); }
+    TopOrbitProcessor& proc;
     orbui::LnF lnf;
     std::unique_ptr<orbui::MainView> view;
     juce::TooltipWindow tips { this, 700 };
+    bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopOrbitEditor)
 };

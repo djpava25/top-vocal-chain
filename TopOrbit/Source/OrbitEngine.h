@@ -15,6 +15,13 @@
 //      que no le tocan, asi la suma de las bandas es plana y M y S quedan con la misma fase.
 //   3. Ancho por banda: S de la banda x (1 + ancho/100). -100 = mono, 0 = igual, +100 = el doble de Lados.
 //   4. Gravedad: todo lo que esta por debajo de su frecuencia queda en mono (graves firmes).
+//   5. Escudo de fase: mide cada banda y limita su ancho para que la correlacion no baje de 0 (sin cancelaciones
+//      al sumar en mono). "Proteger" solo frena lo que el usuario abre; "Corregir" tambien cierra lo que ya
+//      llega fuera de fase.
+//   6. Giro y Paneo por banda: el giro rota la imagen (en el radar se ve girar) sin perder energia; el paneo es un
+//      balance clasico (el lado contrario baja).
+//   7. Recuperar lados: lo que se quita de los Lados al estrechar vuelve al Medio con la fase girada, para que
+//      no se pierda al sumar en mono.
 namespace orb
 {
 static constexpr int maxBands = 4;
@@ -27,6 +34,10 @@ struct Settings
     std::array<float, maxBands> width { 0, 0, 0, 0 };      // -100 .. +100
     std::array<bool, maxBands> on { true, true, true, true };
     std::array<bool, maxBands> solo { false, false, false, false };
+    std::array<float, maxBands> pan { 0, 0, 0, 0 };        // -100 (izquierda) .. +100 (derecha)
+    std::array<float, maxBands> rot { 0, 0, 0, 0 };        // grados, -45 .. +45 (positivo = hacia la derecha)
+    int shield = 1;           // 0 = apagado, 1 = proteger, 2 = corregir
+    float recover = 0.0f;     // 0 .. 100
     bool stereoize = false;
     int stzMode = 0;          // 0 = Cometa (retardo), 1 = Nebulosa (fase)
     float stzAmount = 0.0f;   // 0 .. 100
@@ -40,10 +51,14 @@ struct Settings
 class Nebula
 {
 public:
-    void prepare (double sr)
+    void prepare (double sr, bool alt = false)
     {
-        static const double f[] { 190.0, 410.0, 830.0, 1630.0, 3100.0, 5900.0 };
-        static const double q[] { 0.55, 0.62, 0.58, 0.66, 0.6, 0.7 };
+        static const double fa[] { 190.0, 410.0, 830.0, 1630.0, 3100.0, 5900.0 };
+        static const double qa[] { 0.55, 0.62, 0.58, 0.66, 0.6, 0.7 };
+        // segunda cadena (Recuperar lados): otras frecuencias y Q bajo, para no dejar huecos marcados
+        static const double fb[] { 260.0, 700.0, 1900.0, 4800.0, 9000.0, 14000.0 };
+        static const double qb[] { 0.35, 0.4, 0.38, 0.42, 0.4, 0.45 };
+        const double* f = alt ? fb : fa; const double* q = alt ? qb : qa;
         for (int i = 0; i < n; ++i)
         {
             const double w = juce::MathConstants<double>::twoPi * std::min (f[i], sr * 0.45) / sr;
@@ -150,6 +165,38 @@ public:
     void process (float& m, float& s) { m = ap.processSample (0, m); s = hp.processSample (1, s); }
 private:
     juce::dsp::LinkwitzRileyFilter<float> hp, ap;
+};
+
+// Escudo de fase de una banda. Con M y S de la banda antes del ancho calcula el mayor ancho que deja la
+// correlacion por encima de `floorCorr`:   (Em - w^2 Es) / (Em + w^2 Es) >= c   =>   w^2 <= Em (1 - c) / (Es (1 + c)).
+// (Si M y S estan correlados la correlacion real es incluso mayor, asi que el calculo queda del lado seguro.)
+// Devuelve el factor (0..1) por el que se multiplica el ancho; baja rapido (30 ms) y vuelve despacio (400 ms).
+struct Shield
+{
+    double em = 0.0, es = 0.0, aE = 0.0, aAtk = 0.0, aRel = 0.0;
+    float g = 1.0f;
+    static constexpr double floorCorr = 0.05;
+    void prepare (double sr)
+    {
+        aE = 1.0 - std::exp (-1.0 / (0.12 * sr));
+        aAtk = 1.0 - std::exp (-1.0 / (0.03 * sr));
+        aRel = 1.0 - std::exp (-1.0 / (0.4 * sr));
+        reset();
+    }
+    void reset() { em = es = 0.0; g = 1.0f; }
+    float process (float m, float s, float wUser, int mode)
+    {
+        em += aE * ((double) m * m - em); es += aE * ((double) s * s - es);
+        double target = 1.0;
+        if (mode > 0 && wUser > 1.0e-6f && es > 1.0e-12)
+        {
+            const double wMax = std::sqrt (em * (1.0 - floorCorr) / (es * (1.0 + floorCorr)));
+            const double lim = mode == 1 ? std::max (1.0, wMax) : wMax;   // Proteger: nunca mas estrecho que como entra
+            target = std::min (1.0, lim / (double) wUser);
+        }
+        g += (float) ((target < g ? aAtk : aRel) * (target - g));
+        return g;
+    }
 };
 
 // Velocidad a la que se aplican los cambios del usuario (sin clicks)

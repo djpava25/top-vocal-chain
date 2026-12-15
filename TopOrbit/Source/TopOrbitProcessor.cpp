@@ -26,6 +26,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopOrbitProcessor::createLay
         addF (bandId ("w", b), "Ancho " + n, { -100.0f, 100.0f, 0.1f }, 0.0f, "", 0);
         addB (bandId ("on", b), "Banda " + n + " activa", true);
         addB (bandId ("solo", b), "Solo " + n, false);
+        addF (bandId ("pan", b), "Paneo " + n, { -100.0f, 100.0f, 0.1f }, 0.0f, "", 0);
+        addF (bandId ("rot", b), "Giro " + n, { -45.0f, 45.0f, 0.1f }, 0.0f, String::fromUTF8 ("\xc2\xb0"), 0);
     }
     addB ("link", "Unir bandas", false);
     addB ("stz", "Expansor de mono", false);
@@ -35,6 +37,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopOrbitProcessor::createLay
     addF ("gravhz", "Frecuencia de Gravedad", hz (40.0f, 400.0f, 120.0f), 120.0f, "Hz", 0);
     addF ("out", "Salida", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB", 1);
     addB ("power", "Encendido", true);
+    ps.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "shield", 1 }, "Escudo de fase", StringArray { "Apagado", "Proteger", "Corregir" }, 1));
+    addF ("rec", "Recuperar lados", { 0.0f, 100.0f, 0.1f }, 0.0f, "%", 0);
     return { ps.begin(), ps.end() };
 }
 
@@ -46,6 +50,9 @@ TopOrbitProcessor::TopOrbitProcessor()
     for (auto& s : scopeL) s.store (0.0f);
     for (auto& s : scopeR) s.store (0.0f);
     for (auto& w : bandWidth) w.store (0.0f);
+    for (auto& w : bandCorr) w.store (1.0f);
+    for (auto& w : bandLevel) w.store (-90.0f);
+    for (auto& w : shieldCut) w.store (0.0f);
 }
 
 bool TopOrbitProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -67,7 +74,11 @@ orb::Settings TopOrbitProcessor::settings() const
         s.width[(size_t) b] = p (bandId ("w", b));
         s.on[(size_t) b] = p (bandId ("on", b)) > 0.5f;
         s.solo[(size_t) b] = p (bandId ("solo", b)) > 0.5f;
+        s.pan[(size_t) b] = p (bandId ("pan", b));
+        s.rot[(size_t) b] = p (bandId ("rot", b));
     }
+    s.shield = juce::jlimit (0, 2, (int) p ("shield"));
+    s.recover = p ("rec");
     s.stereoize = p ("stz") > 0.5f;
     s.stzMode = juce::jlimit (0, 1, (int) p ("stzmode"));
     s.stzAmount = p ("stzamt");
@@ -84,7 +95,8 @@ void TopOrbitProcessor::prepareToPlay (double sampleRate_, int samplesPerBlock)
     maxBlock = std::max (1, samplesPerBlock);
     splitter.prepare (sr, maxBlock); splitter.reset();
     gravity.prepare (sr, maxBlock); gravity.reset();
-    nebula.prepare (sr);
+    nebula.prepare (sr); recNeb.prepare (sr, true); recNeb.reset();
+    for (auto& sh : shields) sh.prepare (sr);
     stzHp.setLow (140.0, sr); stzHp.reset();
     stzLp.setLow (9000.0, sr); stzLp.reset();
     cometLen = std::max (1, (int) std::round (0.011 * sr));     // Cometa: 11 ms de retardo
@@ -93,12 +105,18 @@ void TopOrbitProcessor::prepareToPlay (double sampleRate_, int samplesPerBlock)
     const auto s = settings();
     xoverNow = s.xover; splitter.setCutoffs (xoverNow);
     gravity.setCutoff (s.gravityHz);
-    for (int b = 0; b < orb::maxBands; ++b) { widthR[(size_t) b].reset (sr, 0.04, 1.0f); gainR[(size_t) b].reset (sr, 0.02, 1.0f); }
-    stzR.reset (sr, 0.05, 0.0f); outR.reset (sr, 0.05, 1.0f);
+    for (int b = 0; b < orb::maxBands; ++b)
+    {
+        widthR[(size_t) b].reset (sr, 0.04, 1.0f); gainR[(size_t) b].reset (sr, 0.02, 1.0f);
+        rotR[(size_t) b].reset (sr, 0.04, s.rot[(size_t) b]); panR[(size_t) b].reset (sr, 0.04, s.pan[(size_t) b]);
+        updateRot (b, s.rot[(size_t) b]); updatePan (b, s.pan[(size_t) b]);
+    }
+    stzR.reset (sr, 0.05, 0.0f); outR.reset (sr, 0.05, 1.0f); recR.reset (sr, 0.05, s.recover * 0.01f);
     powerR.reset (sr, 0.03, p ("power") > 0.5f ? 1.0f : 0.0f);
     gravR.reset (sr, 0.05, s.gravity ? 1.0f : 0.0f);
     lastBands = s.bands;
     cLR = cLL = cRR = 0.0; bM.fill (0.0); bS.fill (0.0); outAcc = 0.0;
+    bLL.fill (0.0); bRR.fill (0.0); bLR.fill (0.0);
     prepared = true;
 }
 
@@ -135,6 +153,8 @@ void TopOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     outR.set (juce::Decibels::decibelsToGain (s.outDb));
     powerR.set (p ("power") > 0.5f ? 1.0f : 0.0f);
     gravR.set (s.gravity ? 1.0f : 0.0f);
+    recR.set (s.recover * 0.01f);
+    for (int b = 0; b < orb::maxBands; ++b) { rotR[(size_t) b].set (s.rot[(size_t) b]); panR[(size_t) b].set (s.pan[(size_t) b]); }
 
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
@@ -171,30 +191,35 @@ void TopOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         const float gv = gravR.next();
         m += gv * (mg - m); sd += gv * (sg - sd);
 
-        // 3. bandas y ancho
-        float mo = 0.0f, so = 0.0f;
-        if (s.bands == 1)
+        // 3. bandas: ancho (con escudo de fase), giro y paneo
+        float mo = 0.0f, so = 0.0f, lost = 0.0f;
+        if (s.bands == 1) { bands[0][0] = m; bands[0][1] = sd; }
+        else splitter.split (m, sd, s.bands, bands);
+        for (int b = 0; b < orb::maxBands; ++b)
         {
-            const float w = widthR[0].next(), gg = gainR[0].next();
-            for (int b = 1; b < orb::maxBands; ++b) { widthR[(size_t) b].next(); gainR[(size_t) b].next(); }
-            mo = gg * m; so = gg * w * sd;
-            bM[0] += mA * ((double) mo * mo - bM[0]); bS[0] += mA * ((double) so * so - bS[0]);
+            const size_t ub = (size_t) b;
+            const float wu = widthR[ub].next(), gg = gainR[ub].next();
+            if (rotR[ub].left > 0) updateRot (b, rotR[ub].next());
+            if (panR[ub].left > 0) updatePan (b, panR[ub].next());
+            if (b >= s.bands) continue;
+            const float im = bands[b][0], is = bands[b][1];
+            const float w = wu * shields[ub].process (im, is, wu, s.on[ub] ? s.shield : 0);
+            if (w < 1.0f) lost += gg * (1.0f - w) * is;          // lo que se quita de los lados (para Recuperar)
+            float bm = gg * im, bs = gg * w * is;
+            const float rm = rotC[ub] * bm + rotS[ub] * bs, rs = rotC[ub] * bs - rotS[ub] * bm;   // giro en M/S
+            const float bl = (rm + rs) * panL[ub], br = (rm - rs) * panRt[ub];                  // paneo (balance)
+            bm = 0.5f * (bl + br); bs = 0.5f * (bl - br);
+            mo += bm; so += bs;
+            bM[ub] += mA * ((double) bm * bm - bM[ub]);
+            bS[ub] += mA * ((double) bs * bs - bS[ub]);
+            bLL[ub] += mA * ((double) bl * bl - bLL[ub]); bRR[ub] += mA * ((double) br * br - bRR[ub]); bLR[ub] += mA * ((double) bl * br - bLR[ub]);
         }
-        else
-        {
-            splitter.split (m, sd, s.bands, bands);
-            for (int b = 0; b < orb::maxBands; ++b)
-            {
-                const float w = widthR[(size_t) b].next(), gg = gainR[(size_t) b].next();
-                if (b >= s.bands) continue;
-                const float bm = gg * bands[b][0], bs = gg * w * bands[b][1];
-                mo += bm; so += bs;
-                bM[(size_t) b] += mA * ((double) bm * bm - bM[(size_t) b]);
-                bS[(size_t) b] += mA * ((double) bs * bs - bS[(size_t) b]);
-            }
-        }
+        // 4. recuperar lados: lo quitado vuelve al centro con la fase girada (se oye tambien en mono)
+        const float rg = recR.next();
+        const float back = (float) recNeb.process (lost);
+        mo += rg * back;
 
-        // 4. salida y encendido
+        // 5. salida y encendido
         const float og = outR.next(), pw = powerR.next();
         const float yl = (mo + so) * og, yr = (mo - so) * og;
         const float ol = l + pw * (yl - l), orr = r + pw * (yr - r);
@@ -214,9 +239,27 @@ void TopOrbitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     outDb.store ((float) (10.0 * std::log10 (std::max (2.0 * outAcc, 1e-12))));
     for (int b = 0; b < orb::maxBands; ++b)
     {
-        const double t = bM[(size_t) b] + bS[(size_t) b];
-        bandWidth[(size_t) b].store (t > 1.0e-10 ? (float) (bS[(size_t) b] / t) : 0.0f);
+        const size_t ub = (size_t) b;
+        const double t = bM[ub] + bS[ub];
+        bandWidth[ub].store (t > 1.0e-10 ? (float) (bS[ub] / t) : 0.0f);
+        const double ee = bLL[ub] * bRR[ub];
+        bandCorr[ub].store (ee > 1.0e-20 ? (float) juce::jlimit (-1.0, 1.0, bLR[ub] / std::sqrt (ee)) : 1.0f);
+        bandLevel[ub].store ((float) (10.0 * std::log10 (std::max (0.5 * (bLL[ub] + bRR[ub]), 1.0e-12))));
+        shieldCut[ub].store (b < s.bands ? 1.0f - shields[ub].g : 0.0f);
     }
+}
+
+void TopOrbitProcessor::updateRot (int b, float deg)
+{
+    const float a = deg * juce::MathConstants<float>::pi / 180.0f;
+    rotC[(size_t) b] = std::cos (a); rotS[(size_t) b] = std::sin (a);
+}
+void TopOrbitProcessor::updatePan (int b, float v)
+{
+    // balance: el lado hacia donde se panea queda igual, el otro baja con curva de coseno
+    const float p = juce::jlimit (-1.0f, 1.0f, v * 0.01f), h = juce::MathConstants<float>::halfPi;
+    panL[(size_t) b] = p > 0.0f ? std::cos (p * h) : 1.0f;
+    panRt[(size_t) b] = p < 0.0f ? std::cos (-p * h) : 1.0f;
 }
 
 //==============================================================================
@@ -236,6 +279,9 @@ static const std::vector<OrbPreset>& presets()
         { "Estrechar agudos",              { { "bands", 1 }, { "x1", 6000 }, { "w2", -50 } } },
         { "Bateria con aire",              { { "bands", 2 }, { "x1", 180 }, { "x2", 5000 }, { "w1", -100 }, { "w2", 10 }, { "w3", 35 } } },
         { "Revisar en mono",               { { "w1", -100 }, { "w2", -100 }, { "w3", -100 }, { "w4", -100 } } },
+        { "Estrechar sin perder volumen",  { { "bands", 2 }, { "x1", 250 }, { "x2", 4000 }, { "w1", -100 }, { "w2", -60 }, { "w3", -30 }, { "rec", 70 } } },
+        { "Mezcla ancha protegida",        { { "bands", 3 }, { "x1", 150 }, { "x2", 1000 }, { "x3", 6000 }, { "w1", -100 }, { "w2", 15 }, { "w3", 35 }, { "w4", 50 }, { "shield", 2 } } },
+        { "Agudos girados a la derecha",   { { "bands", 1 }, { "x1", 5000 }, { "rot2", 15 } } },
     };
     return list;
 }

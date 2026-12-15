@@ -46,6 +46,9 @@ public:
     std::atomic<float> balance { 0.0f };         // -1 (izquierda) .. +1 (derecha)
     std::atomic<float> outDb { -90.0f };
     std::array<std::atomic<float>, orb::maxBands> bandWidth;   // ancho medido por banda: 0 = mono, 1 = solo lados
+    std::array<std::atomic<float>, orb::maxBands> bandCorr;    // correlacion de salida por banda (-1 .. +1)
+    std::array<std::atomic<float>, orb::maxBands> bandLevel;   // nivel de salida por banda (dB)
+    std::array<std::atomic<float>, orb::maxBands> shieldCut;   // cuanto ancho quita el escudo (0 .. 1)
     std::atomic<double> sampleRate { 48000.0 };
 
     juce::UndoManager undoManager;
@@ -53,11 +56,14 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    void updateRot (int band, float deg);
+    void updatePan (int band, float v);
     float p (const juce::String& id) const { return apvts.getRawParameterValue (id)->load(); }
 
     orb::Splitter splitter;
     orb::Gravity gravity;
-    orb::Nebula nebula;
+    orb::Nebula nebula, recNeb;
+    std::array<orb::Shield, orb::maxBands> shields;
     orb::OnePole stzHp, stzLp;
     std::vector<float> cometLine;
     int cometPos = 0, cometLen = 1;
@@ -65,12 +71,14 @@ private:
     int maxBlock = 0, currentProgram = 0, lastBands = -1;
     bool prepared = false;
 
-    std::array<orb::Ramp, orb::maxBands> widthR, gainR;
-    orb::Ramp stzR, outR, powerR, gravR;
+    std::array<orb::Ramp, orb::maxBands> widthR, gainR, rotR, panR;
+    std::array<float, orb::maxBands> rotC {}, rotS {}, panL {}, panRt {};
+    orb::Ramp stzR, outR, powerR, gravR, recR;
     std::array<float, orb::maxBands - 1> xoverNow { 200.0f, 2000.0f, 8000.0f };
 
     double cLR = 0, cLL = 0, cRR = 0;                       // correlacion
     std::array<double, orb::maxBands> bM {}, bS {};         // energia M y S por banda
+    std::array<double, orb::maxBands> bLL {}, bRR {}, bLR {}; // correlacion por banda
     double outAcc = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopOrbitProcessor)
