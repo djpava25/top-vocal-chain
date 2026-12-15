@@ -15,7 +15,7 @@ const Rectangle<float> brassR { 46, 14, 1148, 54 };
 const Pt slots[] { { 22, 46 }, { 22, 374 }, { 1218, 46 }, { 1218, 374 } };
 const Pt brassScrews[] { { 62, 41 }, { 1178, 41 } };
 const float secX[] { 324.0f, 754.0f, 968.0f };
-const Rectangle<float> srcLcd { 68, 100, 232, 36 }, descLcd { 350, 288, 378, 36 }, amtLcd { 811, 328, 100, 30 }, presetLcd { 660, 25, 290, 32 };
+const Rectangle<float> srcLcd { 68, 100, 232, 36 }, descLcd { 350, 310, 378, 32 }, amtLcd { 811, 328, 100, 30 }, presetLcd { 660, 25, 290, 32 };
 const Rectangle<float> crtR { 988, 98, 190, 118 }, meterR { 988, 230, 190, 9 };
 const Pt cSrc { 184, 220 }, cCorr { 184, 334 }, cAmt { 861, 214 }, cProx { 1012, 292 }, cCut { 1083, 292 }, cOut { 1154, 292 };
 constexpr float rSrc = 50.0f, rCorr = 21.0f, rAmt = 64.0f, rSmall = 21.0f;
@@ -23,11 +23,10 @@ const Rectangle<float> autoKey { 990, 360, 46, 24 };
 const Pt autoLed { 1052, 372 }, leverC { 1124, 372 }, pilotC { 1174, 372 };
 constexpr float nutR = 12.0f, pilotR = 8.0f, ledR = 5.0f;
 constexpr float a0 = -2.3562f, a1 = 2.3562f;   // recorrido de las perillas (0 = arriba, horario)
-static Rectangle<float> btnR (int i)
-{
-    const float cx = 393.0f + (float) (i % 4) * 98.0f, cy = i < 4 ? 126.0f : 212.0f;
-    return { cx - 39.0f, cy - 19.0f, 78.0f, 38.0f };
-}
+// vitrina iluminada con los 8 microfonos de pie
+const Rectangle<float> caseR { 336, 98, 412, 168 };
+static Rectangle<float> micSlot (int i) { return { 342.0f + (float) i * 50.0f, 102.0f, 50.0f, 162.0f }; }
+static Pt micLed (int i) { return { micSlot (i).getCentreX(), 280.0f }; }
 static Pt polar (Pt c, float r, float a) { return { c.x + r * std::sin (a), c.y - r * std::cos (a) }; }
 
 static Font sans (float h, bool bold = false) { return Font (FontOptions (h, bold ? Font::bold : Font::plain)); }
@@ -78,13 +77,10 @@ static void drawSilk (Graphics& g)
     textAt (g, "0", polar (cCorr, rCorr + 16.0f, a0).x, polar (cCorr, rCorr + 16.0f, a0).y + 2, sans (9.0f, true));
     textAt (g, "100", polar (cCorr, rCorr + 18.0f, a1).x, polar (cCorr, rCorr + 18.0f, a1).y + 2, sans (9.0f, true));
     textAt (g, U ("CORRECCI\xc3\x93N"), cCorr.x, 378, tracked (10.5f, true, 0.1f));
-    // nombres de los 8 microfonos
+    // nombres de los 8 microfonos (debajo de la vitrina, con su piloto)
     for (int i = 0; i < cap::numProfiles; ++i)
-    {
-        const auto r = btnR (i);
-        textAt (g, upper (U (cap::profileName (i))), r.getCentreX(), r.getBottom() + 14.0f, tracked (10.5f, true, 0.08f));
-    }
-    textAt (g, U ("QUITA EL COLOR DE TU MICR\xc3\x93" "FONO Y PONE EL DEL CL\xc3\x81SICO"), 539, 344, tracked (9.0f, true, 0.1f), Justification::centred, 420);
+        textAt (g, upper (U (cap::profileName (i))), micSlot (i).getCentreX(), 295.0f, tracked (8.6f, true, 0.02f), Justification::centred, 60.0f);
+    textAt (g, U ("QUITA EL COLOR DE TU MICR\xc3\x93" "FONO Y PONE EL DEL CL\xc3\x81SICO"), 539, 358, tracked (9.0f, true, 0.1f), Justification::centred, 420);
     // cantidad: 0 a 200 %
     scaleTicks (g, cAmt, rAmt + 9.0f, 21, 4.0f, 8.0f, 5);
     const String lab[] { "0", "50", "NORM", "150", U ("M\xc3\x81X") };
@@ -165,7 +161,9 @@ static Image renderPlate (float k)
     const auto holes = maskOf (iw, ih, k, [] (Graphics& g) { for (Pt c : slots) g.fillRoundedRectangle (c.x - 6.0f, c.y - 13.0f, 12.0f, 26.0f, 6.0f); }, 1);
     const auto bezel = maskOf (iw, ih, k, [] (Graphics& g) { windows (g, 6.0f); g.fillRoundedRectangle (presetLcd.expanded (4.0f), 5.0f); }, 2);
     const auto glass = maskOf (iw, ih, k, [] (Graphics& g) { windows (g, 0.0f); g.fillRoundedRectangle (presetLcd, 2.5f); }, 1);
-    const auto wells = maskOf (iw, ih, k, [] (Graphics& g) { for (int i = 0; i < 8; ++i) g.fillRoundedRectangle (btnR (i).expanded (5.0f), 7.0f); g.fillRoundedRectangle (autoKey.expanded (4.0f), 5.0f); }, 2);
+    const auto wells = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (autoKey.expanded (4.0f), 5.0f); for (int i = 0; i < 8; ++i) { const Pt c = micLed (i); g.fillEllipse (c.x - 5.5f, c.y - 5.5f, 11.0f, 11.0f); } }, 1);
+    const auto caseBezel = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (caseR.expanded (7.0f), 8.0f); }, 2);
+    const auto felt = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (caseR, 4.0f); }, 2);
     const r3d::Mat silkInk = [] { auto m = r3d::srgb (0.93f, 0.88f, 0.74f, 0, 0.32f); m.f0 = 0.03f; return m; }();
     const auto rack = r3d::srgb (0.02f, 0.02f, 0.022f, 0, 0.3f);
     const float cx = (float) iw * 0.5f, cy = (float) ih * 0.5f;
@@ -202,6 +200,22 @@ static Image renderPlate (float k)
         if (silk[i] > 0) { s.m = t3p::mixM (s.m, silkInk, silk[i]); h += 0.3f * silk[i]; }
         if (holes[i] > 0) { s.m = t3p::mixM (s.m, r3d::srgb (0.006f, 0.006f, 0.007f, 0, 0.2f), holes[i]); h -= 6.0f * holes[i]; }
         if (wells[i] > 0) { s.m = t3p::mixM (s.m, t3p::plastic (0.016f, 0.016f, 0.018f, 0.35f), wells[i]); h -= 3.0f * wells[i]; }
+        if (caseBezel[i] > 0)
+        {
+            // marco de la vitrina (plastico negro) y fondo de fieltro iluminado desde arriba
+            s.m = t3p::mixM (s.m, t3p::plastic (0.026f, 0.026f, 0.029f, 0.72f), jlimit (0.0f, 1.0f, caseBezel[i] * 1.5f));
+            h += 3.0f * caseBezel[i];
+            if (felt[i] > 0)
+            {
+                const float v = jlimit (0.0f, 1.0f, (Y - caseR.getY()) / caseR.getHeight());
+                const float fib = 0.9f + 0.1f * r3d::vnoise (X * 1.3f, Y * 1.3f, 71);
+                auto fm = r3d::srgb (0.055f * fib, 0.060f * fib, 0.075f * fib, 0, 0.08f); fm.f0 = 0.02f;
+                const float lit = 0.055f * std::exp (-v * 3.2f) + 0.012f;
+                fm.er = lit * 1.0f; fm.eg = lit * 0.92f; fm.eb = lit * 0.80f;
+                s.m = t3p::mixM (s.m, fm, felt[i]);
+                h -= 12.0f * felt[i];
+            }
+        }
         if (bezel[i] > 0)
         {
             s.m = t3p::mixM (s.m, t3p::plastic (0.028f, 0.028f, 0.031f, 0.70f), jlimit (0.0f, 1.0f, bezel[i] * 1.5f));
@@ -247,6 +261,140 @@ static const Image& knobImage (float R0, int teeth, int px, int seed)
                             { 0.05f * R, 0.11f * R, 0.13f * R, 0.62f, 0.05f * R, 0.5f });
     return c[key] = img;
 }
+// microfonos de pie (vista de frente), disenos propios de AnalogHM: cabeza con malla tejida, aro cromado,
+// cuerpo cilindrico con su acabado, placa redonda de laton con el sello HM y rosca abajo.
+struct MicSpec { int head; float hcy, ha, hb, hr; bool seam; float bodyTop, bodyBot, bw0, bw1; int finish, grille; };
+static const MicSpec& micSpec (int i)
+{
+    // head: 0 ovalada, 1 capsula (lados rectos), 2 cuadrada redondeada, 3 bola
+    // finish / grille: 0 niquel satinado, 1 champan, 2 negro satinado, 3 negro brillante, 4 cromo, 5 champan oscuro
+    static const MicSpec m[] {
+        { 0, 30, 19.0f, 24.0f, 0, true,  56, 142, 15.0f, 13.0f, 1, 1 },   // Terciopelo
+        { 1, 32, 17.0f, 27.0f, 0, true,  60, 146, 13.0f, 12.0f, 0, 0 },   // Estudio
+        { 1, 31, 18.0f, 24.0f, 0, false, 56, 140, 14.0f, 14.0f, 5, 5 },   // Calido
+        { 0, 29, 21.0f, 22.0f, 0, true,  52, 144, 17.0f, 12.5f, 5, 1 },   // Gigante
+        { 3, 44, 18.0f, 18.0f, 0, false, 62, 128, 17.0f, 17.0f, 2, 0 },   // Golpe
+        { 3, 33, 15.0f, 16.0f, 0, false, 50, 150, 10.0f, 10.0f, 3, 0 },   // Seda
+        { 2, 34, 19.0f, 19.0f, 6, true,  55, 140, 14.0f, 14.0f, 2, 2 },   // Brillo
+        { 0, 32, 18.0f, 25.0f, 0, false, 58, 144, 14.0f, 13.0f, 4, 4 },   // Aire
+    };
+    return m[jlimit (0, 7, i)];
+}
+static r3d::Mat micFinish (int f)
+{
+    switch (f)
+    {
+        case 1:  return r3d::srgb (0.84f, 0.74f, 0.55f, 1, 0.55f);
+        case 2:  { auto m = r3d::srgb (0.055f, 0.055f, 0.06f, 0, 0.52f); m.f0 = 0.05f; return m; }
+        case 3:  { auto m = r3d::srgb (0.030f, 0.030f, 0.034f, 0, 0.88f); m.f0 = 0.06f; return m; }
+        case 4:  return r3d::srgb (0.93f, 0.93f, 0.94f, 1, 0.90f);
+        case 5:  return r3d::srgb (0.62f, 0.53f, 0.40f, 1, 0.50f);
+        default: return r3d::srgb (0.74f, 0.74f, 0.72f, 1, 0.55f);
+    }
+}
+static r3d::Sample micSample (float mx, float my, const MicSpec& sp)
+{
+    r3d::Sample s; s.m.alpha = 0;
+    const float dy = my - sp.hcy;
+    // ---- cabeza
+    float inside = -1.0f, hh = 0.0f;
+    if (sp.head == 0 || sp.head == 3)
+    {
+        const float q = (mx / sp.ha) * (mx / sp.ha) + (dy / sp.hb) * (dy / sp.hb);
+        if (q < 1.0f) { inside = (1.0f - std::sqrt (q)) * std::min (sp.ha, sp.hb); hh = std::min (sp.ha, sp.hb) * std::sqrt (1.0f - q); }
+    }
+    else if (sp.head == 1)
+    {
+        const float seg = std::max (0.0f, sp.hb - sp.ha), cy = jlimit (-seg, seg, dy);
+        const float d = std::sqrt (mx * mx + (dy - cy) * (dy - cy));
+        if (d < sp.ha) { inside = sp.ha - d; hh = std::sqrt (std::max (0.0f, sp.ha * sp.ha - d * d)); }
+    }
+    else
+    {
+        const float qx = std::abs (mx) - (sp.ha - sp.hr), qy = std::abs (dy) - (sp.hb - sp.hr);
+        const float d = sp.hr - (std::sqrt (std::max (qx, 0.0f) * std::max (qx, 0.0f) + std::max (qy, 0.0f) * std::max (qy, 0.0f)) + std::min (std::max (qx, qy), 0.0f));
+        if (d > 0) { inside = d; hh = sp.ha * std::sqrt (std::max (0.0f, 1.0f - (mx / sp.ha) * (mx / sp.ha))) * r3d::fillet (d, sp.hr); }
+    }
+    if (inside > 0)
+    {
+        auto gm = micFinish (sp.grille);
+        if (sp.grille == 2 || sp.grille == 3) gm = r3d::srgb (0.50f, 0.50f, 0.50f, 1, 0.45f);   // malla de los negros: niquel oscuro
+        const bool rim = inside < 1.3f, band = sp.seam && std::abs (dy) < 1.4f;
+        if (! rim && ! band)
+        {
+            // malla tejida: agujeros oscuros y, detras, la capsula
+            const float f = 6.2831853f / 1.45f;
+            const float wv = 0.5f + 0.5f * std::sin (mx * f) * std::sin (dy * f + 0.8f * std::sin (mx * f * 0.5f));
+            const float holes = r3d::smooth ((wv - 0.45f) / 0.25f);
+            const float cap = std::exp (-((mx * mx) / (0.30f * sp.ha * sp.ha) + (dy * dy) / (0.35f * sp.hb * sp.hb)));
+            const float dark = 0.30f + 0.45f * (1.0f - cap);
+            gm.r *= 1.0f - holes * (1.0f - dark); gm.g *= 1.0f - holes * (1.0f - dark); gm.b *= 1.0f - holes * (1.0f - dark);
+            gm.gloss -= 0.15f * holes;
+            hh -= 0.25f * holes;
+        }
+        else if (band) { gm = micFinish (sp.finish == 2 || sp.finish == 3 ? 0 : sp.finish); hh += 0.6f; }
+        s.m = gm; s.m.alpha = r3d::clamp01 (inside * 2.0f); s.h = hh; return s;
+    }
+    // ---- aro bajo la cabeza
+    const float bt = sp.bodyTop, ringH = 2.6f;
+    if (my >= bt - 1.0f && my < bt + ringH)
+    {
+        const float w = sp.bw0 + 1.4f;
+        if (std::abs (mx) < w) { s.m = micFinish (4); s.m.alpha = r3d::clamp01 ((w - std::abs (mx)) * 2.0f); s.h = w * std::sqrt (std::max (0.0f, 1.0f - (mx / w) * (mx / w))) + 1.0f; return s; }
+        return s;
+    }
+    // ---- cuerpo
+    if (my >= bt + ringH && my < sp.bodyBot)
+    {
+        const float t = (my - bt - ringH) / (sp.bodyBot - bt - ringH), w = sp.bw0 + (sp.bw1 - sp.bw0) * t;
+        if (std::abs (mx) >= w + 0.5f) return s;
+        auto m = micFinish (sp.finish);
+        if (m.metal > 0.5f)   // cepillado vertical fino
+        {
+            const float br = 0.94f + 0.06f * r3d::vnoise (mx * 3.0f, my * 0.08f, 13);
+            m.r *= br; m.g *= br; m.b *= br;
+        }
+        float h = w * std::sqrt (std::max (0.0f, 1.0f - (mx / w) * (mx / w)));
+        // placa redonda de laton con el sello HM
+        const float by = bt + ringH + 13.0f, bx = mx, bd = std::sqrt (bx * bx + (my - by) * (my - by));
+        if (bd < 4.0f)
+        {
+            auto b = r3d::srgb (0.86f, 0.70f, 0.42f, 1, 0.62f);
+            if (bd > 3.2f) b = r3d::srgb (0.10f, 0.09f, 0.08f, 0, 0.5f);
+            else if (std::abs (my - by) < 1.1f && std::abs (bx) < 2.2f) b = r3d::srgb (0.12f, 0.10f, 0.07f, 0, 0.4f);   // linea grabada
+            m = t3p::mixM (m, b, r3d::clamp01 ((4.0f - bd) * 2.0f));
+            h += 0.5f * r3d::fillet (4.0f - bd, 1.0f);
+        }
+        s.m = m; s.m.alpha = r3d::clamp01 ((w - std::abs (mx)) * 2.0f + 0.5f); s.h = h; return s;
+    }
+    // ---- rosca y tapa de abajo
+    const float b0 = sp.bodyBot;
+    if (my >= b0 && my < b0 + 9.0f)
+    {
+        const float w = (my < b0 + 2.5f ? sp.bw1 + 0.8f : sp.bw1 * 0.72f);
+        if (std::abs (mx) >= w + 0.5f) return s;
+        auto m = micFinish (4);
+        if (my >= b0 + 2.5f) { const float th = 0.5f + 0.5f * std::sin ((my - b0) * 4.2f); m.r *= 0.6f + 0.4f * th; m.g *= 0.6f + 0.4f * th; m.b *= 0.6f + 0.4f * th; }
+        s.m = m; s.m.alpha = r3d::clamp01 ((w - std::abs (mx)) * 2.0f + 0.5f); s.h = w * std::sqrt (std::max (0.0f, 1.0f - (mx / w) * (mx / w))); return s;
+    }
+    return s;
+}
+static const Image& micImage (int i, int pw, int ph)
+{
+    const String key = "m" + String (i) + "_" + String (pw) + "x" + String (ph);
+    auto& c = cache();
+    if (auto it = c.find (key); it != c.end()) return it->second;
+    const auto& sp = micSpec (i);
+    const float sc = (float) ph / 162.0f;                    // pixeles por unidad (el espacio es de 50 x 162)
+    auto img = r3d::render (pw, ph, [&sp, sc, pw, ph] (float x, float y)
+    {
+        const float mx = x / sc, my = (y + (float) ph * 0.5f) / sc - 4.0f;
+        (void) pw;
+        return micSample (mx, my, sp);
+    }, { 3.0f * sc, 4.0f * sc, 6.0f * sc, 0.65f, 0, 0 });
+    return c[key] = img;
+}
+
 // tecla de tapa crema (se ilumina ambar cuando esta elegida)
 static r3d::Sample creamKey (float x, float y, float hw, float hh, bool lit)
 {
@@ -407,7 +555,7 @@ public:
     void resized() override
     {
         for (auto& k : knobs) k.s.setBounds (Rectangle<float> (k.c.x - k.R - 6, k.c.y - k.R - 6, 2 * k.R + 12, 2 * k.R + 12).toNearestInt());
-        for (int i = 0; i < 8; ++i) btn[(size_t) i].setBounds (btnR (i).expanded (3).toNearestInt());
+        for (int i = 0; i < 8; ++i) btn[(size_t) i].setBounds (micSlot (i).toNearestInt());
         srcZone.setBounds (srcLcd.toNearestInt());
         autoZone.setBounds (autoKey.expanded (3).toNearestInt());
         powerZone.setBounds (Rectangle<float> (leverC.x - 30, leverC.y - 18, 76, 36).toNearestInt());
@@ -465,20 +613,52 @@ public:
     void drawKeys (Graphics& g, float kp)
     {
         const int mic = (int) param ("mic");
+        const bool pwr = param ("power") > 0.5f;
+        g.saveState();
+        g.reduceClipRegion (caseR.toNearestInt());
+        // foco calido desde arriba sobre el microfono elegido
+        if (pwr)
+        {
+            const auto r = micSlot (mic);
+            ColourGradient cone (Colour (0xffffd9a0).withAlpha (0.30f), r.getCentreX(), caseR.getY(), Colour (0xffffd9a0).withAlpha (0.0f), r.getCentreX(), caseR.getBottom() + 10.0f, false);
+            Path beam;
+            beam.startNewSubPath (r.getCentreX() - 10.0f, caseR.getY()); beam.lineTo (r.getCentreX() + 10.0f, caseR.getY());
+            beam.lineTo (r.getCentreX() + 34.0f, caseR.getBottom()); beam.lineTo (r.getCentreX() - 34.0f, caseR.getBottom()); beam.closeSubPath();
+            g.setGradientFill (cone); g.fillPath (beam);
+            g.setGradientFill (ColourGradient (Colour (0xffffc878).withAlpha (0.28f), r.getCentreX(), caseR.getBottom() - 4.0f, Colour (0xffffc878).withAlpha (0.0f), r.getCentreX() + 36.0f, caseR.getBottom() - 4.0f, true));
+            g.fillEllipse (r.getCentreX() - 36.0f, caseR.getBottom() - 12.0f, 72.0f, 16.0f);
+        }
         for (int i = 0; i < 8; ++i)
         {
-            const auto r = btnR (i);
+            const auto r = micSlot (i);
             const int w = (int) std::ceil (r.getWidth() * kp), h = (int) std::ceil (r.getHeight() * kp);
-            const bool lit = i == mic;
-            if (lit)
-                for (int s = 3; s >= 1; --s)
-                {
-                    g.setColour (Colour (0xffffb347).withAlpha (0.06f * (float) s));
-                    g.fillRoundedRectangle (r.expanded (2.0f + 3.0f * (float) (4 - s)), 8.0f);
-                }
             g.setOpacity (1.0f);
-            g.drawImageTransformed (keyImage (w, h, lit), AffineTransform::scale (r.getWidth() / (float) w, r.getHeight() / (float) h).translated (r.getX(), r.getY()));
+            g.drawImageTransformed (micImage (i, w, h), AffineTransform::scale (r.getWidth() / (float) w, r.getHeight() / (float) h).translated (r.getX(), r.getY()));
         }
+        // penumbra de la vitrina: todo un poco oscuro menos el circulo de luz del elegido
+        {
+            const auto r = micSlot (mic);
+            const float cx = r.getCentreX(), cy = r.getCentreY();
+            g.saveState();
+            g.addTransform (AffineTransform::scale (1.0f, 2.3f, cx, cy));
+            ColourGradient vg (Colours::black.withAlpha (pwr ? 0.0f : 0.5f), cx, cy, Colours::black.withAlpha (pwr ? 0.42f : 0.55f), cx + 58.0f, cy, true);
+            vg.addColour (0.55, Colours::black.withAlpha (pwr ? 0.05f : 0.5f));
+            g.setGradientFill (vg);
+            g.fillRect (caseR.getX() - 20.0f, cy - 60.0f, caseR.getWidth() + 40.0f, 120.0f);
+            g.restoreState();
+            if (pwr)
+            {
+                g.setGradientFill (ColourGradient (Colour (0xffffe2b0).withAlpha (0.16f), cx, r.getY(), Colour (0xffffe2b0).withAlpha (0.0f), cx, r.getY() + 70.0f, false));
+                g.fillEllipse (cx - 26.0f, r.getY() - 6.0f, 52.0f, 80.0f);
+            }
+        }
+        // reflejo del vidrio de la vitrina
+        g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.10f), caseR.getX(), caseR.getY(), Colours::transparentWhite, caseR.getX() + caseR.getWidth() * 0.35f, caseR.getBottom(), false));
+        Path refl; refl.addRectangle (caseR.getX(), caseR.getY(), caseR.getWidth() * 0.55f, caseR.getHeight());
+        g.fillPath (refl);
+        g.setColour (Colours::white.withAlpha (0.05f)); g.fillRect (caseR.getX(), caseR.getY(), caseR.getWidth(), 1.5f);
+        g.restoreState();
+        for (int i = 0; i < 8; ++i) drawPilot (g, micLed (i), 3.6f, pwr && i == mic, kp, Colour (0xffffb030));
         const bool autoOn = param ("auto") > 0.5f;
         {
             const int w = (int) std::ceil (autoKey.getWidth() * kp), h = (int) std::ceil (autoKey.getHeight() * kp);
