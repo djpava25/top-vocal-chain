@@ -27,6 +27,8 @@ constexpr float a0 = -2.3562f, a1 = 2.3562f;   // recorrido de las perillas (0 =
 const Rectangle<float> caseR { 336, 98, 412, 168 };
 static Rectangle<float> micSlot (int i) { return { 342.0f + (float) i * 50.0f, 102.0f, 50.0f, 162.0f }; }
 static Pt micLed (int i) { return { micSlot (i).getCentreX(), 280.0f }; }
+constexpr float micFloor = 154.0f;                       // repisa de la vitrina, en unidades del espacio (desde arriba)
+constexpr float shelfY = 102.0f + micFloor;              // la misma repisa en el frente
 static Pt polar (Pt c, float r, float a) { return { c.x + r * std::sin (a), c.y - r * std::cos (a) }; }
 
 static Font sans (float h, bool bold = false) { return Font (FontOptions (h, bold ? Font::bold : Font::plain)); }
@@ -216,6 +218,13 @@ static Image renderPlate (float k)
                 auto fm = r3d::srgb (0.055f * fib, 0.060f * fib, 0.075f * fib, 0, 0.08f); fm.f0 = 0.02f;
                 const float lit = 0.055f * std::exp (-v * 3.2f) + 0.012f;
                 fm.er = lit * 1.0f; fm.eg = lit * 0.92f; fm.eb = lit * 0.80f;
+                if (Y > shelfY)
+                {
+                    // repisa de acrilico negro brillante con el canto iluminado
+                    fm = r3d::srgb (0.020f, 0.021f, 0.025f, 0, 0.92f); fm.f0 = 0.05f;
+                    const float edge = std::exp (-std::pow ((Y - shelfY - 0.6f) / 0.7f, 2.0f));
+                    fm.er = fm.eg = fm.eb = 0.05f * edge;
+                }
                 s.m = t3p::mixM (s.m, fm, felt[i]);
                 h -= 12.0f * felt[i];
             }
@@ -326,17 +335,28 @@ static r3d::Sample micSample (float mx, float my, const MicSpec& sp)
         const bool rim = inside < 1.3f, band = sp.seam && std::abs (dy) < 1.4f;
         if (! rim && ! band)
         {
-            // malla tejida: agujeros oscuros y, detras, la capsula
-            const float f = 6.2831853f / 1.45f;
-            const float wv = 0.5f + 0.5f * std::sin (mx * f) * std::sin (dy * f + 0.8f * std::sin (mx * f * 0.5f));
-            const float holes = r3d::smooth ((wv - 0.45f) / 0.25f);
-            const float cap = std::exp (-((mx * mx) / (0.30f * sp.ha * sp.ha) + (dy * dy) / (0.35f * sp.hb * sp.hb)));
-            const float dark = 0.30f + 0.45f * (1.0f - cap);
-            gm.r *= 1.0f - holes * (1.0f - dark); gm.g *= 1.0f - holes * (1.0f - dark); gm.b *= 1.0f - holes * (1.0f - dark);
-            gm.gloss -= 0.15f * holes;
-            hh -= 0.25f * holes;
+            // malla exterior tejida en diagonal (rombos), una segunda malla mas fina detras y la capsula al fondo
+            const float pitch = 1.25f, u = (mx + dy) / pitch, v = (mx - dy) / pitch;
+            const float wu = r3d::smooth ((std::abs (std::cos (u * 3.14159265f)) - 0.62f) / 0.30f);
+            const float wv = r3d::smooth ((std::abs (std::cos (v * 3.14159265f)) - 0.62f) / 0.30f);
+            const float over = 0.5f + 0.5f * std::sin ((u + v) * 3.14159265f);           // un hilo pasa por encima del otro
+            const float wire = std::max (wu * (0.75f + 0.25f * over), wv * (1.0f - 0.25f * over));
+            const float holes = 1.0f - wire;
+            const float inner = 0.5f + 0.5f * std::sin (mx * 9.0f) * std::sin (dy * 9.0f);
+            const float capR = std::sqrt ((mx * mx) / (0.55f * sp.ha * sp.ha) + (dy * dy) / (0.55f * sp.hb * sp.hb));
+            const float ring = std::exp (-std::pow ((capR - 0.85f) / 0.08f, 2.0f));       // aro dorado de la capsula
+            float br = 0.18f + 0.22f * inner;
+            br *= 0.55f + 0.45f * r3d::clamp01 (capR);
+            r3d::Mat back = r3d::srgb (0.10f * br * 4.0f, 0.10f * br * 4.0f, 0.11f * br * 4.0f, 0, 0.3f);
+            back = t3p::mixM (back, r3d::srgb (0.70f, 0.55f, 0.28f, 1, 0.5f), 0.35f * ring);
+            gm = t3p::mixM (gm, back, 0.85f * holes);
+            hh += 0.35f * wire - 0.30f * holes;
+            gm.gloss = gm.gloss * (0.7f + 0.3f * wire);
         }
-        else if (band) { gm = micFinish (sp.finish == 2 || sp.finish == 3 ? 0 : sp.finish); hh += 0.6f; }
+        else if (band) { gm = micFinish (sp.finish == 2 || sp.finish == 3 ? 0 : sp.finish); hh += 0.6f + 0.25f * (1.0f - std::abs (dy) / 1.4f); }
+        // sombra donde la cabeza toca el aro
+        const float toRing = sp.bodyTop - my;
+        if (toRing < 4.0f && toRing > -1.0f) { const float ao = 0.55f + 0.45f * r3d::clamp01 (toRing / 4.0f); gm.r *= ao; gm.g *= ao; gm.b *= ao; }
         s.m = gm; s.m.alpha = r3d::clamp01 (inside * 2.0f); s.h = hh; return s;
     }
     // ---- aro bajo la cabeza
@@ -359,6 +379,16 @@ static r3d::Sample micSample (float mx, float my, const MicSpec& sp)
             m.r *= br; m.g *= br; m.b *= br;
         }
         float h = w * std::sqrt (std::max (0.0f, 1.0f - (mx / w) * (mx / w)));
+        { const float ao = 0.62f + 0.38f * r3d::clamp01 ((my - bt - ringH) / 5.0f); m.r *= ao; m.g *= ao; m.b *= ao; }
+        // reflejos de estudio en el cilindro: una franja ancha a la izquierda, una fina a la derecha y el centro mas oscuro
+        {
+            const float u = mx / w;
+            const float stripe = 0.85f * std::exp (-std::pow ((u + 0.48f) / 0.13f, 2.0f)) + 0.45f * std::exp (-std::pow ((u - 0.66f) / 0.07f, 2.0f));
+            const float core = 0.30f * std::exp (-std::pow ((u - 0.12f) / 0.28f, 2.0f));
+            const float lum = m.metal > 0.5f ? 0.22f : 0.07f;
+            m.er += lum * stripe * (m.metal > 0.5f ? m.r * 2.2f : 1.0f); m.eg += lum * stripe * (m.metal > 0.5f ? m.g * 2.2f : 1.0f); m.eb += lum * stripe * (m.metal > 0.5f ? m.b * 2.2f : 1.0f);
+            m.r *= 1.0f - core; m.g *= 1.0f - core; m.b *= 1.0f - core;
+        }
         // placa redonda de laton con el sello HM
         const float by = bt + ringH + 13.0f, bx = mx, bd = std::sqrt (bx * bx + (my - by) * (my - by));
         if (bd < 4.0f)
@@ -389,14 +419,15 @@ static const Image& micImage (int i, int pw, int ph)
     auto& c = cache();
     if (auto it = c.find (key); it != c.end()) return it->second;
     const auto& sp = micSpec (i);
-    const float sc = (float) ph / 162.0f;                    // pixeles por unidad (el espacio es de 50 x 162)
-    auto img = r3d::render (pw, ph, [&sp, sc, pw, ph] (float x, float y)
+    const int W2 = pw * 2, H2 = ph * 2;
+    const float sc = (float) H2 / 162.0f;                    // pixeles por unidad (el espacio es de 50 x 162)
+    const float lift = micFloor - 4.0f - (sp.bodyBot + 9.0f);  // todos de pie sobre la misma repisa
+    auto big = r3d::render (W2, H2, [&sp, sc, H2, lift] (float x, float y)
     {
-        const float mx = x / sc, my = (y + (float) ph * 0.5f) / sc - 4.0f;
-        (void) pw;
+        const float mx = x / sc, my = (y + (float) H2 * 0.5f) / sc - 4.0f - lift;
         return micSample (mx, my, sp);
-    }, { 3.0f * sc, 4.0f * sc, 6.0f * sc, 0.65f, 0, 0 });
-    return c[key] = img;
+    }, { 2.0f * sc, 3.0f * sc, 5.0f * sc, 0.55f, 0, 0 });
+    return c[key] = big.rescaled (pw, ph, Graphics::highResamplingQuality);
 }
 
 // tecla de tapa crema (se ilumina ambar cuando esta elegida)
@@ -637,9 +668,25 @@ public:
         {
             const auto r = micSlot (i);
             const int w = (int) std::ceil (r.getWidth() * kp), h = (int) std::ceil (r.getHeight() * kp);
+            const auto& img = micImage (i, w, h);
+            const auto place = AffineTransform::scale (r.getWidth() / (float) w, r.getHeight() / (float) h).translated (r.getX(), r.getY());
+            // reflejo en la repisa brillante (invertido y desvanecido)
+            {
+                g.saveState();
+                g.reduceClipRegion (Rectangle<float> (r.getX(), shelfY, r.getWidth(), caseR.getBottom() - shelfY).toNearestInt());
+                g.setOpacity (0.22f);
+                g.drawImageTransformed (img, place.followedBy (AffineTransform::scale (1.0f, -1.0f, 0.0f, shelfY)));
+                g.restoreState();
+            }
+            // sombra de contacto sobre la repisa
+            g.setGradientFill (ColourGradient (Colours::black.withAlpha (0.55f), r.getCentreX(), shelfY, Colours::black.withAlpha (0.0f), r.getCentreX() + 20.0f, shelfY, true));
+            g.fillEllipse (r.getCentreX() - 20.0f, shelfY - 3.0f, 40.0f, 6.0f);
             g.setOpacity (1.0f);
-            g.drawImageTransformed (micImage (i, w, h), AffineTransform::scale (r.getWidth() / (float) w, r.getHeight() / (float) h).translated (r.getX(), r.getY()));
+            g.drawImageTransformed (img, place);
         }
+        // el reflejo se pierde hacia el frente de la repisa
+        g.setGradientFill (ColourGradient (Colour (0xff050507).withAlpha (0.0f), 0.0f, shelfY + 1.0f, Colour (0xff050507).withAlpha (0.9f), 0.0f, caseR.getBottom(), false));
+        g.fillRect (caseR.getX(), shelfY + 1.0f, caseR.getWidth(), caseR.getBottom() - shelfY - 1.0f);
         // penumbra de la vitrina: todo un poco oscuro menos el circulo de luz del elegido
         {
             const auto r = micSlot (mic);
