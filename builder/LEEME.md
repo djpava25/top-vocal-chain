@@ -65,6 +65,8 @@ Instrucciones del paso.
 - Los pasos hechos quedan en `builder/planes/<Plugin>/progreso.txt`.
 - `<Plugin>/nemotron-plugin.cmake` (lo escribe Claude) agrega el plugin a la compilación.
 - Las reglas que Nemotron sigue siempre están en `builder/reglas.md`.
+- `builder/reglas.md` también tiene los errores que Nemotron ya cometió, para que no los repita. Claude los actualiza después de cada plugin.
+- `builder/ejemplos/` tiene código ya revisado que Claude pone en la línea `leer:` de los planes nuevos como referencia.
 
 ## Privacidad
 
