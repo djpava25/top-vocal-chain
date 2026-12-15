@@ -1021,26 +1021,32 @@ Armario de micrófonos en forma de equipo de rack de 3 unidades con aspecto real
 
 - **Tu micrófono** (13): Ninguno (plano), Neumann TLM 103, AKG C414 XLII, Audio-Technica AT2020, Rode NT1-A, Audio-Technica AT2035, Rode NT1, Behringer C-1, MXL 990, Samson C01, Shure SM58, Shure SM7B y Blue Yeti. Curvas aproximadas a partir de las gráficas publicadas por cada fabricante. **Corrección** de 0 a 100 %. La corrección es completa de 50 Hz a 14 kHz y se apaga suave fuera de ese rango; lo que sube se limita a +6 dB y lo que baja a -9 dB (no inventa lo que el micrófono no captó).
 - **Micrófono clásico** (8, con nombres propios, de pie en una vitrina iluminada; el elegido se enciende con un foco): Terciopelo (estilo M 49), Estudio (estilo U 87), Cálido (estilo U 67), Gigante (estilo U 47), Golpe (estilo 47 FET), Seda (estilo C12), Brillo (estilo C414) y Aire (estilo C-800G). Los dibujos son diseños propios de AnalogHM. Los nombres de los modelos son marcas de sus dueños y solo indican a qué sonido se parece cada uno; AnalogHM no está afiliado a ellos.
-- **Cantidad**: 0 (nada) a 200 % (MÁX); NORM = 100 %.
+- **Cantidad**: MIN, NORM (centro) y MÁX, con la misma curva de barra que la referencia.
 - **Proximidad**: graves de cercanía hasta +6 dB. **Corte de graves**: apagado, 40, 80 o 120 Hz (12 dB/oct). **Salida** ±12 dB.
 - **Nivelar** (viene encendido): la zona de la voz (150 Hz a 6 kHz) queda en el mismo volumen al cambiar de micrófono o de cantidad, para comparar con justicia.
-- Motor: la curva total se convierte en un filtro FIR de fase mínima de 2048 puntos (método del cepstrum), aplicado con convolución por particiones. 256 muestras de latencia (compensada). Al cambiar algo, la curva nueva entra con un fundido (sin clicks).
+- Motor: la curva total se convierte en un filtro FIR de fase mínima de 4096 puntos (método del cepstrum), aplicado con convolución por particiones. 256 muestras de latencia (compensada). Al cambiar algo, la curva nueva entra con un fundido (sin clicks).
 - 9 presets; los presets no cambian tu micrófono. Ventana de cualquier tamaño (40 % a 250 %) que recuerda el último tamaño.
+
+**Calibración (medida).** Los 8 micrófonos usan las curvas medidas de una referencia de software que eligió el usuario, exportando un archivo de prueba (clics, barridos a tres niveles, escaleras de nivel, ruido rosa y voz) en MIN, NORM y MAX de cada micrófono, más dos puntos intermedios de la barra. La referencia resultó ser un filtro lineal de fase mínima, sin latencia, sin armónicos y sin cambios con el nivel, igual que el motor de Top Cápsula. El NORM del micrófono 8 se estimó a partir de su MIN y su MAX porque esa exportación vino repetida (la fórmula reproduce los otros 7 con 0.1 dB de error medio).
+
+| Comparación con la referencia (25 exportaciones) | Antes | Ahora |
+|---|---|---|
+| Error medio de la curva (50 Hz a 16 kHz) | 1.94 dB | 0.03 dB |
+| Peor error de la curva | 18.1 dB | 0.53 dB |
+| Diferencia de forma de onda en la voz (null) | -16.5 dB | -40.5 dB |
 
 Qué se comprobó (`tests/TopCapsulaTest.cpp`):
 
 | Prueba | Resultado |
 |---|---|
-| Cantidad 0 | transparente (diferencia -138 dB) |
-| 8 micrófonos al 100 y 200 % | la curva medida es la diseñada: error máximo 0.23 dB (40 Hz a 16 kHz) |
-| 12 micrófonos de origen | corrección con error máximo 0.26 dB |
+| Curvas medidas | MIN, NORM y MAX de los 8 en su lugar |
+| 8 micrófonos en MIN, NORM y MAX | el filtro sigue la curva con error máximo 0.26 dB (50 Hz a 16 kHz) |
+| 12 micrófonos de origen | corrección con error máximo 0.14 dB |
 | Proximidad 100 % | +5.5 dB a 50 Hz |
 | Corte 80 Hz | -3.0 dB en 80 Hz, -12.3 dB en 40 Hz |
 | Nivelar | zona de la voz en 0.00 dB |
 | Cambio de micrófono con sonido | sin clicks |
-| 44.1, 96 y 192 kHz | misma curva (error 0.14 dB) |
-
-Las curvas de los 8 micrófonos son valores iniciales de carácter: se igualan con las mediciones de una referencia de software que eligió el usuario (archivo de prueba con clics, barridos a tres niveles, escaleras de nivel, ruido rosa y voz; exportaciones R0, N1 a N8, X1 a X8, M1 a M8, P1 y P2).
+| 44.1, 96 y 192 kHz | misma curva (error 0.24 dB) |
 
 ## Top EQ-1A
 
