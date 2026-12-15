@@ -27,3 +27,12 @@ target_compile_definitions(TopMesa PUBLIC
 target_link_libraries(TopMesa
     PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# Pruebas de audio (cmake -DTVC_BUILD_TESTS=ON, objetivo TopMesaTest). Las corre el workflow de Nemotron.
+if(TVC_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/TopMesaTest.cpp")
+    juce_add_console_app(TopMesaTest PRODUCT_NAME "TopMesaTest")
+    target_sources(TopMesaTest PRIVATE tests/TopMesaTest.cpp TopMesa/Source/TopMesaProcessor.cpp TopMesa/Source/TopMesaEditor.cpp)
+    target_include_directories(TopMesaTest PRIVATE TopMesa/Source)
+    target_compile_definitions(TopMesaTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Mesa")
+    target_link_libraries(TopMesaTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+endif()
