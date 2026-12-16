@@ -1022,12 +1022,13 @@ Armario de micrófonos en forma de equipo de rack de 3 unidades con aspecto real
 - **Tu micrófono** (13): Ninguno (plano), Neumann TLM 103, AKG C414 XLII, Audio-Technica AT2020, Rode NT1-A, Audio-Technica AT2035, Rode NT1, Behringer C-1, MXL 990, Samson C01, Shure SM58, Shure SM7B y Blue Yeti. Curvas aproximadas a partir de las gráficas publicadas por cada fabricante. **Corrección** de 0 a 100 %. La corrección es completa de 50 Hz a 14 kHz y se apaga suave fuera de ese rango; lo que sube se limita a +6 dB y lo que baja a -9 dB (no inventa lo que el micrófono no captó).
 - **Micrófono clásico** (8, con nombres propios, de pie en una vitrina iluminada; el elegido se enciende con un foco): Terciopelo (estilo M 49), Estudio (estilo U 87), Cálido (estilo U 67), Gigante (estilo U 47), Golpe (estilo 47 FET), Seda (estilo C12), Brillo (estilo C414) y Aire (estilo C-800G). Los dibujos son diseños propios de AnalogHM. Los nombres de los modelos son marcas de sus dueños y solo indican a qué sonido se parece cada uno; AnalogHM no está afiliado a ellos.
 - **Cantidad**: MIN, NORM (centro) y MÁX, con la misma curva de barra que la referencia.
+- **Saturación** (0 a 2×, viene en el centro = "como es el micrófono"): el pequeño calor de la electrónica de cada micrófono, después de la curva, como en uno real (cápsula y luego electrónica). Cada uno tiene su carácter: los de válvula dan armónicos pares cálidos y los que tienen transformador engordan un poco los graves cuando cantas fuerte. Gigante es el que más satura y Brillo el más limpio. Depende del nivel: casi nada bajito y más cuando cantas fuerte. No cambia el volumen, no agrega latencia, solo satura lo que está por debajo de 6 kHz (casi sin aliasing) y los cambios se deslizan en 25 ms (sin clicks). En 0 el sonido es exactamente el de la curva sola.
 - **Proximidad**: graves de cercanía hasta +6 dB. **Corte de graves**: apagado, 40, 80 o 120 Hz (12 dB/oct). **Salida** ±12 dB.
 - **Nivelar** (viene encendido): la zona de la voz (150 Hz a 6 kHz) queda en el mismo volumen al cambiar de micrófono o de cantidad, para comparar con justicia.
 - Motor: la curva total se convierte en un filtro FIR de fase mínima de 4096 puntos (método del cepstrum), aplicado con convolución por particiones. 256 muestras de latencia (compensada). Al cambiar algo, la curva nueva entra con un fundido (sin clicks).
 - 9 presets; los presets no cambian tu micrófono. Ventana de cualquier tamaño (40 % a 250 %) que recuerda el último tamaño.
 
-**Calibración (medida).** Los 8 micrófonos usan las curvas medidas de una referencia de software que eligió el usuario, exportando un archivo de prueba (clics, barridos a tres niveles, escaleras de nivel, ruido rosa y voz) en MIN, NORM y MAX de cada micrófono, más dos puntos intermedios de la barra. La referencia resultó ser un filtro lineal de fase mínima, sin latencia, sin armónicos y sin cambios con el nivel, igual que el motor de Top Cápsula. El NORM del micrófono 8 se estimó a partir de su MIN y su MAX porque esa exportación vino repetida (la fórmula reproduce los otros 7 con 0.1 dB de error medio).
+**Calibración (medida).** Los 8 micrófonos usan las curvas medidas de una referencia de software que eligió el usuario, exportando un archivo de prueba (clics, barridos a tres niveles, escaleras de nivel, ruido rosa y voz) en MIN, NORM y MAX de cada micrófono, más dos puntos intermedios de la barra. La referencia resultó ser un filtro lineal de fase mínima, sin latencia, sin armónicos y sin cambios con el nivel, igual que el motor de Top Cápsula con la **Saturación en 0** (la comparación de abajo se hizo así). El NORM del micrófono 8 se estimó a partir de su MIN y su MAX porque esa exportación vino repetida (la fórmula reproduce los otros 7 con 0.1 dB de error medio).
 
 | Comparación con la referencia (25 exportaciones) | Antes | Ahora |
 |---|---|---|
@@ -1047,6 +1048,11 @@ Qué se comprobó (`tests/TopCapsulaTest.cpp`):
 | Nivelar | zona de la voz en 0.00 dB |
 | Cambio de micrófono con sonido | sin clicks |
 | 44.1, 96 y 192 kHz | misma curva (error 0.24 dB) |
+| Saturación a -12 dBFS (THD) | Gigante -37, Cálido -43, Terciopelo -46, Seda -49, Golpe -53, Aire -53, Estudio -62, Brillo -73 dB; los de válvula con más pares que impares |
+| Saturación según el nivel y la perilla | Gigante: -56 dB a -30 dBFS, -37 dB a -12 dBFS, -26 dB al 2× |
+| Saturación con señal bajita | mismo volumen (+0.002 dB) |
+| Mover la saturación con sonido | sin clicks |
+| Aliasing (9 kHz fuerte al 2×) | -78 dB |
 
 ## Top EQ-1A
 
