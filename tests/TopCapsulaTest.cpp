@@ -18,6 +18,7 @@ static void report (const char* name, bool ok, const juce::String& info)
 static std::unique_ptr<TopCapsulaProcessor> make (std::initializer_list<std::pair<const char*, float>> v, double sr = 48000.0)
 {
     auto p = std::make_unique<TopCapsulaProcessor>();
+    { auto* q = p->apvts.getParameter ("sat"); q->setValueNotifyingHost (q->convertTo0to1 (0.0f)); }   // las pruebas de curva van sin saturacion
     for (auto& kv : v) { auto* q = p->apvts.getParameter (kv.first); q->setValueNotifyingHost (q->convertTo0to1 (kv.second)); }
     p->setPlayConfigDetails (2, 2, sr, 512);
     p->prepareToPlay (sr, 512);
@@ -78,7 +79,7 @@ static Vec sine (float f, float db, double secs, double sr = 48000.0)
 
 static int snapshot (const char* path, int width)
 {
-    auto p = make ({ { "src", 3 }, { "mic", 3 }, { "amt", 120 }, { "prox", 25 }, { "cut", 2 } });
+    auto p = make ({ { "src", 3 }, { "mic", 3 }, { "amt", 120 }, { "prox", 25 }, { "cut", 2 }, { "sat", 100 } });
     std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
     auto* e = dynamic_cast<TopCapsulaEditor*> (ed.get());
     auto x = sine (220, -10, 0.5);
@@ -240,6 +241,75 @@ int main (int argc, char** argv)
         report ("Guardar y abrir el proyecto", a == b, "");
         q->setCurrentProgram (2);
         report ("Presets: no cambian tu microfono", q->settings().src == 4 && q->settings().mic == 7, juce::String (q->getNumPrograms()) + " presets");
+    }
+    // 12. saturacion de cada microfono
+    {
+        auto thd = [] (int mic, float sat, float dbIn, float f0 = 1000.0f, float* h2 = nullptr, float* h3 = nullptr)
+        {
+            auto p = make ({ { "mic", (float) mic }, { "amt", 0 }, { "sat", sat }, { "auto", 0 } });
+            auto y = run (*p, sine (f0, dbIn, 1.0));
+            Vec s (y.begin() + 24000, y.begin() + 48000);
+            auto amp = [&] (float f)
+            {
+                double c = 0, q = 0; double wsum = 0;
+                for (size_t i = 0; i < s.size(); ++i)
+                {
+                    const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (double) i / (double) (s.size() - 1));
+                    c += s[i] * w * std::cos (juce::MathConstants<double>::twoPi * f * (double) i / 48000.0);
+                    q += s[i] * w * std::sin (juce::MathConstants<double>::twoPi * f * (double) i / 48000.0); wsum += w;
+                }
+                return 2.0 * std::sqrt (c * c + q * q) / wsum;
+            };
+            const double a1 = amp (f0), a2 = amp (2 * f0), a3 = amp (3 * f0), a4 = amp (4 * f0), a5 = amp (5 * f0);
+            if (h2) *h2 = (float) juce::Decibels::gainToDecibels (a2 / a1, -200.0);
+            if (h3) *h3 = (float) juce::Decibels::gainToDecibels (a3 / a1, -200.0);
+            return (float) juce::Decibels::gainToDecibels (std::sqrt (a2 * a2 + a3 * a3 + a4 * a4 + a5 * a5) / a1, -200.0);
+        };
+        juce::String txt; float tMin = 0, tMax = -300; int iMin = 0, iMax = 0; bool parOk = true;
+        for (int m = 0; m < cap::numProfiles; ++m)
+        {
+            float h2 = 0, h3 = 0; const float t = thd (m, 100, -12, 1000.0f, &h2, &h3);
+            txt += juce::String::fromUTF8 (cap::profileName (m)).substring (0, 4) + juce::String::formatted (" %.0f  ", t);
+            if (t < tMin || m == 0) { tMin = t; iMin = m; }
+            if (t > tMax) { tMax = t; iMax = m; }
+            if (m == 0 || m == 2 || m == 3 || m == 5) parOk = parOk && h2 > h3;     // valvulas: mas pares que impares
+        }
+        report ("Saturacion por microfono a -12 dBFS (THD dB)", tMax < -30 && tMin > -95 && iMax == 3 && iMin == 6 && parOk, txt);
+        const float loud = thd (3, 100, -12), soft = thd (3, 100, -30), dbl = thd (3, 200, -12);
+        report ("Depende del nivel y de la perilla", soft < loud - 12 && dbl > loud + 5, juce::String::formatted ("-30 dBFS %.0f, -12 dBFS %.0f, al 200 %% %.0f dB", soft, loud, dbl));
+        // volumen de senales chicas igual con y sin saturacion
+        auto a = make ({ { "mic", 3 }, { "sat", 0 }, { "auto", 0 } }), b = make ({ { "mic", 3 }, { "sat", 200 }, { "auto", 0 } });
+        auto ya = run (*a, sine (1000, -40, 0.5)), yb = run (*b, sine (1000, -40, 0.5));
+        double ea = 0, eb = 0; for (size_t i = 12000; i < ya.size(); ++i) { ea += ya[i] * ya[i]; eb += yb[i] * yb[i]; }
+        const double dl = 10.0 * std::log10 (eb / ea);
+        report ("Saturacion no cambia el volumen bajito", std::abs (dl) < 0.05, juce::String::formatted ("%+.3f dB", dl));
+        // mover la perilla con sonido: sin clicks
+        {
+            auto p = make ({ { "mic", 3 }, { "amt", 0 }, { "sat", 0 }, { "auto", 0 } });
+            auto x = sine (220, -12, 1.0); p->prepareToPlay (48000, 256);
+            juce::AudioBuffer<float> buf (2, 256); juce::MidiBuffer mb; Vec y;
+            for (size_t pos = 0; pos + 256 <= x.size(); pos += 256)
+            {
+                if (pos == 256 * 60) { auto* q = p->apvts.getParameter ("sat"); q->setValueNotifyingHost (q->convertTo0to1 (200.0f)); }
+                if (pos == 256 * 120) { auto* q = p->apvts.getParameter ("sat"); q->setValueNotifyingHost (q->convertTo0to1 (0.0f)); }
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < 256; ++i) buf.setSample (c, i, x[pos + (size_t) i]);
+                p->processBlock (buf, mb);
+                for (int i = 0; i < 256; ++i) y.push_back (buf.getSample (0, i));
+            }
+            float jump = 0; size_t at = 0; for (size_t i = 4000; i + 1 < y.size(); ++i) { const float d = std::abs (y[i + 1] - y[i]); if (d > jump) { jump = d; at = i; } }
+            float normal = 0; for (size_t i = 4000; i < 15000; ++i) normal = std::max (normal, std::abs (y[i + 1] - y[i]));
+            report ("Mover la saturacion con sonido: sin clicks", jump < normal * 1.6f, juce::String::formatted ("salto maximo %.4f (sin mover %.4f)", jump, normal)); juce::ignoreUnused (at);
+        }
+        // aliasing: 9 kHz fuerte al 200 %: lo que cae en 3 y 12 kHz (no armonicos) queda muy abajo
+        {
+            auto p = make ({ { "mic", 3 }, { "amt", 0 }, { "sat", 200 }, { "auto", 0 } });
+            auto y = run (*p, sine (9000, -6, 1.0));
+            Vec s (y.begin() + 24000, y.begin() + 48000);
+            auto amp = [&] (float f) { double c = 0, q = 0, ws = 0; for (size_t i = 0; i < s.size(); ++i) { const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (double) i / (double) (s.size() - 1)); c += s[i] * w * std::cos (juce::MathConstants<double>::twoPi * f * (double) i / 48000.0); q += s[i] * w * std::sin (juce::MathConstants<double>::twoPi * f * (double) i / 48000.0); ws += w; } return 2.0 * std::sqrt (c * c + q * q) / ws; };
+            const double a1 = amp (9000), al = std::max (amp (3000), amp (12000));
+            const float rel = (float) juce::Decibels::gainToDecibels (al / a1, -200.0);
+            report ("Saturacion sin aliasing fuerte (9 kHz al 200 %)", rel < -70, juce::String::formatted ("%.0f dB", rel));
+        }
     }
     // 11. interfaz: se dibuja, cambia de tamano y lo recuerda
     {

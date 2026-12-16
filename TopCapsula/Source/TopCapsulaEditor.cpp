@@ -15,10 +15,10 @@ const Rectangle<float> brassR { 46, 14, 1148, 54 };
 const Pt slots[] { { 22, 46 }, { 22, 374 }, { 1218, 46 }, { 1218, 374 } };
 const Pt brassScrews[] { { 62, 41 }, { 1178, 41 } };
 const float secX[] { 324.0f, 754.0f, 968.0f };
-const Rectangle<float> srcLcd { 68, 100, 232, 36 }, descLcd { 350, 320, 378, 30 }, amtLcd { 811, 328, 100, 30 }, presetLcd { 660, 25, 290, 32 };
+const Rectangle<float> srcLcd { 68, 100, 232, 36 }, descLcd { 350, 320, 378, 30 }, amtLcd { 774, 322, 92, 28 }, presetLcd { 660, 25, 290, 32 };
 const Rectangle<float> crtR { 988, 98, 190, 118 }, meterR { 988, 230, 190, 9 };
-const Pt cSrc { 184, 220 }, cCorr { 184, 334 }, cAmt { 861, 214 }, cProx { 1012, 292 }, cCut { 1083, 292 }, cOut { 1154, 292 };
-constexpr float rSrc = 50.0f, rCorr = 21.0f, rAmt = 64.0f, rSmall = 21.0f;
+const Pt cSrc { 184, 220 }, cCorr { 184, 334 }, cAmt { 861, 214 }, cSat { 922, 336 }, cProx { 1012, 292 }, cCut { 1083, 292 }, cOut { 1154, 292 };
+constexpr float rSrc = 50.0f, rCorr = 21.0f, rAmt = 64.0f, rSmall = 21.0f, rSat = 18.0f;
 const Rectangle<float> autoKey { 990, 360, 46, 24 };
 const Pt autoLed { 1052, 372 }, leverC { 1124, 372 }, pilotC { 1174, 372 };
 constexpr float nutR = 12.0f, pilotR = 8.0f, ledR = 5.0f;
@@ -96,6 +96,12 @@ static void drawSilk (Graphics& g)
         const Pt p = polar (cAmt, rAmt + 28.0f, a);
         textAt (g, lab[i], p.x, p.y + 3.0f, sans (10.5f, true));
     }
+    // saturacion
+    scaleTicks (g, cSat, rSat + 5.0f, 11, 3.0f, 5.0f, 5);
+    textAt (g, "0", polar (cSat, rSat + 14.0f, a0).x, polar (cSat, rSat + 14.0f, a0).y + 2, sans (8.0f, true));
+    textAt (g, U ("2\xc3\x97"), polar (cSat, rSat + 14.0f, a1).x, polar (cSat, rSat + 14.0f, a1).y + 2, sans (8.0f, true));
+    textAt (g, U ("SATURACI\xc3\x93N"), cSat.x, 377, tracked (8.8f, true, 0.05f));
+    textAt (g, "CANTIDAD", amtLcd.getCentreX(), 360, tracked (8.0f, true, 0.08f));
     // perillas chicas
     scaleTicks (g, cProx, rSmall + 5.0f, 11, 3.0f, 5.0f, 5);
     scaleTicks (g, cOut, rSmall + 5.0f, 13, 3.0f, 5.0f, 6);
@@ -174,7 +180,7 @@ static Image renderPlate (float k)
     const auto rack = r3d::srgb (0.02f, 0.02f, 0.022f, 0, 0.3f);
     const float cx = (float) iw * 0.5f, cy = (float) ih * 0.5f;
     struct Kc { Pt c; float R; };
-    const Kc knobsAO[] { { cSrc, rSrc }, { cCorr, rCorr }, { cAmt, rAmt }, { cProx, rSmall }, { cCut, rSmall }, { cOut, rSmall } };
+    const Kc knobsAO[] { { cSrc, rSrc }, { cCorr, rCorr }, { cAmt, rAmt }, { cProx, rSmall }, { cCut, rSmall }, { cOut, rSmall }, { cSat, rSat } };
     auto fn = [&] (float rx, float ry)
     {
         const float px = rx + cx, py = ry + cy;
@@ -504,7 +510,7 @@ public:
     TopCapsulaProcessor& proc;
     NoDraw nodraw;
     struct K { const char* id; Pt c; float R; int teeth; Slider s; std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> att; };
-    std::array<K, 6> knobs;
+    std::array<K, 7> knobs;
     std::array<Zone, 8> btn;
     Zone srcZone, autoZone, powerZone, presetPrev, presetNext, presetZone;
     float meterDb = -90.0f;
@@ -513,16 +519,17 @@ public:
 
     explicit Panel (TopCapsulaProcessor& p) : proc (p)
     {
-        const char* ids[] { "src", "corr", "amt", "prox", "cut", "out" };
-        const Pt cs[] { cSrc, cCorr, cAmt, cProx, cCut, cOut };
-        const float rs[] { rSrc, rCorr, rAmt, rSmall, rSmall, rSmall };
-        const int teeth[] { 40, 28, 48, 28, 28, 28 };
+        const char* ids[] { "src", "corr", "amt", "prox", "cut", "out", "sat" };
+        const Pt cs[] { cSrc, cCorr, cAmt, cProx, cCut, cOut, cSat };
+        const float rs[] { rSrc, rCorr, rAmt, rSmall, rSmall, rSmall, rSat };
+        const int teeth[] { 40, 28, 48, 28, 28, 28, 26 };
         const char* tips[] { "Tu micr\xc3\xb3" "fono: el modelo con el que grabaste. Top C\xc3\xa1psula le quita su color antes de poner el del micr\xc3\xb3" "fono cl\xc3\xa1sico. Tambi\xc3\xa9n puedes hacer clic en la pantalla de arriba para elegirlo de una lista.",
                              "Correcci\xc3\xb3n: cu\xc3\xa1nto se quita del color de tu micr\xc3\xb3" "fono (100 % = todo).",
                              "Cantidad: cu\xc3\xa1nto color del micr\xc3\xb3" "fono cl\xc3\xa1sico se pone. MIN = poco, NORM = como el original, M\xc3\x81X = exagerado. Doble clic = NORM.",
                              "Proximidad: graves de cuando cantas cerca del micr\xc3\xb3" "fono (hasta +6 dB).",
                              "Corte de graves: el filtro del micr\xc3\xb3" "fono (apagado, 40, 80 o 120 Hz).",
-                             "Salida: volumen final (-12 a +12 dB)." };
+                             "Salida: volumen final (-12 a +12 dB).",
+                             "Saturaci\xc3\xb3n: el peque\xc3\xb1o calor de la electr\xc3\xb3nica de cada micr\xc3\xb3" "fono (v\xc3\xa1lvula, transistor o transformador). Centro = como es el micr\xc3\xb3" "fono, 0 = nada (igual que la referencia), 2\xc3\x97 = el doble. Se nota m\xc3\xa1s cuando cantas fuerte." };
         for (size_t i = 0; i < knobs.size(); ++i)
         {
             auto& k = knobs[i];

@@ -37,6 +37,7 @@ public:
 private:
     cap::Designer designer;
     std::array<cap::PartConv, 2> conv;
+    std::array<cap::Saturator, 2> sat; int satMic = -1; float satAmt = -1.0f;
     std::vector<float> ir;
     cap::Settings applied; bool pending = true; int sinceDesign = 0;
     std::array<std::vector<float>, 2> dry; int dryPos = 0;

@@ -29,6 +29,8 @@ AudioProcessorValueTreeState::ParameterLayout TopCapsulaProcessor::createLayout(
     ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "out", 1 }, "Salida", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f,
                                                          AudioParameterFloatAttributes().withLabel ("dB")));
     ps.push_back (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Nivelar", true));
+    ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "sat", 1 }, String::fromUTF8 ("Saturaci\xc3\xb3n"), NormalisableRange<float> (0.0f, 200.0f, 1.0f), 100.0f,
+                                                         AudioParameterFloatAttributes().withLabel ("%")));
     ps.push_back (std::make_unique<AudioParameterBool> (ParameterID { "power", 1 }, "Encendido", true));
     return { ps.begin(), ps.end() };
 }
@@ -62,6 +64,8 @@ void TopCapsulaProcessor::prepareToPlay (double sr, int)
     powerStep = (float) (1.0 / (0.02 * sr));
     decay = (float) std::exp (-1.0 / (0.3 * sr));
     lvOut = lvIn = 0.0f;
+    for (auto& s2 : sat) s2.prepare (sr);
+    satMic = -1; satAmt = -1.0f;
     setLatencySamples (cap::PartConv::B);
 }
 
@@ -85,6 +89,15 @@ void TopCapsulaProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer&)
         pending = false;
     }
 
+    // saturacion del microfono elegido (se aplica despues de la curva, como en un microfono: capsula y luego electronica)
+    const float satNow = apvts.getRawParameterValue ("sat")->load() * 0.01f;
+    if (s.mic != satMic || satNow != satAmt)
+    {
+        const bool first = satMic < 0;          // al empezar entra directo; despues se desliza (sin clicks)
+        satMic = s.mic; satAmt = satNow;
+        for (auto& s2 : sat) { s2.set (s.mic, satNow); if (first) s2.snap(); }
+    }
+
     const float target = apvts.getRawParameterValue ("power")->load() > 0.5f ? 1.0f : 0.0f;
     float pkIn = 0.0f, pkOut = 0.0f;
     for (int i = 0; i < n; ++i)
@@ -94,7 +107,7 @@ void TopCapsulaProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer&)
         {
             float* d = buf.getWritePointer (c);
             const float x = d[i];
-            const float wet = conv[(size_t) c].process (x);
+            const float wet = sat[(size_t) c].process (conv[(size_t) c].process (x));
             const float dl = dry[(size_t) c][(size_t) dryPos];   // seco retrasado lo mismo que la latencia
             dry[(size_t) c][(size_t) dryPos] = x;
             d[i] = dl + (wet - dl) * power;
