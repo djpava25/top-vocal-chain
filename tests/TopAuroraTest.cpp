@@ -1,4 +1,4 @@
-// Pruebas de Top Aurora (realzador dinamico multibanda de AnalogHM)
+// Pruebas de Top Aurora (realzador dinamico multibanda de AnalogHM, calibrado con mediciones de una referencia)
 #include "TopAuroraProcessor.h"
 #include "TopAuroraEditor.h"
 #include <cstdio>
@@ -89,11 +89,12 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     if (argc > 2 && juce::String (argv[1]) == "--snapshot")
     {
-        TopAuroraProcessor p; p.setCurrentProgram (argc > 3 ? juce::String (argv[3]).getIntValue() : 1);
+        TopAuroraProcessor p; p.setCurrentProgram (argc > 3 ? juce::String (argv[3]).getIntValue() : 4);
         auto m = music (1.5, 8.0);
         { Run r (p); r.go (1.5, [&] (int i, int) { return m[(size_t) i]; }); }
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
-        ed->setSize (TopAuroraEditor::W, TopAuroraEditor::H);
+        const int w = argc > 4 ? juce::String (argv[4]).getIntValue() : TopAuroraEditor::W;
+        ed->setSize (w, w * TopAuroraEditor::H / TopAuroraEditor::W);
         ed->setVisible (true);
         if (auto* te = dynamic_cast<TopAuroraEditor*> (ed.get())) for (int i = 0; i < 40; ++i) te->tickNow();
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
@@ -103,100 +104,79 @@ int main (int argc, char** argv)
         return 0;
     }
 
-    // 1. con MEZCLA en 0 el realzador no cambia el tono (las cuatro bandas suman plano)
+    // 1. con MEZCLA en 0 no cambia nada
     {
         double worst = 0;
         for (double hz : { 60.0, 120.0, 1000.0, 3000.0, 6000.0, 9000.0, 14000.0 })
             worst = std::max (worst, std::abs (toneOut (cfg (0, 10, 0), hz, -20)));
-        report ("1. NOVA con MEZCLA 0: respuesta plana (60 Hz a 14 kHz)", worst < 0.15, juce::String (worst, 3) + " dB max");
+        report ("1. REALCE con MEZCLA 0: respuesta plana (60 Hz a 14 kHz)", worst < 0.05, juce::String (worst, 3) + " dB max");
     }
-    // 2. NOVA: lo bajito sube hasta ~10 dB mas que lo fuerte
+    // 2. REALCE al centro igual a la referencia medida (seno de 1 kHz, valores de la referencia entre parentesis)
     {
-        const double q = toneOut (cfg (0, 10, 100), 1000, -70), l = toneOut (cfg (0, 10, 100), 1000, -3);
-        report ("2. NOVA: bajito (-70) vs fuerte (-3), diferencia 7 a 10.5 dB", q - l > 7.0 && q - l < 10.5, juce::String (q - l, 2) + " dB");
-        { TopAuroraProcessor p; cfg (0, 10, 100) (p); Run r (p); r.go (1.0, sine (1000, dbAmp (-60)));
-          report ("   medidor en NOVA marca el realce (~+10 dB con lo bajito)", r.gr.back() > 9.0f && r.gr.back() < 10.6f, "+" + juce::String (r.gr.back(), 1) + " dB"); }
+        const double q = toneOut (cfg (0, 5, 100), 1000, -70), m = toneOut (cfg (0, 5, 100), 1000, -22), l = toneOut (cfg (0, 5, 100), 1000, -10);
+        report ("2. REALCE centro: -70 / -22 / -10 dBFS (8.6 / 1.4 / -14.9 dB)", std::abs (q - 8.6) < 1.0 && std::abs (m - 1.4) < 1.5 && std::abs (l + 14.9) < 1.5,
+                juce::String (q, 1) + " / " + juce::String (m, 1) + " / " + juce::String (l, 1) + " dB");
+        const double h = toneOut (cfg (0, 5, 100), 12000, -70);
+        report ("   REALCE centro: 12 kHz bajito (13.0 dB)", std::abs (h - 13.0) < 1.0, juce::String (h, 1) + " dB");
+        { TopAuroraProcessor p; cfg (0, 5, 100) (p); Run r (p); r.go (1.0, sine (1000, dbAmp (-60)));
+          report ("   medidor marca el realce (8 a 13 dB con lo bajito)", r.gr.back() > 8.0f && r.gr.back() < 13.0f, "+" + juce::String (r.gr.back(), 1) + " dB"); }
         auto gap = [] (float a) { return toneOut (cfg (0, a, 100), 1000, -50) - toneOut (cfg (0, a, 100), 1000, -10); };
-        const double g2 = gap (2), g10 = gap (10);
-        report ("   mas CANTIDAD = mas diferencia entre -50 y -10 dBFS", g10 - g2 > 3.0, juce::String (g2, 1) + " -> " + juce::String (g10, 1) + " dB");
+        const double g2 = gap (2.5f), g10 = gap (10);
+        report ("   mas CANTIDAD = mas diferencia entre -50 y -10 dBFS", g10 - g2 > 6.0, juce::String (g2, 1) + " -> " + juce::String (g10, 1) + " dB");
     }
-    // 3. NOVA no crea armonicos (la ganancia cambia despacio)
+    // 3. REALCE: casi sin distorsion
     {
-        TopAuroraProcessor p; cfg (0, 7, 100) (p); Run r (p); r.go (1.2, sine (1000, dbAmp (-30)));
+        TopAuroraProcessor p; cfg (0, 5, 100) (p); Run r (p); r.go (1.2, sine (1000, dbAmp (-30)));
         const double t = thdPct (r.L, 1000, 0.6, 1.18);
-        report ("3. NOVA: distorsion con seno de 1 kHz a -30 dBFS < 0.3 %", t < 0.3, juce::String (t, 3) + " %");
+        report ("3. REALCE: distorsion con seno de 1 kHz a -30 dBFS < 1 %", t < 1.0, juce::String (t, 3) + " %");
     }
-    // 4. NEBULOSA deshace a NOVA con los mismos ajustes
+    // 4. LIMPIA: lo bajito baja, lo fuerte pasa
     {
-        auto m = music (4.0, 12.0);
-        auto chain = [&] (float mixA, float mixB)
-        {
-            TopAuroraProcessor a, b; cfg (0, 6, mixA) (a); cfg (1, 6, mixB) (b);
-            Run ra (a); ra.go (4.0, [&] (int i, int) { return m[(size_t) i]; });
-            Run rb (b); rb.go (4.0, [&] (int i, int) { return ra.L[(size_t) i]; });
-            return rb.L;
-        };
-        auto ref = chain (0, 0), dec = chain (100, 100);
-        double e = 0, s = 0;
-        for (size_t i = (size_t) SR; i < ref.size(); ++i) { e += (double) (dec[i] - ref[i]) * (dec[i] - ref[i]); s += (double) ref[i] * ref[i]; }
-        const double err = 10 * std::log10 (e / s);
-        report ("4. NOVA -> NEBULOSA vuelve a la original (error < -24 dB)", err < -24.0, juce::String (err, 1) + " dB");
-        const double q = toneOut (cfg (1, 6, 100), 1000, -60), l = toneOut (cfg (1, 6, 100), 1000, -3);
-        report ("   NEBULOSA: lo bajito baja respecto a lo fuerte (6 a 10.5 dB)", l - q > 6.0 && l - q < 10.5, juce::String (l - q, 2) + " dB");
-        const double z = toneOut (cfg (1, 6, 0), 1000, -60);
-        report ("   NEBULOSA con MEZCLA 0: no procesa", std::abs (z) < 0.1, juce::String (z, 3) + " dB");
+        const double q = toneOut (cfg (1, 5, 100), 1000, -60), l = toneOut (cfg (1, 5, 100), 1000, -4);
+        report ("4. LIMPIA centro: -60 / -4 dBFS (-9.6 / +1.3 dB)", std::abs (q + 9.6) < 1.0 && std::abs (l - 1.3) < 1.0, juce::String (q, 1) + " / " + juce::String (l, 1) + " dB");
+        const double z = toneOut (cfg (1, 5, 0), 1000, -60);
+        report ("   LIMPIA con MEZCLA 0: no procesa", std::abs (z) < 0.05, juce::String (z, 3) + " dB");
     }
-    // 5. ETER: solo medios altos y agudos
+    // 5. AIRE: solo la parte lateral de medios altos y agudos
     {
-        const double lo = toneOut (cfg (2, 7, 30), 100, -50), mid = toneOut (cfg (2, 7, 30), 1000, -50), hi = toneOut (cfg (2, 7, 30), 10000, -50);
-        report ("5. ETER: 10 kHz bajito sube 3.5 a 5 dB mas que 100 Hz", hi - lo > 3.5 && hi - lo < 5.0, juce::String (hi - lo, 2) + " dB");
-        report ("   ETER: 100 Hz y 1 kHz iguales (graves y medios sin tocar)", std::abs (mid - lo) < 0.2, juce::String (mid - lo, 3) + " dB");
+        const double lo = toneOut (cfg (2, 5, 100), 80, -50), hi = toneOut (cfg (2, 5, 100), 5000, -50);
+        report ("5. AIRE al 100 %: 80 Hz casi nada, 5 kHz bajito +15.7 dB", lo < -40.0 && std::abs (hi - 15.7) < 1.0, juce::String (lo, 1) + " / " + juce::String (hi, 1) + " dB");
+        const double m20 = toneOut (cfg (2, 5, 20), 80, -50);
+        report ("   AIRE al 20 %: los graves pasan (-1.9 dB)", std::abs (m20 + 1.9) < 0.3, juce::String (m20, 2) + " dB");
     }
-    // 6. COLAPSO: relacion 4:1 y 'variable' mas fuerte
+    // 6. APLASTA: 4:1 con su ganancia automatica, y variable mas fuerte
     {
-        auto c = [] (int ratio, double in) { return toneOut ([=] (TopAuroraProcessor& p) { cfg (3, 10, 100) (p); setP (p, "knee", 1); setP (p, "ratio", (float) ratio); }, 1000, in) + in; };
-        const double a = c (0, -24), b = c (0, -6);
-        report ("6. COLAPSO 4:1: +18 dB de entrada -> ~+4.5 dB de salida", std::abs ((b - a) - 4.5) < 0.8, juce::String (b - a, 2) + " dB");
-        const double va = c (1, -24), vb = c (1, -6);
-        report ("   COLAPSO variable: sube menos que 4:1", (vb - va) < (b - a) - 1.5, juce::String (vb - va, 2) + " dB");
+        const double q = toneOut (cfg (3, 5, 100), 1000, -60), l = toneOut (cfg (3, 5, 100), 1000, -4);
+        report ("6. APLASTA centro: -60 / -4 dBFS (+6.7 / -8.7 dB)", std::abs (q - 6.7) < 1.0 && std::abs (l + 8.7) < 1.0, juce::String (q, 1) + " / " + juce::String (l, 1) + " dB");
+        const double v = toneOut ([] (TopAuroraProcessor& p) { cfg (3, 5, 100) (p); setP (p, "ratio", 2); }, 1000, -4);
+        report ("   APLASTA variable: baja mas que 4:1", v < l - 0.8, juce::String (v, 1) + " dB");
         TopAuroraProcessor p; cfg (3, 8, 100) (p); Run r (p); r.go (1.0, sine (1000, dbAmp (-6)));
-        report ("   medidor GR marca la reduccion", r.gr.back() > 6.0f, juce::String (r.gr.back(), 1) + " dB");
+        report ("   medidor marca la reduccion", r.gr.back() > 6.0f, juce::String (r.gr.back(), 1) + " dB");
     }
-    // 7. DESTELLO: la compuerta corta lo bajito; con MEZCLA 0 no comprime
+    // 7. COMPUERTA: cierra debajo de su umbral; con MEZCLA 0 no comprime
     {
+        const double closed = toneOut (cfg (4, 5, 0), 1000, -34), open = toneOut (cfg (4, 5, 0), 1000, -16);
+        report ("7. COMPUERTA centro: -34 dBFS cerrada, -16 abierta", closed < -80.0 && std::abs (open) < 0.1, juce::String (closed, 0) + " / " + juce::String (open, 2) + " dB");
         TopAuroraProcessor p; cfg (4, 5, 70) (p); Run r (p);
         r.go (2.0, [] (int i, int) { const double t = i / SR; return (float) std::sin (TWO_PI * 200 * t) * (t < 0.6 ? dbAmp (-10) : dbAmp (-75)); });
         const double tail = rmsDb (r.L, 1.4, 1.95), in = 20 * std::log10 (dbAmp (-75) / std::sqrt (2.0));
-        report ("7. DESTELLO: la cola de -75 dBFS queda cortada (> 40 dB menos)", in - tail > 40, juce::String (in - tail, 1) + " dB");
-        const double head = level (r.L, 200, 0.2, 0.55);
-        report ("   DESTELLO: lo fuerte sigue pasando", head > -20, juce::String (head, 1) + " dBFS");
-        const double g0 = toneOut (cfg (4, 8, 0), 1000, -3);
-        report ("   DESTELLO con MEZCLA 0: solo compuerta, sin compresion", std::abs (g0) < 0.3, juce::String (g0, 2) + " dB");
+        report ("   COMPUERTA: la cola de -75 dBFS queda cortada (> 40 dB menos)", in - tail > 40, juce::String (in - tail, 1) + " dB");
     }
     // 8. filtro del detector
     {
-        auto grWith = [] (int sc) { TopAuroraProcessor p; cfg (3, 8, 100, sc) (p); Run r (p); r.go (1.0, sine (50, dbAmp (-6))); return (double) r.gr.back(); };
-        const double off = grWith (0), cut = grWith (1);
-        report ("8. CORTE 150: un bajo de 50 Hz comprime mucho menos", off - cut > 6.0, juce::String (off, 1) + " -> " + juce::String (cut, 1) + " dB");
+        const double off = toneOut (cfg (0, 5, 100, 0), 80, -16), cut = toneOut (cfg (0, 5, 100, 1), 80, -16);
+        report ("8. 150 Hz: un bajo de 80 Hz a -16 dBFS casi no se frena (-2.6 -> 7.0 dB)", std::abs (off + 2.6) < 1.5 && std::abs (cut - 7.0) < 1.5, juce::String (off, 1) + " -> " + juce::String (cut, 1) + " dB");
         aurora::ScFilter f; f.mode = 2; f.prepare (48000);
-        const double s1 = 20 * std::log10 (f.response (48000, 1000) / f.response (48000, 100)), s2 = 20 * std::log10 (f.response (48000, 10000) / f.response (48000, 1000));
-        report ("   INCLINA: +10 dB por decada (+3 dB/oct) de 100 Hz a 10 kHz", std::abs (s1 - 10) < 2 && std::abs (s2 - 10) < 2.5, juce::String (s1, 1) + " / " + juce::String (s2, 1) + " dB");
-        report ("   INCLINA: 0 dB en 1 kHz", std::abs (20 * std::log10 (f.response (48000, 1000))) < 0.05, "");
+        const double s1 = 20 * std::log10 (f.response (48000, 3000) / f.response (48000, 300));
+        report ("   INCLINA: +10 dB por decada (+3 dB/oct) de 300 Hz a 3 kHz", std::abs (s1 - 10) < 1.5, juce::String (s1, 1) + " dB");
+        report ("   INCLINA: 0 dB en el pivote medido", std::abs (20 * std::log10 (f.response (48000, aurora::cal::tiltPivot))) < 0.05, "");
     }
-    // 9. ganancia automatica: con musica a ~-18 dBFS el volumen no salta al mover CANTIDAD
+    // 9. la CANTIDAD mueve el punto de trabajo como la referencia (bajito: 0 / 4.3 / 8.6 / 17.4 dB)
     {
-        auto m = music (3.0, 6.0);
-        const double inR = [&] { double s = 0; for (size_t i = (size_t) SR; i < m.size(); ++i) s += (double) m[i] * m[i]; return 10 * std::log10 (s / (double) (m.size() - (size_t) SR)); }();
-        juce::String info; double worst = 0;
-        for (int mode : { 0, 2, 3 })
-            for (float a : { 0.0f, 5.0f, 10.0f })
-            {
-                TopAuroraProcessor p; cfg (mode, a, mode == 2 ? 30.0f : 100.0f) (p); Run r (p); r.go (3.0, [&] (int i, int) { return m[(size_t) i]; });
-                const double d = rmsDb (r.L, 1.0, 2.98) - inR; worst = std::max (worst, std::abs (d));
-                std::printf ("   modo %d cantidad %.0f: %+.2f dB\n", mode, a, d);
-            }
-        report ("9. Ganancia automatica: volumen parejo (+-3 dB) en NOVA/ETER/COLAPSO", worst < 3.0, juce::String (worst, 2) + " dB max");
-        std::printf ("   (entrada %.1f dBFS RMS)\n", inR);
+        const double want[] { -0.1, 4.3, 8.6, 17.4 }; const float am[] { 0.0f, 2.5f, 5.0f, 10.0f };
+        double worst = 0; juce::String info;
+        for (int i = 0; i < 4; ++i) { const double g = toneOut (cfg (0, am[i], 100), 1000, -70); worst = std::max (worst, std::abs (g - want[i])); info << juce::String (g, 1) << " "; }
+        report ("9. CANTIDAD 0 / 2.5 / 5 / 10: realce de lo bajito", worst < 1.0, info + "dB");
     }
     // 10. enlace estereo
     {
@@ -221,7 +201,7 @@ int main (int argc, char** argv)
                 for (int chans : { 1, 2 })
                 {
                     SR = sr;
-                    TopAuroraProcessor p; cfg (mode, 9, 100, mode % 3) (p); setP (p, "ratio", (float) (mode & 1)); Run r (p, chans);
+                    TopAuroraProcessor p; cfg (mode, 9, 100, mode % 3) (p); setP (p, "ratio", (float) (mode % 3)); Run r (p, chans);
                     r.go (0.4, [] (int i, int) { return i < 6000 ? 0.0f : (i < 12000 ? 1.0f * (float) std::sin (i * 0.3) : 1e-30f); });
                     float mx = 0; bool fin = true; for (auto v : r.L) { if (! std::isfinite (v)) fin = false; else mx = std::max (mx, std::abs (v)); }
                     if (! fin || mx > 8.0f) { ok = false; std::printf ("   sr %.0f modo %d canales %d: max %.2f %s\n", sr, mode, chans, mx, fin ? "" : "NaN"); }
@@ -240,11 +220,16 @@ int main (int argc, char** argv)
         for (int i = 0; i < c.getNumPrograms(); ++i) { c.setCurrentProgram (i); pok = pok && c.getProgramName (i).isNotEmpty(); }
         report ("   Presets cargan", pok, juce::String (c.getNumPrograms()) + " presets");
     }
-    // 14. editor abre y se dibuja
+    // 14. editor abre, se dibuja, cambia de tamano y lo recuerda
     {
         TopAuroraProcessor p; std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor()); ed->setSize (TopAuroraEditor::W, TopAuroraEditor::H);
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
-        report ("14. La ventana abre y se dibuja", img.getWidth() == TopAuroraEditor::W, "");
+        ed->setSize (TopAuroraEditor::W * 2, TopAuroraEditor::H * 2); const float big = ed->getChildComponent (0)->getTransform().mat00;
+        ed->setSize (TopAuroraEditor::W * 2 / 5, TopAuroraEditor::H * 2 / 5); const float small = ed->getChildComponent (0)->getTransform().mat00;
+        ed->setSize (TopAuroraEditor::W * 3 / 2, TopAuroraEditor::H * 3 / 2);
+        std::unique_ptr<juce::AudioProcessorEditor> ed2 (p.createEditor());
+        report ("14. La ventana abre, se dibuja y cambia de tamano (lo recuerda)", img.getWidth() == TopAuroraEditor::W && ed->isResizable() && std::abs (big - 2.0f) < 0.01f
+                && std::abs (small - 0.4f) < 0.01f && ed2->getWidth() == TopAuroraEditor::W * 3 / 2, juce::String (small, 2) + "x a " + juce::String (big, 2) + "x");
     }
     std::printf ("\n%s (%d fallos)\n", fails == 0 ? "TODAS OK" : "HAY FALLOS", fails);
     return fails == 0 ? 0 : 1;

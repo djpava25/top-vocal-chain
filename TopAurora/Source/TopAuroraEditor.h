@@ -2,23 +2,10 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopAuroraProcessor.h"
 
-// TOP AURORA: una aurora en el cielo de otro planeta. Las cinco gemas de luz son los modos; la cortina de luz se
-// tine del color del modo y se mueve con lo que el plugin esta haciendo. Abajo, el horizonte es el medidor.
-namespace auui
-{
-class LnF : public juce::LookAndFeel_V4
-{
-public:
-    LnF();
-    void drawRotarySlider (juce::Graphics&, int, int, int, int, float, float, float, juce::Slider&) override;
-    void drawComboBox (juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
-    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
-    juce::Font getComboBoxFont (juce::ComboBox&) override;
-    juce::Font getPopupMenuFont() override;
-    void drawPopupMenuBackground (juce::Graphics&, int, int) override;
-};
-class MainView;
-} // namespace auui
+// TOP AURORA: equipo de rack con aspecto real, diseno propio de AnalogHM (esmalte martillado verde petroleo,
+// asas cromadas, perillas moleteadas, selector de puntero, medidor redondo de aguja y LEDs por banda).
+// Se dibuja a la resolucion real de la pantalla y se puede agrandar o achicar (40 % a 250 %).
+namespace auui { class Panel; }
 
 class TopAuroraEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
@@ -28,13 +15,12 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void tickNow();
-    static constexpr int W = 1000, H = 620;
+    static constexpr int W = 1160, H = 400;
 
 private:
     void timerCallback() override { tickNow(); }
     TopAuroraProcessor& proc;
-    auui::LnF lnf;
-    std::unique_ptr<auui::MainView> view;
+    std::unique_ptr<auui::Panel> panel;
     juce::TooltipWindow tips { this, 700 };
     bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopAuroraEditor)

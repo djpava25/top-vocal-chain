@@ -3,7 +3,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "AuroraDsp.h"
 
-// TOP AURORA (AnalogHM): realzador dinamico multibanda con cinco modos (NOVA, NEBULOSA, ETER, COLAPSO, DESTELLO).
+// TOP AURORA (AnalogHM): realzador dinamico multibanda con cinco modos (REALCE, LIMPIA, AIRE, APLASTA, COMPUERTA).
 // Cantidad, mezcla, filtro del detector, medidor de entrada / reduccion y encendido. Sin latencia.
 class TopAuroraProcessor : public juce::AudioProcessor
 {
@@ -31,7 +31,8 @@ public:
     static const juce::StringArray& modeNames();
     aurora::Settings settings() const;
     juce::AudioProcessorValueTreeState apvts;
-    std::atomic<float> grDb { 0.0f }, inDb { -60.0f };   // medidor: reduccion (dB) y entrada relativa al umbral (dB)
+    std::atomic<float> grDb { 0.0f }, inDb { -60.0f };   // medidor: accion (dB) y entrada relativa al umbral (dB)
+    std::array<std::atomic<float>, 4> bandDb {};         // cuanto trabaja cada banda (LEDs del frente)
 private:
     aurora::Enhancer fx;
     juce::SmoothedValue<double> amountSm, mixSm, outSm, marginSm;

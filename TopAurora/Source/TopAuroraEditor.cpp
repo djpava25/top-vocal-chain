@@ -1,568 +1,721 @@
 #include "TopAuroraEditor.h"
+#include "T3AParts.h"
+#include <map>
 
+// TOP AURORA: equipo de rack con aspecto real, diseno propio de AnalogHM.
+// Frente de esmalte martillado verde petroleo, asas cromadas, perillas negras moleteadas con tapa de aluminio,
+// selector de modo de puntero de baquelita sobre una placa de aluminio cepillado, medidor redondo de aguja con
+// aro cromado, columna de LEDs por banda y palancas de bate. La placa se calcula a la resolucion de la pantalla.
 namespace auui
 {
-using APVTS = juce::AudioProcessorValueTreeState;
-static juce::String U (const char* s) { return juce::String::fromUTF8 (s); }
-static constexpr float kPi = juce::MathConstants<float>::pi, k2Pi = juce::MathConstants<float>::twoPi;
+using namespace juce;
+static String U (const char* s) { return String::fromUTF8 (s); }
+using Pt = Point<float>;
 
-namespace C
-{
-    const juce::Colour voidc { 0xff03050c }, deep { 0xff0b1224 }, edge { 0xff2a3a5c },
-                       text { 0xffeaf3ff }, dim { 0xff8ea0bf }, faint { 0xff4a5a78 },
-                       beam { 0xff6fe9ff }, violet { 0xff9d7bff }, gold { 0xffffd27a }, rose { 0xffff5fb1 },
-                       aurora { 0xff5dffb0 };
-    // color de cada modo: NOVA, NEBULOSA, ETER, COLAPSO, DESTELLO
-    const juce::Colour mode[5] { juce::Colour (0xffff8a3d), juce::Colour (0xff4dff9a), juce::Colour (0xff4fa8ff), juce::Colour (0xffffc83d), juce::Colour (0xffb06bff) };
-}
-static juce::Font sans (float h, bool bold = false) { return juce::Font (juce::FontOptions (h, bold ? juce::Font::bold : juce::Font::plain)); }
-static float sq (float v) { return v * v; }
-static float hashf (int x, int y, int s)
-{
-    juce::uint32 h = (juce::uint32) x * 374761393u + (juce::uint32) y * 668265263u + (juce::uint32) s * 2246822519u;
-    h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
-    return (float) (h & 0xffffffu) / 16777215.0f;
-}
-static float vnoise (float x, float y, int s)
-{
-    const int xi = (int) std::floor (x), yi = (int) std::floor (y);
-    float fx = x - (float) xi, fy = y - (float) yi;
-    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-    const float a = hashf (xi, yi, s), b = hashf (xi + 1, yi, s), c = hashf (xi, yi + 1, s), d = hashf (xi + 1, yi + 1, s);
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-}
-static float fbm (float x, float y, int s)
-{
-    float sum = 0, amp = 0.5f;
-    for (int o = 0; o < 5; ++o) { sum += amp * vnoise (x, y, s + o * 31); x = x * 2.07f + 3.1f; y = y * 2.07f + 5.3f; amp *= 0.5f; }
-    return sum;
-}
-static void glow (juce::Graphics& g, juce::Point<float> c, float r, juce::Colour col, float a)
-{
-    if (a <= 0.001f || r <= 0.5f) return;
-    g.setGradientFill (juce::ColourGradient (col.withAlpha (juce::jlimit (0.0f, 1.0f, a)), c.x, c.y, col.withAlpha (0.0f), c.x + r, c.y, true));
-    g.fillEllipse (c.x - r, c.y - r, 2 * r, 2 * r);
-}
-static void glass (juce::Graphics& g, juce::Rectangle<float> r, float rad = 14.0f)
-{
-    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0, 3), rad);
-    g.setGradientFill (juce::ColourGradient (C::deep.brighter (0.25f).withAlpha (0.70f), r.getX(), r.getY(), C::deep.withAlpha (0.88f), r.getX(), r.getBottom(), false));
-    g.fillRoundedRectangle (r, rad);
-    g.setGradientFill (juce::ColourGradient (C::beam.withAlpha (0.35f), r.getX(), r.getY(), C::violet.withAlpha (0.08f), r.getRight(), r.getBottom(), false));
+// ------------------------------------------------------------------ medidas del frente (puntos de diseno)
+constexpr float W = (float) TopAuroraEditor::W, H = (float) TopAuroraEditor::H;
+const Rectangle<float> faceR { 2, 4, 1156, 392 };
+const Pt slots[] { { 22, 40 }, { 22, 360 }, { 1138, 40 }, { 1138, 360 } };
+constexpr float handleX[] { 52.0f, 1108.0f }, handleY0 = 70.0f, handleY1 = 330.0f, handleR = 7.0f;
+const Rectangle<float> presetLcd { 470, 24, 300, 30 };
+const Pt cAmt { 238, 218 }, cMix { 932, 218 }, cMode { 728, 214 }, cMeter { 500, 206 };
+constexpr float rBig = 60.0f, rSmall = 17.0f, meterR = 86.0f, bezelR = 98.0f, plateR = 60.0f, pointerR = 37.0f;
+const Pt cSc { 152, 352 }, cRatio { 664, 352 }, cMargin { 872, 352 }, cRel { 942, 352 }, cOut { 1012, 352 };
+const Pt leverMeter { 318, 352 }, leverKnee { 742, 352 }, leverLink { 808, 352 }, leverPower { 1062, 222 };
+const Pt pilotPower { 1062, 160 };
+constexpr float nutR = 11.0f, pilotR = 8.0f;
+const Rectangle<float> ledWin { 404, 316, 192, 64 };
+constexpr float a0 = -2.3562f, a1 = 2.3562f;   // recorrido de las perillas (0 = arriba, horario)
+static float modeAngle (int m) { return (-1.92f + 0.96f * (float) m); }   // 5 posiciones del selector
+static Pt polar (Pt c, float r, float a) { return { c.x + r * std::sin (a), c.y - r * std::cos (a) }; }
 
+static Font sans (float h, bool bold = false) { return Font (FontOptions (h, bold ? Font::bold : Font::plain)); }
+static Font tracked (float h, bool bold, float track) { auto f = sans (h, bold); f.setExtraKerningFactor (track); return f; }
+static void textAt (Graphics& g, const String& t, float cx, float cy, const Font& f, Justification j = Justification::centred, float w = 400.0f)
+{
+    g.setFont (f);
+    if (j == Justification::centred) g.drawText (t, Rectangle<float> (cx - w * 0.5f, cy - f.getHeight(), w, f.getHeight() * 2.0f), j, false);
+    else if (j == Justification::centredLeft) g.drawText (t, Rectangle<float> (cx, cy - f.getHeight(), w, f.getHeight() * 2.0f), j, false);
+    else g.drawText (t, Rectangle<float> (cx - w, cy - f.getHeight(), w, f.getHeight() * 2.0f), j, false);
+}
+static void scaleTicks (Graphics& g, Pt c, float r, int n, float len, float major, int every, float aa = a0, float ab = a1)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = aa + (ab - aa) * (float) i / (float) (n - 1);
+        const bool big = i % every == 0;
+        g.drawLine ({ polar (c, r, a), polar (c, r + (big ? major : len), a) }, big ? 1.4f : 1.0f);
+    }
+}
+static const char* modeLabel (int m)
+{
+    static const char* n[] { "REALCE", "LIMPIA", "AIRE", "APLASTA", "COMPUERTA" };
+    return n[jlimit (0, 4, m)];
 }
 
-//==============================================================================
-LnF::LnF()
+// ------------------------------------------------------------------ serigrafia crema sobre el esmalte
+static void drawSilk (Graphics& g)
 {
-    setColour (juce::ComboBox::backgroundColourId, C::deep);
-    setColour (juce::ComboBox::textColourId, C::text);
-    setColour (juce::ComboBox::outlineColourId, C::edge);
-    setColour (juce::ComboBox::arrowColourId, C::beam);
-    setColour (juce::PopupMenu::backgroundColourId, C::deep);
-    setColour (juce::PopupMenu::textColourId, C::text);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, C::beam.withAlpha (0.25f));
-    setColour (juce::PopupMenu::highlightedTextColourId, C::text);
-    setColour (juce::TooltipWindow::backgroundColourId, juce::Colour (0xf00b1224));
-    setColour (juce::TooltipWindow::textColourId, C::text);
-    setColour (juce::TooltipWindow::outlineColourId, C::edge);
-}
-
-// Perilla "planeta": esfera oscura iluminada de lado, anillo de orbita con la escala 0-100 y una luna que marca
-void LnF::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s)
-{
-    const float R = (float) std::min (w, h) * 0.5f - 4.0f;
-    const float cx = (float) x + (float) w * 0.5f, cy = (float) y + (float) h * 0.5f;
-    const bool big = R > 70.0f;
-    const auto col = s.findColour (juce::Slider::rotarySliderFillColourId);
-    const float ang = a0 + pos * (a1 - a0);
-    const float tr = R - (big ? 22.0f : 6.0f);
-    if (big)
-        for (int i = 0; i <= 10; ++i)
+    const auto title = tracked (12.5f, true, 0.18f), lab = tracked (9.6f, true, 0.10f), small = sans (8.6f, true);
+    // marca y modelo
+    textAt (g, "AnalogHM", 92, 34, tracked (16.0f, true, 0.04f), Justification::centredLeft, 300);
+    g.fillRect (190.0f, 22.0f, 1.3f, 26.0f);
+    textAt (g, "TOP AURORA", 202, 31, tracked (20.0f, true, 0.20f), Justification::centredLeft, 400);
+    textAt (g, U ("REALZADOR DIN\xc3\x81MICO MULTIBANDA"), 203, 49, tracked (8.6f, true, 0.16f), Justification::centredLeft, 400);
+    textAt (g, "Dj Pava Hm Music", 1074, 34, tracked (13.0f, true, 0.04f), Justification::centredRight, 300);
+    textAt (g, "PRESET", presetLcd.getX() - 10.0f, presetLcd.getCentreY() + 1.0f, tracked (9.6f, true, 0.14f), Justification::centredRight, 100);
+    g.fillRect (80.0f, 66.0f, 1000.0f, 1.0f);
+    // cantidad: 0 a 10
+    textAt (g, "CANTIDAD", cAmt.x, 98, title);
+    scaleTicks (g, cAmt, rBig + 9.0f, 21, 4.0f, 8.0f, 2);
+    for (int i = 0; i <= 10; i += 2)
+    {
+        const Pt p = polar (cAmt, rBig + 26.0f, a0 + (a1 - a0) * (float) i / 10.0f);
+        textAt (g, String (i), p.x, p.y + 3.0f, sans (10.5f, true));
+    }
+    // mezcla
+    textAt (g, "MEZCLA", cMix.x, 98, title);
+    scaleTicks (g, cMix, rBig + 9.0f, 21, 4.0f, 8.0f, 5);
+    {
+        const Pt p0 = polar (cMix, rBig + 30.0f, a0), p1 = polar (cMix, rBig + 30.0f, a1), pm = polar (cMix, rBig + 24.0f, 0.0f);
+        textAt (g, "SECO", p0.x - 4.0f, p0.y + 4.0f, sans (10.0f, true));
+        textAt (g, "PROCESADO", p1.x + 10.0f, p1.y + 4.0f, sans (10.0f, true));
+        textAt (g, "50", pm.x, pm.y + 1.0f, sans (10.0f, true));
+    }
+    // selector de modo: 5 posiciones
+    textAt (g, "MODO", cMode.x, 98, title);
+    for (int m = 0; m < 5; ++m)
+    {
+        const float a = modeAngle (m);
+        g.drawLine ({ polar (cMode, plateR + 3.0f, a), polar (cMode, plateR + 8.0f, a) }, 1.6f);
+        const Pt p = polar (cMode, plateR + 30.0f, a);
+        textAt (g, modeLabel (m), p.x + (m == 0 ? -10.0f : m == 4 ? 14.0f : m == 1 ? -8.0f : m == 3 ? 10.0f : 0.0f), p.y + 3.0f, tracked (9.4f, true, 0.06f), Justification::centred, 120);
+    }
+    // medidor
+    textAt (g, U ("ENTRADA / ACCI\xc3\x93N"), cMeter.x, 98, title);
+    textAt (g, "GRAVES", ledWin.getX() + ledWin.getWidth() * 0.125f, ledWin.getBottom() + 10.0f, small);
+    textAt (g, "MEDIOS", ledWin.getX() + ledWin.getWidth() * 0.375f, ledWin.getBottom() + 10.0f, small);
+    textAt (g, "M. ALTOS", ledWin.getX() + ledWin.getWidth() * 0.625f, ledWin.getBottom() + 10.0f, small);
+    textAt (g, "AGUDOS", ledWin.getX() + ledWin.getWidth() * 0.875f, ledWin.getBottom() + 10.0f, small);
+    // perillas chicas y palancas
+    auto smallKnob = [&] (Pt c, const char* name, const char* l0, const char* l1, int n, int every)
+    {
+        scaleTicks (g, c, rSmall + 4.0f, n, 2.5f, 4.5f, every);
+        const Pt p0 = polar (c, rSmall + 14.0f, a0), p1 = polar (c, rSmall + 14.0f, a1);
+        textAt (g, U (l0), p0.x - 2.0f, p0.y + 3.0f, sans (7.8f, true), Justification::centred, 60);
+        textAt (g, U (l1), p1.x + 2.0f, p1.y + 3.0f, sans (7.8f, true), Justification::centred, 60);
+        textAt (g, U (name), c.x, c.y - rSmall - 12.0f, lab, Justification::centred, 120);
+    };
+    // filtro del detector: 3 posiciones
+    {
+        const float as[] { -1.0f, 0.0f, 1.0f };
+        const char* ts[] { "APAGADO", "150 Hz", "INCLINA" };
+        for (int i = 0; i < 3; ++i)
         {
-            const float a = a0 + (a1 - a0) * (float) i / 10.0f, rr = R - 8.0f;
-            const juce::Point<float> p (cx + std::sin (a) * rr, cy - std::cos (a) * rr);
-            g.setFont (sans (12.0f, true)); g.setColour ((float) i / 10.0f <= pos + 0.001f ? col.interpolatedWith (juce::Colours::white, 0.35f) : C::faint);
-            g.drawText (juce::String (juce::roundToInt (s.getMinimum() + (s.getMaximum() - s.getMinimum()) * i / 10.0)), juce::Rectangle<float> (p.x - 14, p.y - 8, 28, 16), juce::Justification::centred, false);
+            g.drawLine ({ polar (cSc, rSmall + 4.0f, as[i]), polar (cSc, rSmall + 9.0f, as[i]) }, 1.4f);
+            const Pt p = polar (cSc, rSmall + 20.0f, as[i]);
+            textAt (g, ts[i], p.x + (i == 0 ? -10.0f : i == 2 ? 10.0f : 0.0f), p.y + 3.0f, sans (7.8f, true), Justification::centred, 70);
         }
-    for (int i = 0; i <= 50; ++i)
-    {
-        const float a = a0 + (a1 - a0) * (float) i / 50.0f, maj = (i % 5 == 0) ? 1.0f : 0.0f;
-        const float r0 = tr + 3.0f, r1 = tr + (maj > 0 ? 8.0f : 5.0f);
-        g.setColour (juce::Colours::white.withAlpha (maj > 0 ? 0.32f : 0.12f));
-        g.drawLine (cx + std::sin (a) * r0, cy - std::cos (a) * r0, cx + std::sin (a) * r1, cy - std::cos (a) * r1, 1.0f);
+        textAt (g, "FILTRO DEL DETECTOR", cSc.x, 388, lab, Justification::centred, 200);
     }
-    juce::Path bg; bg.addCentredArc (cx, cy, tr, tr, 0, a0, a1, true);
-    g.setColour (juce::Colours::white.withAlpha (0.07f)); g.strokePath (bg, juce::PathStrokeType (big ? 6.0f : 4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    if (pos > 0.002f)
     {
-        juce::Path arc; arc.addCentredArc (cx, cy, tr, tr, 0, a0, ang, true);
-        g.setColour (col.withAlpha (0.16f)); g.strokePath (arc, juce::PathStrokeType (big ? 16.0f : 10.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setGradientFill (juce::ColourGradient (col.withMultipliedSaturation (0.6f), cx - tr, cy + tr, col, cx + tr, cy - tr, false));
-        g.strokePath (arc, juce::PathStrokeType (big ? 3.5f : 2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    }
-    // planeta: lado iluminado hacia donde apunta la perilla
-    const float rb = tr * (big ? 0.70f : 0.66f);
-    const juce::Point<float> lit (cx + std::sin (ang) * rb * 0.55f, cy - std::cos (ang) * rb * 0.55f);
-    glow (g, { cx, cy }, rb * 1.4f, col, 0.18f);
-    g.setGradientFill (juce::ColourGradient (col.interpolatedWith (juce::Colour (0xff20304e), 0.55f), lit.x, lit.y, juce::Colour (0xff02040a), cx - (lit.x - cx) * 1.2f, cy - (lit.y - cy) * 1.2f, true));
-    g.fillEllipse (cx - rb, cy - rb, 2 * rb, 2 * rb);
-    // bandas del planeta
-    {
-        juce::Graphics::ScopedSaveState ss (g);
-        juce::Path clip; clip.addEllipse (cx - rb, cy - rb, 2 * rb, 2 * rb); g.reduceClipRegion (clip);
-        for (int b = -2; b <= 2; ++b)
+        const float as[] { -1.0f, 0.0f, 1.0f };
+        const char* ts[] { "AUTO", "4:1", "VAR" };
+        for (int i = 0; i < 3; ++i)
         {
-            g.setColour (juce::Colours::white.withAlpha (0.035f));
-            g.fillRect (juce::Rectangle<float> (cx - rb, cy + (float) b * rb * 0.34f - rb * 0.06f, 2 * rb, rb * 0.09f));
+            g.drawLine ({ polar (cRatio, rSmall + 4.0f, as[i]), polar (cRatio, rSmall + 9.0f, as[i]) }, 1.4f);
+            const Pt p = polar (cRatio, rSmall + 18.0f, as[i]);
+            textAt (g, ts[i], p.x + (i == 0 ? -6.0f : i == 2 ? 6.0f : 0.0f), p.y + 3.0f, sans (7.8f, true), Justification::centred, 60);
         }
+        textAt (g, "RATIO", cRatio.x, 388, lab, Justification::centred, 120);
     }
-    g.setColour (col.withAlpha (0.55f)); g.drawEllipse (cx - rb, cy - rb, 2 * rb, 2 * rb, 1.3f);
-    // luna (indicador)
-    const juce::Point<float> head (cx + std::sin (ang) * tr, cy - std::cos (ang) * tr);
-    glow (g, head, big ? 15.0f : 9.0f, col, 0.9f);
-    g.setColour (juce::Colours::white); g.fillEllipse (head.x - (big ? 4.0f : 2.6f), head.y - (big ? 4.0f : 2.6f), big ? 8.0f : 5.2f, big ? 8.0f : 5.2f);
-    const juce::Point<float> in (cx + std::sin (ang) * rb * 0.25f, cy - std::cos (ang) * rb * 0.25f), out (cx + std::sin (ang) * rb * 0.9f, cy - std::cos (ang) * rb * 0.9f);
-    g.setColour (juce::Colours::white.withAlpha (0.85f)); g.drawLine (in.x, in.y, out.x, out.y, big ? 2.4f : 1.6f);
+    smallKnob (cMargin, "MARGEN", "-12", "+12", 11, 5);
+    smallKnob (cRel, "LIBERACI\xc3\x93N", "R\xc3\x81PIDA", "LENTA", 11, 5);
+    smallKnob (cOut, "SALIDA", "-12", "+12", 11, 5);
+    // los nombres de estas tres van debajo para no chocar con las letras de arriba
+    // palancas: arriba / abajo
+    auto lever = [&] (Pt c, const char* up, const char* dn, const char* name)
+    {
+        textAt (g, U (up), c.x, c.y - 24.0f, sans (7.8f, true), Justification::centred, 80);
+        textAt (g, U (dn), c.x, c.y + 27.0f, sans (7.8f, true), Justification::centred, 80);
+        textAt (g, U (name), c.x, 388, lab, Justification::centred, 120);
+    };
+    lever (leverMeter, "ACCI\xc3\x93N", "ENTRADA", "MEDIDOR");
+    lever (leverKnee, "DURA", "SUAVE", "RODILLA");
+    lever (leverLink, "UNIDOS", "SEPARADOS", "ENLACE L/R");
+    textAt (g, "ENCENDIDO", leverPower.x, leverPower.y + 34.0f, lab, Justification::centred, 120);
+    textAt (g, "MOD. AU-5", 1080, 388, sans (7.5f, true), Justification::centredRight, 200);
+    g.fillRect (392.0f, 80.0f, 1.0f, 300.0f);
+    g.fillRect (608.0f, 80.0f, 1.0f, 300.0f);
 }
 
-void LnF::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& b)
+// ------------------------------------------------------------------ mascaras para la placa
+static std::vector<float> maskOf (int w, int h, float k, const std::function<void (Graphics&)>& draw, int r)
 {
-    auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
-    g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
-    g.setColour (b.isMouseOver (true) ? C::beam : C::edge.brighter (0.3f)); g.drawRoundedRectangle (r, r.getHeight() * 0.5f, 1.0f);
-    juce::Path tri; const float ax = (float) w - 18.0f, ay = (float) h * 0.5f;
-    tri.addTriangle (ax - 4, ay - 2, ax + 4, ay - 2, ax, ay + 3);
-    g.setColour (C::beam); g.fillPath (tri);
+    Image m (Image::SingleChannel, w, h, true);
+    { Graphics g (m); g.addTransform (AffineTransform::scale (k)); g.setColour (Colours::white); draw (g); }
+    std::vector<float> a ((size_t) (w * h)), t ((size_t) (w * h));
+    { Image::BitmapData bd (m, Image::BitmapData::readOnly); for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) a[(size_t) (y * w + x)] = bd.getPixelColour (x, y).getFloatAlpha(); }
+    for (int pass = 0; pass < (r > 0 ? 2 : 0); ++pass)
+    {
+        for (int y = 0; y < h; ++y) { float acc = 0; for (int x = -r; x < w + r; ++x) { if (x + r < w) acc += a[(size_t) (y * w + x + r)]; if (x - r - 1 >= 0) acc -= a[(size_t) (y * w + x - r - 1)]; if (x >= 0 && x < w) t[(size_t) (y * w + x)] = acc / (float) (2 * r + 1); } }
+        for (int x = 0; x < w; ++x) { float acc = 0; for (int y = -r; y < h + r; ++y) { if (y + r < h) acc += t[(size_t) ((y + r) * w + x)]; if (y - r - 1 >= 0) acc -= t[(size_t) ((y - r - 1) * w + x)]; if (y >= 0 && y < h) a[(size_t) (y * w + x)] = acc / (float) (2 * r + 1); } }
+    }
+    return a;
 }
-void LnF::positionComboBoxText (juce::ComboBox& b, juce::Label& l) { l.setBounds (14, 0, b.getWidth() - 36, b.getHeight()); l.setFont (getComboBoxFont (b)); }
-juce::Font LnF::getComboBoxFont (juce::ComboBox&) { return sans (14.0f); }
-juce::Font LnF::getPopupMenuFont() { return sans (14.0f); }
-void LnF::drawPopupMenuBackground (juce::Graphics& g, int w, int h) { g.fillAll (C::deep); g.setColour (C::edge); g.drawRect (0, 0, w, h); }
 
-//==============================================================================
-// boton tipo pildora (radio de un grupo o interruptor)
-struct Pill : juce::Button
+static Image renderPlate (float k)
 {
-    juce::Colour acc = C::beam; float fontH = 12.5f;
-    explicit Pill (const juce::String& t) : juce::Button (t) {}
-    void paintButton (juce::Graphics& g, bool over, bool down) override
+    const int iw = (int) std::ceil (W * k), ih = (int) std::ceil (H * k);
+    const auto face = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (faceR, 3.0f); }, 1);
+    const auto silk = maskOf (iw, ih, k, [] (Graphics& g) { drawSilk (g); }, 0);
+    const auto holes = maskOf (iw, ih, k, [] (Graphics& g) { for (Pt c : slots) g.fillRoundedRectangle (c.x - 6.0f, c.y - 12.0f, 12.0f, 24.0f, 6.0f); }, 1);
+    const auto lcdBezel = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (presetLcd.expanded (4.0f), 5.0f); g.fillRoundedRectangle (ledWin.expanded (5.0f), 5.0f); }, 2);
+    const auto lcdGlass = maskOf (iw, ih, k, [] (Graphics& g) { g.fillRoundedRectangle (presetLcd, 2.5f); g.fillRoundedRectangle (ledWin, 3.0f); }, 1);
+    const r3d::Mat silkInk = [] { auto m = r3d::srgb (0.93f, 0.90f, 0.80f, 0, 0.32f); m.f0 = 0.03f; return m; }();
+    const auto rack = r3d::srgb (0.02f, 0.02f, 0.022f, 0, 0.3f);
+    const float cx = (float) iw * 0.5f, cy = (float) ih * 0.5f;
+    struct Kc { Pt c; float R; };
+    const Kc knobsAO[] { { cAmt, rBig }, { cMix, rBig }, { cSc, rSmall }, { cRatio, rSmall }, { cMargin, rSmall }, { cRel, rSmall }, { cOut, rSmall } };
+    const Pt nuts[] { leverMeter, leverKnee, leverLink, leverPower };
+    auto fn = [&] (float rx, float ry)
     {
-        auto r = getLocalBounds().toFloat().reduced (1.0f);
-        const float rad = r.getHeight() * 0.5f;
-        const bool lit = getToggleState();
-        if (lit) glow (g, r.getCentre(), r.getWidth() * 0.6f, acc, 0.16f);
-        g.setColour (juce::Colours::black.withAlpha (down ? 0.6f : 0.42f)); g.fillRoundedRectangle (r, rad);
-        g.setColour (lit ? acc : C::edge.brighter (over ? 0.6f : 0.25f)); g.drawRoundedRectangle (r, rad, lit ? 1.5f : 1.0f);
-        const juce::Point<float> pl (r.getX() + rad, r.getCentreY());
-        if (lit) glow (g, pl, 8.0f, acc, 0.8f);
-        g.setColour (lit ? juce::Colours::white : C::faint); g.fillEllipse (pl.x - 2.5f, pl.y - 2.5f, 5, 5);
-        g.setColour (lit ? acc.interpolatedWith (juce::Colours::white, 0.35f) : (over ? C::text : C::dim));
-        g.setFont (sans (fontH, lit)); g.drawFittedText (getButtonText(), getLocalBounds().withTrimmedLeft ((int) (rad * 1.6f)).reduced (4, 0), juce::Justification::centred, 1);
-    }
-};
-
-// grupo de pildoras unido a un parametro de opciones
-struct ChoiceRow : juce::Component, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
-{
-    APVTS& st; juce::String id; juce::OwnedArray<Pill> pills;
-    ChoiceRow (APVTS& s, const juce::String& pid, const juce::StringArray& labels, juce::Colour acc) : st (s), id (pid)
-    {
-        for (int i = 0; i < labels.size(); ++i)
+        const float px = rx + cx, py = ry + cy;
+        const int ix = jlimit (0, iw - 1, (int) px), iy = jlimit (0, ih - 1, (int) py);
+        const size_t i = (size_t) (iy * iw + ix);
+        const float X = px / k, Y = py / k;
+        r3d::Sample s; s.m = rack;
+        float h = 0;
+        if (face[i] > 0)
         {
-            auto* p = pills.add (new Pill (labels[i])); p->acc = acc;
-            p->onClick = [this, i] { if (auto* prm = st.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i)); refresh(); };
-            addAndMakeVisible (p);
+            // esmalte martillado: celdas redondeadas (abolladuras) con brillo metalico en los bordes
+            const float c1 = r3d::vnoise (X * 0.16f, Y * 0.16f, 5), c2 = r3d::vnoise (X * 0.33f + 7.0f, Y * 0.33f, 11), c3 = r3d::vnoise (X * 0.7f, Y * 0.7f, 13);
+            const float dent = 0.62f * c1 + 0.28f * c2 + 0.10f * c3;
+            const float cloud = r3d::fbm (X * 0.02f, Y * 0.02f, 21, 3), grain = r3d::hash (ix, iy, 41);
+            const float tone = 0.92f + 0.08f * (cloud - 0.5f) + 0.10f * (dent - 0.5f) + 0.02f * (grain - 0.5f);
+            auto m = r3d::srgb (0.150f * tone, 0.232f * tone, 0.218f * tone, 0.35f, 0.40f + 0.12f * dent); m.f0 = 0.07f;
+            s.m = t3p::mixM (s.m, m, face[i]);
+            h += 4.0f * face[i] + 1.5f * dent + 0.04f * grain;
         }
-        st.addParameterListener (id, this); refresh();
-    }
-    ~ChoiceRow() override { st.removeParameterListener (id, this); }
-    void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override { refresh(); }
-    void refresh() { const int v = (int) std::lround (st.getRawParameterValue (id)->load()); for (int i = 0; i < pills.size(); ++i) pills[i]->setToggleState (i == v, juce::dontSendNotification); }
-    void resized() override
-    {
-        const int n = pills.size(), gap = 8; const int w = (getWidth() - gap * (n - 1)) / n;
-        for (int i = 0; i < n; ++i) pills[i]->setBounds (i * (w + gap), 0, w, getHeight());
-    }
-};
-
-struct Knob : juce::Component
-{
-    juce::Slider slider;
-    std::unique_ptr<APVTS::SliderAttachment> att;
-    juce::String title, sub; std::function<juce::String (float)> fmt; juce::Colour col;
-    Knob (APVTS& st, const juce::String& id, juce::String t, juce::String subtitle, juce::Colour c, std::function<juce::String (float)> f)
-        : title (std::move (t)), sub (std::move (subtitle)), fmt (std::move (f)), col (c)
-    {
-        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        slider.setRotaryParameters (kPi * 1.25f, kPi * 2.75f, true);
-        slider.setColour (juce::Slider::rotarySliderFillColourId, c);
-        slider.setVelocityModeParameters (0.25, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
-        slider.setDoubleClickReturnValue (true, (double) st.getParameter (id)->convertFrom0to1 (st.getParameter (id)->getDefaultValue()));
-        addAndMakeVisible (slider);
-        att = std::make_unique<APVTS::SliderAttachment> (st, id, slider);
-        slider.onValueChange = [this] { repaint(); };
-    }
-    void resized() override
-    {
-        auto r = getLocalBounds();
-        r.removeFromTop (24); r.removeFromBottom (22);
-        const int s = std::min (r.getWidth(), r.getHeight());
-        slider.setBounds (r.withSizeKeepingCentre (s, s));
-    }
-    void paint (juce::Graphics& g) override
-    {
-        const bool big = getWidth() > 160;
-        g.setFont (sans (big ? 15.0f : 11.5f, true)); g.setColour (C::text);
-        g.drawText (title, getLocalBounds().removeFromTop (20), juce::Justification::centred, false);
-        auto b = getLocalBounds().removeFromBottom (22);
-        g.setFont (sans (big ? 14.0f : 12.0f, true)); g.setColour (col.interpolatedWith (juce::Colours::white, 0.4f));
-        g.drawText (fmt ((float) slider.getValue()), b, juce::Justification::centred, false);
-    }
-};
-
-//==============================================================================
-// Fondo: cielo de otro planeta (nebulosa verde y violeta, estrellas) y abajo el borde de un planeta oscuro
-static constexpr float kHorizonY = 470.0f;
-static juce::Image makeSpace (int W, int H, float k)
-{
-    const int w = W / 3, h = H / 3;
-    juce::Image neb (juce::Image::RGB, w, h, true);
-    {
-        juce::Image::BitmapData bd (neb, juce::Image::BitmapData::writeOnly);
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x)
+        if (silk[i] > 0) { s.m = t3p::mixM (s.m, silkInk, silk[i]); h += 0.3f * silk[i]; }
+        if (holes[i] > 0) { s.m = t3p::mixM (s.m, r3d::srgb (0.006f, 0.006f, 0.007f, 0, 0.2f), holes[i]); h -= 6.0f * holes[i]; }
+        if (lcdBezel[i] > 0)
+        {
+            s.m = t3p::mixM (s.m, t3p::plastic (0.028f, 0.028f, 0.031f, 0.70f), jlimit (0.0f, 1.0f, lcdBezel[i] * 1.5f));
+            h += 2.5f * lcdBezel[i];
+            if (lcdGlass[i] > 0) { auto gm = r3d::srgb (0.010f, 0.010f, 0.011f, 0, 0.95f); gm.f0 = 0.06f; s.m = t3p::mixM (s.m, gm, lcdGlass[i]); h -= 6.0f * lcdGlass[i]; }
+        }
+        // medidor: aro cromado y hueco
+        {
+            const float dx = X - cMeter.x, dy = Y - cMeter.y, rr = std::sqrt (dx * dx + dy * dy);
+            if (rr < bezelR + 2.0f)
             {
-                const float u = (float) x / (float) w, v = (float) y / (float) h;
-                const float q = fbm (u * 2.0f, v * 2.2f, 23);
-                const float n = fbm (u * 3.1f + 1.8f * q, v * 2.5f + 1.4f * q, 57);
-                const float n2 = fbm (u * 4.0f + 7.0f, v * 3.2f + 1.1f * q, 91);
-                const float a = juce::jlimit (0.0f, 1.0f, (n - 0.40f) * 2.2f) * std::exp (-(sq (u - 0.18f) / 0.06f + sq (v - 0.35f) / 0.20f));
-                const float b = juce::jlimit (0.0f, 1.0f, (n2 - 0.40f) * 2.4f) * std::exp (-(sq (u - 0.85f) / 0.07f + sq (v - 0.40f) / 0.22f));
-                const float c = std::exp (-(sq (u - 0.5f) / 0.12f + sq (v - 0.28f) / 0.03f)) * 0.35f;
-                const float r = 4 + a * 30 + b * 150 + c * 20, gg = 7 + a * 150 + b * 40 + c * 90, bb = 14 + a * 120 + b * 210 + c * 90;
-                bd.setPixelColour (x, y, juce::Colour ((juce::uint8) juce::jmin (255.0f, r * 0.45f), (juce::uint8) juce::jmin (255.0f, gg * 0.45f), (juce::uint8) juce::jmin (255.0f, bb * 0.45f)));
+                const float t = jlimit (0.0f, 1.0f, (bezelR + 0.5f - rr) * k);
+                if (rr > meterR)
+                {
+                    const float u = (rr - meterR) / (bezelR - meterR);            // 0 adentro, 1 afuera
+                    const float prof = std::sin (u * MathConstants<float>::pi);   // aro redondeado
+                    s.m = t3p::mixM (s.m, t3p::chrome (0.86f, 0.88f), t);
+                    h = 4.0f + 7.0f * prof * t + h * (1.0f - t);
+                }
+                else { s.m = r3d::srgb (0.01f, 0.01f, 0.012f, 0, 0.3f); h = -4.0f; }
             }
-    }
-    juce::Image img (juce::Image::RGB, (int) (W * k), (int) (H * k), true);
-    juce::Graphics g (img);
-    g.addTransform (juce::AffineTransform::scale (k));
-    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-    g.drawImageTransformed (neb, juce::AffineTransform::scale ((float) W / (float) w, (float) H / (float) h));
-    juce::Random rnd (2026121515);
-    for (int i = 0; i < 1000; ++i)
-    {
-        const float x = rnd.nextFloat() * (float) W, y = rnd.nextFloat() * kHorizonY;
-        const float m = std::pow (rnd.nextFloat(), 3.2f), s = 0.5f + m * 1.6f, tint = rnd.nextFloat();
-        const auto col = tint < 0.25f ? juce::Colour (0xffc8ffe6) : tint < 0.35f ? juce::Colour (0xffffe6c8) : juce::Colours::white;
-        g.setColour (col.withAlpha (0.2f + 0.8f * m)); g.fillEllipse (x - s * 0.5f, y - s * 0.5f, s, s);
-    }
-    // planeta: un arco enorme y oscuro con atmosfera fina
-    const float R = 2400.0f, cx = (float) W * 0.5f, cy = kHorizonY + R;
-    g.setGradientFill (juce::ColourGradient (C::aurora.withAlpha (0.22f), cx, kHorizonY - 8, C::aurora.withAlpha (0.0f), cx, kHorizonY - 70, false));
-    g.fillEllipse (cx - R - 20, cy - R - 40, 2 * R + 40, 2 * R + 40);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0b1a22), cx, kHorizonY, juce::Colour (0xff010205), cx, (float) H, false));
-    g.fillEllipse (cx - R, cy - R, 2 * R, 2 * R);
-    g.setColour (C::aurora.withAlpha (0.45f)); g.drawEllipse (cx - R, cy - R, 2 * R, 2 * R, 1.2f);
-    return img;
+            else if (rr < bezelR * 1.12f) { const float ao = 1.0f - 0.5f * std::exp (-std::pow ((rr - bezelR) / 4.0f, 2.0f)); s.m.r *= ao; s.m.g *= ao; s.m.b *= ao; }
+        }
+        // placa de aluminio cepillado del selector de modo (vetas circulares)
+        {
+            const float dx = X - cMode.x, dy = Y - cMode.y, rr = std::sqrt (dx * dx + dy * dy);
+            if (rr < plateR + 1.0f)
+            {
+                const float t = jlimit (0.0f, 1.0f, (plateR + 0.5f - rr) * k);
+                const float ring = r3d::vnoise (rr * 4.0f, 0.5f, 61) * 0.6f + r3d::vnoise (rr * 14.0f, std::atan2 (dy, dx) * 0.8f, 63) * 0.4f;
+                auto m = r3d::srgb (0.60f + 0.05f * ring, 0.615f + 0.05f * ring, 0.635f + 0.05f * ring, 0.6f, 0.52f + 0.08f * ring);
+                s.m = t3p::mixM (s.m, m, t);
+                h += t * (2.0f + 2.2f * r3d::fillet (plateR - rr, 3.0f) + 0.10f * std::sin (rr * k * 2.2f) + 0.12f * ring);
+            }
+            else if (rr < plateR * 1.15f) { const float ao = 1.0f - 0.4f * std::exp (-std::pow ((rr - plateR) / 3.0f, 2.0f)); s.m.r *= ao; s.m.g *= ao; s.m.b *= ao; }
+        }
+        // asas cromadas a los lados
+        for (float hx : handleX)
+        {
+            const float dx = X - hx;
+            const float cyl = std::abs (dx);
+            const float yIn = std::min (Y - handleY0, handleY1 - Y);
+            if (cyl < handleR + 1.0f && yIn > -handleR)
+            {
+                float z;
+                if (yIn >= 0) z = std::sqrt (std::max (0.0f, handleR * handleR - dx * dx));
+                else { const float d = std::sqrt (dx * dx + yIn * yIn); z = std::sqrt (std::max (0.0f, handleR * handleR - d * d)); }
+                const float a = jlimit (0.0f, 1.0f, (z > 0 ? 1.0f : 0.0f));
+                if (z > 0)
+                {
+                    s.m = t3p::mixM (s.m, t3p::chrome (0.90f, 0.92f), a);
+                    h = std::max (h, 9.0f + z * 1.6f);
+                }
+            }
+            // bases de las asas
+            for (float by : { handleY0, handleY1 })
+            {
+                const float ddx = X - hx, ddy = Y - by, rr = std::sqrt (ddx * ddx + ddy * ddy);
+                if (rr < 12.0f) { const float t = jlimit (0.0f, 1.0f, (12.0f - rr) * k * 0.6f); s.m = t3p::mixM (s.m, t3p::chrome (0.80f, 0.82f), t); h = std::max (h, 4.0f + 5.0f * r3d::fillet (12.0f - rr, 3.0f)); }
+            }
+            // sombra del asa sobre el frente
+            if (std::abs (X - hx - 4.0f) < 14.0f && Y > handleY0 && Y < handleY1 + 8.0f && std::abs (dx) > handleR)
+            { const float ao = 1.0f - 0.35f * std::exp (-std::pow ((X - hx - 6.0f) / 6.0f, 2.0f)); s.m.r *= ao; s.m.g *= ao; s.m.b *= ao; }
+        }
+        // tuercas de las palancas y tornillos
+        for (Pt c : nuts)
+        {
+            const float dx = (X - c.x) * k, dy = (Y - c.y) * k, R = nutR * k, rr = std::sqrt (dx * dx + dy * dy);
+            if (rr < R + 1) { const auto q = t3p::hexNut (dx, dy, R); if (q.m.alpha > 0) { s.m = t3p::mixM (s.m, q.m, q.m.alpha); h += q.h * q.m.alpha; } }
+            if (rr < R * 1.6f) { const float ao = 1.0f - 0.45f * std::exp (-std::pow ((rr - 0.95f * R) / (0.25f * R), 2.0f)); s.m.r *= ao; s.m.g *= ao; s.m.b *= ao; }
+        }
+        for (Pt c : slots)
+        {
+            const float dx = (X - c.x) * k, dy = (Y - c.y) * k, R = 8.0f * k, rr = std::sqrt (dx * dx + dy * dy);
+            if (rr < R + 1) { auto q = t3p::phillips (dx, dy, R); q.m = t3p::mixM (q.m, t3p::chrome (0.7f, 0.75f), 0.6f); s.m = t3p::mixM (s.m, q.m, q.m.alpha); h += q.h * q.m.alpha; }
+            else if (rr < R * 1.7f) { const float ao = 1.0f - 0.45f * std::exp (-std::pow ((rr - R) / (0.3f * R), 2.0f)); s.m.r *= ao; s.m.g *= ao; s.m.b *= ao; }
+        }
+        for (const auto& kc : knobsAO)
+        {
+            const float dx = X - kc.c.x - 1.5f, dy = Y - kc.c.y - 3.0f, rr = std::sqrt (dx * dx + dy * dy);
+            if (rr < kc.R * 1.5f) { const float ao = 1.0f - 0.55f * std::exp (-std::pow ((rr - kc.R) / (0.16f * kc.R), 2.0f)) - (rr < kc.R ? 0.4f : 0.0f); s.m.r *= ao; s.m.g *= ao; s.m.b *= ao; }
+        }
+        s.h = h; return s;
+    };
+    return r3d::render (iw, ih, fn);
 }
 
-//==============================================================================
-// Gema de luz de un modo: cuadros concentricos (ondas) que laten cuando el modo esta encendido
-struct ModeGem : juce::Button
+// ------------------------------------------------------------------ piezas
+static std::map<String, Image>& cache() { static std::map<String, Image> c; return c; }
+static const Image& knobImage (float R0, int teeth, int px, int seed)
 {
-    juce::Colour col; float phase = 0, act = 0;
-    explicit ModeGem (const juce::String& t, juce::Colour c) : juce::Button (t), col (c) {}
-    void paintButton (juce::Graphics& g, bool over, bool down) override
+    const String key = "k" + String (R0) + "_" + String (px);
+    auto& c = cache();
+    if (auto it = c.find (key); it != c.end()) return it->second;
+    const float half = R0 * 1.35f, sc = (float) px / (2.0f * half), R = R0 * sc, Rc = 0.60f * R;
+    auto img = r3d::render (px, px, [=] (float x, float y) { return t3p::knobBody (x, y, R, Rc, teeth, 0.55f * R, -0.05f * R, -0.06f * R, 0, seed); },
+                            { 0.05f * R, 0.11f * R, 0.13f * R, 0.62f, 0.05f * R, 0.5f });
+    return c[key] = img;
+}
+// puntero de baquelita del selector de modo: cuerpo redondo con una punta larga, abombado
+static r3d::Sample pointerSample (float x, float y, float R, float ang)
+{
+    r3d::Sample s;
+    // al sistema del puntero (punta hacia arriba)
+    const float ca = std::cos (-ang), sa = std::sin (-ang);
+    const float u = x * ca - y * sa, v = x * sa + y * ca;        // v negativo = hacia la punta
+    const float rb = 0.62f * R;
+    // cuerpo + punta: distancia a un segmento con radio que se afina
+    const float t = jlimit (0.0f, 1.0f, -v / (1.55f * R));
+    const float rad = rb * (1.0f - 0.80f * t);
+    const float d = rad - std::sqrt (u * u + (v + t * 1.55f * R) * (v + t * 1.55f * R));
+    const float dBody = rb - std::sqrt (u * u + v * v);
+    const float dd = std::max (d, dBody);
+    s.m = t3p::plastic (0.035f, 0.032f, 0.030f, 0.78f);
+    s.m.alpha = r3d::clamp01 (dd + 0.5f);
+    const float hump = r3d::fillet (dd, 0.35f * rb);
+    s.h = 0.42f * R * hump + 0.10f * R * r3d::clamp01 (1.0f - (u * u + v * v) / (rb * rb));
+    // linea blanca grabada en la punta
+    if (std::abs (u) < 0.045f * R && v < -0.55f * R && v > -1.45f * R) { s.m = t3p::mixM (s.m, t3p::plastic (0.92f, 0.90f, 0.84f, 0.5f), 0.9f * s.m.alpha); }
+    return s;
+}
+static const Image& pointerImage (int mode, int px)
+{
+    const String key = "p" + String (mode) + "_" + String (px);
+    auto& c = cache();
+    if (auto it = c.find (key); it != c.end()) return it->second;
+    const float sc = (float) px / (pointerR * 4.0f), R = pointerR * sc;
+    auto img = r3d::render (px, px, [=] (float x, float y) { return pointerSample (x, y, R, modeAngle (mode)); },
+                            { 0.10f * R, 0.20f * R, 0.20f * R, 0.65f, 0.06f * R, 0.5f });
+    return c[key] = img;
+}
+static const Image& leverImage (bool up, int px)
+{
+    const String key = String (up ? "Lup" : "Ldn") + String (px);
+    auto& c = cache();
+    if (auto it = c.find (key); it != c.end()) return it->second;
+    const float sc = (float) px / 56.0f, R = nutR * sc;
+    // la palanca de bate apunta hacia arriba o hacia abajo: se gira la pieza horizontal
+    auto img = r3d::render (px, px, [=] (float x, float y) { auto s = t3p::batLever (-y, x, R, up ? 1.0f : -1.0f); if (s.hasN) s.n = { s.n.y, -s.n.x, s.n.z }; return s; },
+                            { 0.0f, 0.30f * R * (up ? -0.4f : 1.0f), 0.20f * R, 0.55f, 0, 0 });
+    return c[key] = img;
+}
+static const Image& pilotImage (bool on, int px, float R0)
+{
+    const String key = String (on ? "Pon" : "Poff") + String (px) + "_" + String (R0);
+    auto& c = cache();
+    if (auto it = c.find (key); it != c.end()) return it->second;
+    const float R = R0 * (float) px / (R0 * 3.0f);
+    auto img = r3d::render (px, px, [=] (float x, float y) { return t3p::pilot (x, y, R, on); }, { 0, 0.15f * R, 0.25f * R, 0.5f, 0, 0 });
+    return c[key] = img;
+}
+
+// ------------------------------------------------------------------ controles invisibles (solo raton)
+struct NoDraw : LookAndFeel_V4 { void drawRotarySlider (Graphics&, int, int, int, int, float, float, float, Slider&) override {} };
+struct Zone : Component, SettableTooltipClient
+{
+    std::function<void()> onClick;
+    Zone() { setMouseCursor (MouseCursor::PointingHandCursor); }
+    void mouseUp (const MouseEvent& e) override { if (onClick && getLocalBounds().contains (e.getPosition())) onClick(); }
+};
+// selector de modo: clic en un nombre o arrastrar / rueda sobre el puntero
+struct ModeZone : Component, SettableTooltipClient
+{
+    std::function<void (int)> onPick; std::function<int()> current;
+    ModeZone() { setMouseCursor (MouseCursor::PointingHandCursor); }
+    int pick (Pt p) const
     {
-        auto r = getLocalBounds().toFloat().reduced (6.0f);
-        const bool lit = getToggleState();
-        if (lit) glow (g, r.getCentre(), r.getWidth() * 0.95f, col, 0.30f + 0.25f * act);
-        g.setColour (juce::Colours::black.withAlpha (0.65f)); g.fillRoundedRectangle (r.expanded (4.0f), 12.0f);
-        g.setColour (C::edge.brighter (over ? 0.5f : 0.2f)); g.drawRoundedRectangle (r.expanded (4.0f), 12.0f, 1.0f);
-        if (down) r = r.reduced (1.5f);
-        // fondo de la gema
-        g.setGradientFill (juce::ColourGradient (lit ? col.brighter (0.2f) : col.withMultipliedBrightness (0.28f), r.getCentreX(), r.getCentreY(),
-                                                 lit ? col.withMultipliedBrightness (0.45f) : col.withMultipliedBrightness (0.10f), r.getX(), r.getY(), true));
-        g.fillRoundedRectangle (r, 8.0f);
-        // ondas concentricas que salen del centro
-        const int rings = 6;
-        for (int i = 0; i < rings; ++i)
-        {
-            float f = ((float) i + (lit ? phase : 0.0f)) / (float) rings;
-            f = f - std::floor (f);
-            const auto rr = r.withSizeKeepingCentre (r.getWidth() * (0.12f + 0.86f * f), r.getHeight() * (0.12f + 0.86f * f));
-            const float a = lit ? (0.85f - 0.6f * f) * (0.6f + 0.4f * act) : 0.22f;
-            g.setColour ((lit ? juce::Colours::white.interpolatedWith (col, 0.35f + 0.5f * f) : col.withMultipliedBrightness (0.7f)).withAlpha (a));
-            g.drawRoundedRectangle (rr, 3.0f + 5.0f * f, 1.4f);
-        }
-        if (lit) { glow (g, r.getCentre(), r.getWidth() * 0.22f, juce::Colours::white, 0.7f); }
-        // brillo de vidrio
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.0f), r.getX(), r.getCentreY(), false));
-        g.fillRoundedRectangle (r.withHeight (r.getHeight() * 0.5f), 8.0f);
+        const Pt c = cMode - getPosition().toFloat();
+        const float a = std::atan2 (p.x - c.x, c.y - p.y);
+        int best = 0; float bd = 1e9f;
+        for (int m = 0; m < 5; ++m) { const float d = std::abs (a - modeAngle (m)); if (d < bd) { bd = d; best = m; } }
+        return best;
+    }
+    void mouseDown (const MouseEvent& e) override { if (onPick) onPick (pick (e.position)); }
+    void mouseDrag (const MouseEvent& e) override { if (onPick) onPick (pick (e.position)); }
+    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override
+    {
+        if (! onPick || ! current) return;
+        const int d = w.deltaY > 0 ? -1 : 1;
+        onPick (jlimit (0, 4, current() + d));
     }
 };
 
 //==============================================================================
-class MainView : public juce::Component, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+class Panel : public Component
 {
 public:
-    explicit MainView (TopAuroraProcessor& p) : proc (p),
-        amount (p.apvts, "amount", "CANTIDAD", "", C::aurora, [] (float v) { return juce::String (v, 1); }),
-        mix (p.apvts, "mix", "MEZCLA", "", C::violet, [] (float v) { return v < 0.5f ? U ("seco") : v > 99.5f ? U ("procesado") : juce::String (juce::roundToInt (v)) + " %"; }),
-        margin (p.apvts, "margin", "MARGEN", "", C::beam, [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; }),
-        release (p.apvts, "release", U ("LIBERACIÓN"), "", C::beam, [] (float v) { return juce::String (juce::roundToInt (v)) + " ms"; }),
-        out (p.apvts, "out", "SALIDA", "", C::gold, [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; }),
-        sc (p.apvts, "sc", { "APAGADO", "CORTE 150", "INCLINA" }, C::beam),
-        meter (p.apvts, "meter", { "IN", "GR" }, C::gold),
-        ratio (p.apvts, "ratio", { "4:1", "VARIABLE" }, C::violet),
-        knee (p.apvts, "knee", { "SUAVE", "DURA" }, C::violet),
-        power ("POWER"), link ("ENLACE L/R")
+    TopAuroraProcessor& proc;
+    NoDraw nodraw;
+    struct K { const char* id; Pt c; float R; int teeth; Slider s; std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> att; };
+    std::array<K, 7> knobs;
+    Zone meterZone, kneeZone, linkZone, powerZone, presetPrev, presetNext, presetZone;
+    ModeZone modeZone;
+    float needle = 0.0f, needleV = 0.0f;
+    std::array<float, 4> leds {};
+
+    explicit Panel (TopAuroraProcessor& p) : proc (p)
     {
-        bg = makeSpace (TopAuroraEditor::W, TopAuroraEditor::H, 2.0f);
-        const auto& names = TopAuroraProcessor::modeNames();
-        const char* tips[5] {
-            "NOVA: las cuatro bandas se encienden y suman. Lo bajito (detalle, respiraciones, colas) sube hasta 10 dB; lo fuerte casi no cambia. No agrega distorsión.",
-            "NEBULOSA: lo contrario de NOVA. Lo bajito baja y lo fuerte queda igual: limpia soplido y ruido de fondo. Con la misma CANTIDAD y MEZCLA deshace a NOVA.",
-            "ÉTER: solo medios altos y agudos. Aire y brillo que se aplanan solos cuando la voz sube. Funciona mejor con poca MEZCLA (15 a 30 %).",
-            "COLAPSO: compresor de una banda (4:1) para aplastar en paralelo. Baja la MEZCLA para usarlo como compresor normal.",
-            "DESTELLO: una compuerta antes de COLAPSO. La sala suena gorda y se corta de golpe. Con MEZCLA en 0 solo queda la compuerta." };
-        for (int i = 0; i < 5; ++i)
+        const char* ids[] { "amount", "mix", "sc", "ratio", "margin", "release", "out" };
+        const Pt cs[] { cAmt, cMix, cSc, cRatio, cMargin, cRel, cOut };
+        const float rs[] { rBig, rBig, rSmall, rSmall, rSmall, rSmall, rSmall };
+        const int teeth[] { 48, 48, 26, 26, 26, 26, 26 };
+        const char* tips[] { "Cantidad: cu\xc3\xa1nto trabaja. Mueve el punto donde empieza a actuar y la ganancia autom\xc3\xa1tica mantiene el volumen parejo. Doble clic = centro.",
+                             "Mezcla: original (seco) a procesado. En AIRE se usa poquito (12 a 25 %). En COMPUERTA, con 0 queda solo la compuerta.",
+                             "Filtro del detector: APAGADO, 150 Hz (el detector no escucha los graves: el bombo no hace bombear) o INCLINA (+3 dB por octava: reacciona m\xc3\xa1s a los agudos). El sonido no pasa por este filtro.",
+                             "Ratio: AUTO (APLASTA y COMPUERTA en 4:1), 4:1 fijo o VAR (sube hasta casi limitador). Cambia APLASTA y COMPUERTA.",
+                             "Margen: mueve el punto de trabajo. Hacia + m\xc3\xa1s sutil, hacia - m\xc3\xa1s extremo.",
+                             "Liberaci\xc3\xb3n: qu\xc3\xa9 tan r\xc3\xa1pido vuelve cuando el sonido baja. Centro = como la referencia.",
+                             "Salida: volumen final (-12 a +12 dB)." };
+        for (size_t i = 0; i < knobs.size(); ++i)
         {
-            auto* gm = gems.add (new ModeGem (names[i], C::mode[i]));
-            gm->setTooltip (U (tips[i]));
-            gm->onClick = [this, i] { if (auto* prm = proc.apvts.getParameter ("mode")) prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i)); refreshModes(); };
-            addAndMakeVisible (gm);
+            auto& k = knobs[i];
+            k.id = ids[i]; k.c = cs[i]; k.R = rs[i]; k.teeth = teeth[i];
+            k.s.setLookAndFeel (&nodraw);
+            k.s.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
+            k.s.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+            const bool three = String (k.id) == "sc" || String (k.id) == "ratio";
+            if (three) k.s.setRotaryParameters (-1.0f + MathConstants<float>::twoPi, 1.0f + MathConstants<float>::twoPi, true);
+            else k.s.setRotaryParameters (a0 + MathConstants<float>::twoPi, a1 + MathConstants<float>::twoPi, true);
+            k.s.setVelocityModeParameters (0.25, 1, 0.0, true, ModifierKeys::shiftModifier);
+            k.s.setTooltip (U (tips[i]));
+            if (three) k.s.setMouseDragSensitivity (90);
+            k.att = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (p.apvts, k.id, k.s);
+            if (auto* q = p.apvts.getParameter (k.id)) k.s.setDoubleClickReturnValue (true, q->convertFrom0to1 (q->getDefaultValue()));
+            k.s.onValueChange = [this] { repaint(); };
+            addAndMakeVisible (k.s);
         }
-        for (auto* c : std::initializer_list<juce::Component*> { &amount, &mix, &margin, &release, &out, &sc, &meter, &ratio, &knee, &power, &link, &presets })
+        modeZone.onPick = [this] (int m) { if (m != (int) param ("mode")) setParam ("mode", (float) m); };
+        modeZone.current = [this] { return (int) param ("mode"); };
+        modeZone.setTooltip (U ("Modo (clic en el nombre o gira el puntero):\nREALCE: detalle, presencia y brillo en lo bajito.\nLIMPIA: lo contrario, baja lo bajito (soplido, ruido, sala).\nAIRE: solo brillo de medios altos y agudos; usa poca MEZCLA (12 a 25 %).\nAPLASTA: compresor de una banda para aplastar en paralelo.\nCOMPUERTA: compuerta delante de APLASTA (sala de bater\xc3\xad" "a cortada)."));
+        meterZone.setTooltip (U ("Medidor: ENTRADA (nivel comparado con donde empieza a actuar) o ACCI\xc3\x93N (cu\xc3\xa1nto sube o baja la banda que m\xc3\xa1s trabaja)."));
+        meterZone.onClick = [this] { toggle ("meter"); };
+        kneeZone.setTooltip (U ("Rodilla: SUAVE o DURA (APLASTA y COMPUERTA)."));
+        kneeZone.onClick = [this] { toggle ("knee"); };
+        linkZone.setTooltip (U ("Enlace L/R: UNIDOS = los dos lados trabajan igual (la imagen est\xc3\xa9reo no se mueve); SEPARADOS = cada lado por su cuenta."));
+        linkZone.onClick = [this] { toggle ("link"); };
+        powerZone.setTooltip (U ("Encendido: apagado deja pasar el sonido original (para comparar)."));
+        powerZone.onClick = [this] { toggle ("power"); };
+        presetPrev.onClick = [this] { stepPreset (-1); };
+        presetNext.onClick = [this] { stepPreset (1); };
+        presetZone.onClick = [this] { presetMenu(); };
+        presetZone.setTooltip ("Presets");
+        for (Component* c : { (Component*) &modeZone, (Component*) &meterZone, (Component*) &kneeZone, (Component*) &linkZone, (Component*) &powerZone,
+                              (Component*) &presetPrev, (Component*) &presetNext, (Component*) &presetZone })
             addAndMakeVisible (c);
-        amount.slider.setTooltip (U ("Cuánto trabaja. Mueve el umbral; la salida se compensa sola para que el volumen no salte."));
-        mix.slider.setTooltip (U ("Mezcla con la señal original. En NEBULOSA la señal original siempre pasa: la MEZCLA dice cuánto se resta."));
-        margin.slider.setTooltip (U ("Ajuste fino del umbral: + más sutil, - más extremo. En DESTELLO mueve solo el compresor, no la compuerta."));
-        release.slider.setTooltip (U ("Qué tan rápido suelta. Corto = más vivo y con más bombeo; largo = más suave."));
-        out.slider.setTooltip (U ("Volumen final, después de la compensación automática."));
-        for (auto* pl : sc.pills) pl->setTooltip (U ("Filtro del detector (no del audio). CORTE 150: ignora los graves para que el bombo no haga bombear. INCLINA: +3 dB por octava, reacciona más a los agudos."));
-        for (auto* pl : meter.pills) pl->setTooltip (U ("IN: la entrada comparada con el umbral (0 = justo en el umbral). GR: la banda más activa; en NOVA y ÉTER cuánto realza, en NEBULOSA cuánto baja y en COLAPSO y DESTELLO cuánto comprime."));
-        for (auto* pl : ratio.pills) pl->setTooltip (U ("4:1 fijo, o VARIABLE: empieza en 4:1 y se vuelve limitador cuando la señal pasa mucho el umbral."));
-        for (auto* pl : knee.pills) pl->setTooltip (U ("SUAVE: entra poco a poco y deja pasar el golpe. DURA: entra de golpe, más agresivo."));
-        link.setTooltip (U ("Encendido: izquierda y derecha se mueven juntas y la imagen estéreo no se corre."));
-        power.acc = C::rose; power.setClickingTogglesState (true);
-        powerAtt = std::make_unique<APVTS::ButtonAttachment> (p.apvts, "power", power);
-        link.acc = C::beam; link.setClickingTogglesState (true);
-        linkAtt = std::make_unique<APVTS::ButtonAttachment> (p.apvts, "link", link);
-        for (int i = 0; i < p.getNumPrograms(); ++i) presets.addItem (p.getProgramName (i), i + 1);
-        presets.setSelectedId (p.getCurrentProgram() + 1, juce::dontSendNotification);
-        presets.onChange = [this] { const int i = presets.getSelectedId() - 1; if (i >= 0) proc.setCurrentProgram (i); };
-        proc.apvts.addParameterListener ("mode", this);
-        refreshModes();
-
-        amount.setBounds (30, 105, 260, 320);
-        mix.setBounds (710, 105, 260, 320);
-        for (int i = 0; i < 5; ++i) gems[i]->setBounds (296 + i * 84, 118, 80, 80);
-        meter.setBounds (450, 432, 100, 26);
-        sc.setBounds (40, 450, 280, 30);
-        power.setBounds (790, 450, 120, 30);
-        margin.setBounds (40, 506, 100, 106);
-        release.setBounds (150, 506, 100, 106);
-        out.setBounds (260, 506, 100, 106);
-        ratio.setBounds (400, 556, 200, 28);
-        knee.setBounds (630, 556, 170, 28);
-        link.setBounds (830, 556, 130, 28);
-        presets.setBounds (560, 26, 260, 30);
+        setSize ((int) W, (int) H);
     }
-    ~MainView() override { proc.apvts.removeParameterListener ("mode", this); }
+    ~Panel() override { for (auto& k : knobs) k.s.setLookAndFeel (nullptr); }
 
+    float param (const char* id) const { return proc.apvts.getRawParameterValue (id)->load(); }
+    void setParam (const char* id, float v)
+    {
+        auto* q = proc.apvts.getParameter (id);
+        q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (v)); q->endChangeGesture();
+        repaint();
+    }
+    void toggle (const char* id) { setParam (id, param (id) > 0.5f ? 0.0f : 1.0f); }
+    void stepPreset (int d) { const int n = proc.getNumPrograms(); proc.setCurrentProgram ((proc.getCurrentProgram() + d + n) % n); repaint(); }
+    void presetMenu()
+    {
+        PopupMenu m;
+        for (int i = 0; i < proc.getNumPrograms(); ++i) m.addItem (i + 1, proc.getProgramName (i), true, i == proc.getCurrentProgram());
+        Component::SafePointer<Panel> sp (this);
+        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&presetZone), [sp] (int r) { if (sp != nullptr && r > 0) { sp->proc.setCurrentProgram (r - 1); sp->repaint(); } });
+    }
+
+    void resized() override
+    {
+        for (auto& k : knobs) k.s.setBounds (Rectangle<float> (k.c.x - k.R - 6, k.c.y - k.R - 6, 2 * k.R + 12, 2 * k.R + 12).toNearestInt());
+        modeZone.setBounds (Rectangle<float> (cMode.x - plateR - 60, cMode.y - plateR - 30, 2 * plateR + 120, 2 * plateR + 40).toNearestInt());
+        auto lz = [] (Pt c) { return Rectangle<float> (c.x - 18, c.y - 28, 36, 56).toNearestInt(); };
+        meterZone.setBounds (lz (leverMeter)); kneeZone.setBounds (lz (leverKnee)); linkZone.setBounds (lz (leverLink)); powerZone.setBounds (lz (leverPower));
+        presetPrev.setBounds (Rectangle<float> (presetLcd.getX(), presetLcd.getY(), 26, presetLcd.getHeight()).toNearestInt());
+        presetNext.setBounds (Rectangle<float> (presetLcd.getRight() - 26, presetLcd.getY(), 26, presetLcd.getHeight()).toNearestInt());
+        presetZone.setBounds (presetLcd.reduced (28, 0).toNearestInt());
+    }
+
+    // aguja con inercia (como un medidor de bobina movil)
     void tick()
     {
-        const float dt = 1.0f / 30.0f;
-        t += dt;
-        const bool on = proc.apvts.getRawParameterValue ("power")->load() > 0.5f;
-        const int md = (int) std::lround (proc.apvts.getRawParameterValue ("mode")->load());
-        const float gr = on ? proc.grDb.load() : 0.0f, in = on ? proc.inDb.load() : -60.0f;
-        const float mixv = proc.apvts.getRawParameterValue ("mix")->load() * 0.01f;
-        const bool grMode = proc.apvts.getRawParameterValue ("meter")->load() > 0.5f;
-        const float target = grMode ? juce::jlimit (0.0f, md <= 2 ? 12.0f : 24.0f, gr) : juce::jlimit (-40.0f, 12.0f, in);
-        needle += (target - needle) * (1.0f - std::exp (-dt / 0.07f));
-        // actividad de la aurora: cuanto esta realzando (NOVA, ETER), bajando (NEBULOSA) o comprimiendo (COLAPSO, DESTELLO)
-        float a;
-        if (! on) a = 0.0f;
-        else if (md <= 2) a = juce::jlimit (0.0f, 1.0f, gr / (md == 2 ? 4.0f : 7.0f)) * (in > -80.0f ? 1.0f : 0.0f);
-        else a = juce::jlimit (0.0f, 1.0f, gr / 12.0f);
-        (void) mixv;
-        activity += (a - activity) * (1.0f - std::exp (-dt / 0.12f));
-        lastMode = md;
-        for (int i = 0; i < gems.size(); ++i) { gems[i]->phase = std::fmod (t * (0.35f + 0.9f * activity), 1.0f); gems[i]->act = activity; gems[i]->repaint(); }
+        const bool on = param ("power") > 0.5f;
+        const bool action = param ("meter") > 0.5f;
+        float target;
+        if (! on) target = 0.0f;
+        else if (action) target = jlimit (0.0f, 1.0f, proc.grDb.load() / 20.0f);
+        else target = jlimit (0.0f, 1.0f, (proc.inDb.load() + 40.0f) / 46.0f);
+        const float acc = (target - needle) * 0.55f - needleV * 0.45f;
+        needleV += acc; needle = jlimit (-0.02f, 1.03f, needle + needleV);
+        for (int b = 0; b < 4; ++b)
+        {
+            const float v = on ? proc.bandDb[(size_t) b].load() : 0.0f;
+            leds[(size_t) b] = v > leds[(size_t) b] ? v : leds[(size_t) b] + (v - leds[(size_t) b]) * 0.3f;
+        }
         repaint();
     }
 
-    void paint (juce::Graphics& g) override
+    // ----------------------------------------------------------------------------------------- dibujo
+    Image plate; float plateK = 0.0f;
+    void paint (Graphics& g) override
     {
-        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImageTransformed (bg, juce::AffineTransform::scale (0.5f));
-        const bool on = proc.apvts.getRawParameterValue ("power")->load() > 0.5f;
-        drawAurora (g, on);
-        g.setFont (sans (30.0f, true)); g.setColour (C::text);
-        g.drawText ("TOP AURORA", 40, 18, 300, 36, juce::Justification::centredLeft, false);
-        g.setFont (sans (12.5f)); g.setColour (C::dim);
-        g.drawText (U ("AnalogHM  ·  realzador dinámico multibanda"), 42, 52, 400, 18, juce::Justification::centredLeft, false);
-        g.setFont (sans (12.0f, true));
-        for (int i = 0; i < 5; ++i)
-        {
-            const auto r = gems[i]->getBounds();
-            g.setColour (i == lastMode ? C::mode[i].interpolatedWith (juce::Colours::white, 0.35f) : C::dim);
-            g.drawText (TopAuroraProcessor::modeNames()[i], r.getX() - 10, r.getY() - 20, r.getWidth() + 20, 16, juce::Justification::centred, false);
-        }
-        g.setFont (sans (13.0f)); g.setColour (C::mode[juce::jlimit (0, 4, lastMode)].interpolatedWith (juce::Colours::white, 0.45f));
-        g.drawText (modeHint (lastMode), 290, 204, 420, 18, juce::Justification::centred, false);
-        g.setFont (sans (10.5f, true)); g.setColour (C::dim);
-        g.drawText ("FILTRO SC", 40, 434, 280, 14, juce::Justification::centred, false);
-        g.drawText ("min", 52, 412, 40, 14, juce::Justification::centredLeft, false);
-        g.drawText ("max", 228, 412, 40, 14, juce::Justification::centredRight, false);
-        g.drawText ("seco", 732, 412, 40, 14, juce::Justification::centredLeft, false);
-        g.drawText ("procesado", 878, 412, 70, 14, juce::Justification::centredRight, false);
-        // luz de encendido
-        glow (g, { 800.0f, 465.0f }, 10.0f, C::rose, on ? 0.9f : 0.0f);
-        glass (g, { 24.0f, 500.0f, 952.0f, 112.0f }, 16.0f);
-        g.setFont (sans (10.5f, true)); g.setColour (C::dim);
-        g.drawText ("AJUSTES", 380, 508, 580, 14, juce::Justification::centred, false);
-        g.drawText ("RATIO", 400, 538, 200, 14, juce::Justification::centred, false);
-        g.drawText ("RODILLA", 630, 538, 170, 14, juce::Justification::centred, false);
-        g.drawText (U ("ESTÉREO"), 830, 538, 130, 14, juce::Justification::centred, false);
-        drawMeter (g, on);
+        const float phys = g.getInternalContext().getPhysicalPixelScaleFactor();
+        const float k = phys > 1.6f ? 2.5f : phys > 1.15f ? 2.0f : 1.5f;
+        if (plate.isNull() || plateK != k) { plate = renderPlate (k); plateK = k; }
+        g.setImageResamplingQuality (Graphics::highResamplingQuality);
+        g.fillAll (Colour (0xff050506));
+        g.drawImageTransformed (plate, AffineTransform::scale (1.0f / k));
+        const float kp = std::max (1.0f, phys);
+        drawMeter (g);
+        drawKnobs (g, kp);
+        drawMode (g, kp);
+        drawLevers (g, kp);
+        drawLeds (g);
+        drawLcd (g);
     }
-
-private:
-    static juce::String modeHint (int m)
+    void drawKnobs (Graphics& g, float kp)
     {
-        switch (m)
+        for (auto& kn : knobs)
         {
-            case 1:  return U ("baja lo bajito: limpia ruido · deshace NOVA");
-            case 2:  return U ("aire y brillo que se calman cuando la voz sube");
-            case 3:  return U ("compresor de una banda para aplastar en paralelo");
-            case 4:  return U ("compuerta + compresor: la sala se corta de golpe");
-            default: return U ("sube el detalle bajito en cuatro bandas");
+            const float half = kn.R * 1.35f;
+            const int px = (int) std::ceil (2.0f * half * kp);
+            const auto& img = knobImage (kn.R, kn.teeth, px, kn.teeth);
+            g.setOpacity (1.0f);
+            g.drawImageTransformed (img, AffineTransform::scale ((2.0f * half) / (float) px).translated (kn.c.x - half, kn.c.y - half));
+            const double pos = kn.s.valueToProportionOfLength (kn.s.getValue());
+            const bool three = String (kn.id) == "sc" || String (kn.id) == "ratio";
+            const float a = three ? -1.0f + 2.0f * (float) pos : a0 + (a1 - a0) * (float) pos;
+            const Pt cc (kn.c.x - 0.05f * kn.R, kn.c.y - 0.06f * kn.R);
+            const float Rc = 0.60f * kn.R;
+            const Pt p0 = polar (cc, Rc * 0.18f, a), p1 = polar (cc, Rc * 0.90f, a);
+            g.setColour (Colours::white.withAlpha (0.35f)); g.drawLine ({ p0.translated (0.6f, 0.8f), p1.translated (0.6f, 0.8f) }, kn.R > 40 ? 2.6f : 1.6f);
+            g.setColour (Colour (0xff141416)); g.drawLine ({ p0, p1 }, kn.R > 40 ? 2.6f : 1.6f);
+            const Pt m0 = polar (kn.c, kn.R * 0.80f, a), m1 = polar (kn.c, kn.R * 0.97f, a);
+            g.setColour (Colour (0xffeee3c6)); g.drawLine ({ m0, m1 }, kn.R > 40 ? 3.0f : 1.8f);
         }
     }
-    void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override { refreshModes(); }
-    void refreshModes()
+    void drawPilot (Graphics& g, Pt c, float R, bool on, float kp, Colour col)
     {
-        const int v = (int) std::lround (proc.apvts.getRawParameterValue ("mode")->load());
-        lastMode = v;
-        for (int i = 0; i < gems.size(); ++i) gems[i]->setToggleState (i == v, juce::dontSendNotification);
-        repaint();
-    }
-
-    // cortinas de la aurora: columnas de luz que ondulan, del color del modo, sobre el cielo
-    void drawAurora (juce::Graphics& g, bool on)
-    {
-        const auto col = C::mode[juce::jlimit (0, 4, lastMode)];
-        const float k = on ? 0.18f + 0.82f * activity : 0.06f;
-        for (int layer = 0; layer < 2; ++layer)
-        {
-            const auto c = layer == 0 ? col.interpolatedWith (C::aurora, 0.35f) : col.interpolatedWith (C::violet, 0.4f);
-            for (int x = 0; x < TopAuroraEditor::W; x += 4)
+        const float sz = R * 3.0f; const int px = (int) std::ceil (sz * kp);
+        if (on)
+            for (int i = 4; i >= 1; --i)
             {
-                const float fx = (float) x;
-                const float wave = std::sin (fx * 0.011f + t * (0.6f + 0.3f * (float) layer) + (float) layer * 2.0f) * 22.0f
-                                 + std::sin (fx * 0.027f - t * 0.9f) * 9.0f;
-                const float base = 236.0f + wave + (float) layer * 18.0f;                         // borde de abajo de la cortina
-                const float tall = (120.0f + 60.0f * fbm (fx * 0.006f + t * 0.08f, (float) layer, 5)) * (0.6f + 0.6f * k);
-                const float flick = 0.55f + 0.45f * fbm (fx * 0.02f + t * 0.5f, t * 0.2f + (float) layer, 9);
-                const float a = (layer == 0 ? 0.34f : 0.20f) * k * flick;
-                g.setGradientFill (juce::ColourGradient (c.withAlpha (a), fx, base, c.withAlpha (0.0f), fx, base - tall, false));
-                g.fillRect (juce::Rectangle<float> (fx, base - tall, 4.2f, tall));
-                g.setColour (juce::Colours::white.interpolatedWith (c, 0.4f).withAlpha (a * 0.9f));
-                g.fillRect (juce::Rectangle<float> (fx, base - 1.5f, 4.2f, 2.0f));
+                g.setColour (col.withAlpha (0.06f * (float) i / 4.0f));
+                const float rr = R + 2.0f + 3.0f * (float) (5 - i);
+                g.fillEllipse (c.x - rr, c.y - rr, rr * 2, rr * 2);
+            }
+        g.setOpacity (1.0f);
+        g.drawImageTransformed (pilotImage (on, px, R), AffineTransform::scale (sz / (float) px).translated (c.x - sz * 0.5f, c.y - sz * 0.5f));
+    }
+    void drawMode (Graphics& g, float kp)
+    {
+        const int m = jlimit (0, 4, (int) param ("mode"));
+        const bool on = param ("power") > 0.5f;
+        // lamparita ambar junto al nombre elegido
+        for (int i = 0; i < 5; ++i) drawPilot (g, polar (cMode, plateR + 16.0f, modeAngle (i)), 3.4f, on && i == m, kp, Colour (0xffffb030));
+        // brillo del aluminio cepillado en circulos: un "mono" de luz que cruza la placa
+        {
+            Path disc; disc.addEllipse (cMode.x - plateR + 1.5f, cMode.y - plateR + 1.5f, 2 * plateR - 3.0f, 2 * plateR - 3.0f);
+            g.saveState(); g.reduceClipRegion (disc);
+            for (float base : { -0.55f, -0.55f + MathConstants<float>::pi })
+                for (float w : { 0.32f, 0.14f })
+                {
+                    Path wedge; wedge.startNewSubPath (cMode);
+                    wedge.addCentredArc (cMode.x, cMode.y, plateR, plateR, 0.0f, base - w, base + w, false); wedge.closeSubPath();
+                    ColourGradient cg (Colours::white.withAlpha (w > 0.2f ? 0.10f : 0.16f), cMode.x, cMode.y, Colours::white.withAlpha (0.02f), cMode.x + plateR, cMode.y, true);
+                    g.setGradientFill (cg); g.fillPath (wedge);
+                }
+            g.restoreState();
+        }
+        const float sz = pointerR * 4.0f; const int px = (int) std::ceil (sz * kp);
+        g.setOpacity (1.0f);
+        g.drawImageTransformed (pointerImage (m, px), AffineTransform::scale (sz / (float) px).translated (cMode.x - sz * 0.5f, cMode.y - sz * 0.5f));
+    }
+    void drawLevers (Graphics& g, float kp)
+    {
+        auto lev = [&] (Pt c, bool up)
+        {
+            const float sz = 56.0f; const int px = (int) std::ceil (sz * kp);
+            g.setOpacity (1.0f);
+            g.drawImageTransformed (leverImage (up, px), AffineTransform::scale (sz / (float) px).translated (c.x - sz * 0.5f, c.y - sz * 0.5f));
+        };
+        lev (leverMeter, param ("meter") > 0.5f);
+        lev (leverKnee, param ("knee") > 0.5f);
+        lev (leverLink, param ("link") > 0.5f);
+        const bool on = param ("power") > 0.5f;
+        lev (leverPower, on);
+        drawPilot (g, pilotPower, pilotR, on, kp, Colour (0xffff4a2a));
+    }
+    // medidor redondo de aguja: escala de ENTRADA (afuera) y de ACCION (adentro)
+    void drawMeter (Graphics& g)
+    {
+        const bool on = param ("power") > 0.5f;
+        const bool action = param ("meter") > 0.5f;
+        const float R = meterR;
+        // esfera crema retroiluminada
+        ColourGradient face (Colour (on ? 0xfff6e7bf : 0xffcfc6ae), cMeter.x, cMeter.y + 10.0f, Colour (on ? 0xffd9c08a : 0xffa89f88), cMeter.x, cMeter.y - R, true);
+        g.setGradientFill (face); g.fillEllipse (cMeter.x - R, cMeter.y - R, 2 * R, 2 * R);
+        if (on) { g.setGradientFill (ColourGradient (Colour (0xffffb347).withAlpha (0.30f), cMeter.x, cMeter.y + 30.0f, Colour (0xffffb347).withAlpha (0.0f), cMeter.x + R, cMeter.y + 30.0f, true)); g.fillEllipse (cMeter.x - R, cMeter.y - R, 2 * R, 2 * R); }
+        const Pt piv { cMeter.x, cMeter.y + 34.0f };      // eje de la aguja (abajo del centro)
+        const float rs = 92.0f, aa = -0.80f, ab = 0.80f;
+        auto ang = [&] (float t) { return aa + (ab - aa) * t; };
+        const Colour ink (0xff2a2620), red (0xffb8321e);
+        // arco de entrada (-40 a +6, rojo desde 0)
+        g.setColour (ink);
+        {
+            Path arc; arc.addCentredArc (piv.x, piv.y, rs - 8.0f, rs - 8.0f, 0.0f, ang (0.0f), ang (40.0f / 46.0f), true);
+            g.strokePath (arc, PathStrokeType (1.2f));
+            Path rarc; rarc.addCentredArc (piv.x, piv.y, rs - 8.0f, rs - 8.0f, 0.0f, ang (40.0f / 46.0f), ang (1.0f), true);
+            g.setColour (red); g.strokePath (rarc, PathStrokeType (3.0f));
+        }
+        const int inDb[] { -40, -30, -20, -10, -5, 0, 3, 6 };
+        for (int d : inDb)
+        {
+            const float t = ((float) d + 40.0f) / 46.0f, a = ang (t);
+            g.setColour (d > 0 ? red : ink);
+            g.drawLine ({ polar (piv, rs - 8.0f, a), polar (piv, rs - 1.0f, a) }, 1.3f);
+            const Pt p = polar (piv, rs + 7.0f, a);
+            textAt (g, d > 0 ? "+" + String (d) : String (d), p.x, p.y + 1.0f, sans (8.0f, true), Justification::centred, 30);
+        }
+        // arco de accion (0 a 20 dB)
+        g.setColour (ink.withAlpha (0.85f));
+        {
+            Path arc; arc.addCentredArc (piv.x, piv.y, rs - 30.0f, rs - 30.0f, 0.0f, ang (0.0f), ang (1.0f), true);
+            g.strokePath (arc, PathStrokeType (1.0f));
+        }
+        for (int d : { 0, 2, 4, 6, 8, 10, 15, 20 })
+        {
+            const float a = ang ((float) d / 20.0f);
+            g.drawLine ({ polar (piv, rs - 30.0f, a), polar (piv, rs - 24.0f, a) }, 1.1f);
+            const Pt p = polar (piv, rs - 38.0f, a);
+            textAt (g, String (d), p.x, p.y + 1.0f, sans (7.2f, true), Justification::centred, 30);
+        }
+        g.setColour (ink);
+        textAt (g, action ? U ("ACCI\xc3\x93N dB") : "ENTRADA dB", cMeter.x, cMeter.y + 6.0f, tracked (8.4f, true, 0.12f));
+        textAt (g, "AnalogHM", cMeter.x, cMeter.y + 22.0f, sans (7.6f, false));
+        // aguja
+        const float a = ang (needle);
+        const Pt tip = polar (piv, rs - 2.0f, a), tail = polar (piv, -12.0f, a);
+        g.setColour (Colours::black.withAlpha (0.18f)); g.drawLine ({ tail.translated (2.0f, 3.0f), tip.translated (2.0f, 3.0f) }, 1.6f);
+        g.setColour (Colour (0xff1a1714)); g.drawLine ({ tail, tip }, 1.5f);
+        g.setColour (red); g.drawLine ({ polar (piv, rs - 16.0f, a), tip }, 1.6f);
+        // tapa del eje (se esconde bajo el borde de la esfera)
+        g.setColour (Colour (0xff141210)); g.fillEllipse (piv.x - 7.0f, piv.y - 7.0f, 14.0f, 14.0f);
+        // sombra interior del aro y reflejo del vidrio
+        g.setGradientFill (ColourGradient (Colours::transparentBlack, cMeter.x, cMeter.y, Colours::black.withAlpha (0.35f), cMeter.x + R, cMeter.y, true));
+        g.fillEllipse (cMeter.x - R, cMeter.y - R, 2 * R, 2 * R);
+        {
+            Path glass; glass.addEllipse (cMeter.x - R, cMeter.y - R, 2 * R, 2 * R);
+            g.saveState(); g.reduceClipRegion (glass);
+            g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.22f), cMeter.x - R * 0.6f, cMeter.y - R, Colours::transparentWhite, cMeter.x, cMeter.y - R * 0.1f, false));
+            g.fillEllipse (cMeter.x - R * 1.2f, cMeter.y - R * 1.4f, R * 2.0f, R * 1.5f);
+            g.restoreState();
+        }
+    }
+    // LEDs por banda: cuanto trabaja cada una (0 a 14 dB)
+    void drawLeds (Graphics& g)
+    {
+        const bool on = param ("power") > 0.5f;
+        const int mode = (int) param ("mode");
+        const auto in = ledWin.reduced (10.0f, 7.0f);
+        const int n = 7;
+        const float colW = in.getWidth() / 4.0f, gap = 2.5f, h = (in.getHeight() - gap * (float) (n - 1)) / (float) n;
+        for (int b = 0; b < 4; ++b)
+        {
+            const bool used = ! (mode == 2 && b < 2);
+            for (int i = 0; i < n; ++i)
+            {
+                const float thr = 1.0f + 2.0f * (float) i;
+                const bool lit = on && used && leds[(size_t) b] >= thr;
+                const Colour c = i >= 6 ? Colour (0xffff4a2a) : i >= 4 ? Colour (0xffffb020) : Colour (0xff59ff8a);
+                const auto rr = Rectangle<float> (in.getX() + colW * (float) b + 8.0f, in.getBottom() - (float) (i + 1) * h - (float) i * gap, colW - 16.0f, h);
+                if (lit) { g.setColour (c.withAlpha (0.25f)); g.fillRoundedRectangle (rr.expanded (2.0f), 2.0f); }
+                g.setColour (lit ? c : c.withMultipliedBrightness (0.16f).withMultipliedSaturation (0.6f));
+                g.fillRoundedRectangle (rr, 1.2f);
+                g.setColour (Colours::white.withAlpha (lit ? 0.35f : 0.05f)); g.fillRect (rr.getX() + 1, rr.getY() + 1, rr.getWidth() - 2, 1.0f);
             }
         }
     }
-
-    // medidor: arco sobre el horizonte del planeta
-    static constexpr float mCx = 500.0f, mCy = 640.0f, mR = 290.0f, mA0 = -0.42f, mA1 = 0.42f;
-    static juce::Point<float> onArc (float pos, float r) { const float a = mA0 + (mA1 - mA0) * pos; return { mCx + std::sin (a) * r, mCy - std::cos (a) * r }; }
-    void drawMeter (juce::Graphics& g, bool on)
+    void drawLcd (Graphics& g)
     {
-        const bool grMode = proc.apvts.getRawParameterValue ("meter")->load() > 0.5f;
-        const int md = juce::jlimit (0, 4, lastMode);
-        const bool boostScale = grMode && md <= 2;                  // NOVA / NEBULOSA / ETER: escala de 0 a 12 dB
-        const float grMax = boostScale ? 12.0f : 24.0f;
-        auto pos = [grMode, grMax] (float v) { return grMode ? juce::jlimit (0.0f, 1.0f, v / grMax) : juce::jlimit (0.0f, 1.0f, (v + 40.0f) / 52.0f); };
-        juce::Path arc; arc.addCentredArc (mCx, mCy, mR, mR, 0, mA0, mA1, true);
-        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.strokePath (arc, juce::PathStrokeType (34.0f));
-        g.setColour (juce::Colours::white.withAlpha (0.14f)); g.strokePath (arc, juce::PathStrokeType (1.5f));
-        const float marksGr[] { 0, 2, 4, 6, 8, 10, 12, 16, 20, 24 };
-        const float marksBoost[] { 0, 1, 2, 3, 4, 6, 8, 9, 10, 12 };
-        const float marksIn[] { -40, -30, -20, -12, -6, -3, 0, 3, 6, 12 };
-        const auto mc = C::mode[md];
-        for (int i = 0; i < 10; ++i)
+        const bool on = param ("power") > 0.5f;
+        const auto r = presetLcd;
+        ColourGradient bg (Colour (on ? 0xff3a2108 : 0xff120c06), r.getCentreX(), r.getCentreY(), Colour (on ? 0xff1a0f04 : 0xff0a0703), r.getX(), r.getY(), true);
+        g.setGradientFill (bg); g.fillRoundedRectangle (r, 2.5f);
+        g.setColour (Colours::black.withAlpha (0.18f));
+        for (float y = r.getY() + 1.5f; y < r.getBottom(); y += 2.0f) g.fillRect (r.getX(), y, r.getWidth(), 0.6f);
+        if (on)
         {
-            const float d = boostScale ? marksBoost[i] : grMode ? marksGr[i] : marksIn[i];
-            const float p = pos (d);
-            const auto a = onArc (p, mR - 6), b = onArc (p, mR + 6), lab = onArc (p, mR - 20);
-            const bool hot = boostScale ? d >= 9 : grMode ? d >= 12 : d > 0;
-            g.setColour (hot ? C::rose : C::text.withAlpha (0.8f)); g.drawLine (a.x, a.y, b.x, b.y, 1.4f);
-            g.setFont (sans (11.0f, true));
-            const juce::String sign = d <= 0 ? juce::String() : (boostScale && md != 1) || (! grMode) ? juce::String ("+") : juce::String ("-");
-            const juce::String lbl = sign + juce::String ((int) d);
-            g.drawText (lbl, juce::Rectangle<float> (lab.x - 16, lab.y - 7, 32, 14), juce::Justification::centred, false);
+            const String t = proc.getProgramName (proc.getCurrentProgram());
+            g.setFont (tracked (12.5f, true, 0.04f));
+            const auto tr = r.reduced (28.0f, 0.0f);
+            g.setColour (Colour (0xffffa63a).withAlpha (0.35f));
+            for (float d : { -0.8f, 0.8f }) g.drawFittedText (t, tr.translated (d, 0).toNearestInt(), Justification::centred, 1, 0.8f);
+            g.setColour (Colour (0xffffc46b)); g.drawFittedText (t, tr.toNearestInt(), Justification::centred, 1, 0.8f);
         }
-        for (int i = 0; i <= 48; ++i)
-        {
-            const float p = (float) i / 48.0f; const auto a = onArc (p, mR + 7), b = onArc (p, mR + 11);
-            g.setColour (juce::Colours::white.withAlpha (0.2f)); g.drawLine (a.x, a.y, b.x, b.y, 0.8f);
-        }
-        // barra de luz hasta el valor
-        const float p = pos (needle);
-        if (on && p > 0.003f)
-        {
-            juce::Path lit; lit.addCentredArc (mCx, mCy, mR + 15, mR + 15, 0, mA0, mA0 + (mA1 - mA0) * p, true);
-            g.setColour (mc.withAlpha (0.25f)); g.strokePath (lit, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (mc.interpolatedWith (juce::Colours::white, 0.3f)); g.strokePath (lit, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-        // haz que sale del horizonte y marca
-        const auto tip = onArc (p, mR + 14), base = onArc (p, mR - 48);
-        const auto ncol = (! grMode && needle > 0.0f) ? C::rose : mc;
-        g.setGradientFill (juce::ColourGradient (ncol.withAlpha (0.0f), base.x, base.y, ncol.withAlpha (0.95f), tip.x, tip.y, false));
-        g.drawLine (base.x, base.y, tip.x, tip.y, 3.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.9f)); g.drawLine (onArc (p, mR - 20).x, onArc (p, mR - 20).y, tip.x, tip.y, 1.2f);
-        glow (g, tip, 12.0f, ncol, on ? 0.9f : 0.3f);
-        g.setFont (sans (11.0f, true)); g.setColour (C::dim);
-        g.drawText (! grMode ? U ("ENTRADA vs UMBRAL  (dB)") : md == 0 || md == 2 ? U ("REALCE  (dB)") : U ("REDUCCIÓN  (dB)"), juce::Rectangle<float> (mCx - 120, 300, 240, 14), juce::Justification::centred, false);
-        g.setFont (sans (20.0f, true)); g.setColour (C::text);
-        const juce::String val = grMode ? (needle < 0.05f ? juce::String ("0.0 dB") : (md == 0 || md == 2 ? "+" : "-") + juce::String (needle, 1) + " dB")
-                                        : (needle >= 0 ? "+" : "") + juce::String (needle, 1) + " dB";
-        g.drawText (val, juce::Rectangle<float> (mCx - 90, 392, 180, 26), juce::Justification::centred, false);
+        g.setColour (Colour (0xffffc46b).withAlpha (on ? 0.8f : 0.2f));
+        Path l, rt;
+        const float cy = r.getCentreY();
+        l.addTriangle (r.getX() + 9, cy, r.getX() + 17, cy - 6, r.getX() + 17, cy + 6);
+        rt.addTriangle (r.getRight() - 9, cy, r.getRight() - 17, cy - 6, r.getRight() - 17, cy + 6);
+        g.fillPath (l); g.fillPath (rt);
+        g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.10f), r.getX(), r.getY(), Colours::transparentWhite, r.getX(), r.getCentreY(), false));
+        g.fillRoundedRectangle (r.withHeight (r.getHeight() * 0.5f), 2.5f);
     }
-
-    TopAuroraProcessor& proc;
-    juce::Image bg;
-    juce::OwnedArray<ModeGem> gems;
-    Knob amount, mix, margin, release, out;
-    ChoiceRow sc, meter, ratio, knee;
-    Pill power, link;
-    std::unique_ptr<APVTS::ButtonAttachment> powerAtt, linkAtt;
-    juce::ComboBox presets;
-    float t = 0, needle = 0, activity = 0;
-    int lastMode = 0;
 };
 } // namespace auui
 
 //==============================================================================
-TopAuroraEditor::TopAuroraEditor (TopAuroraProcessor& p) : juce::AudioProcessorEditor (p), proc (p)
+TopAuroraEditor::TopAuroraEditor (TopAuroraProcessor& p) : AudioProcessorEditor (p), proc (p)
 {
-    setLookAndFeel (&lnf);
-    view = std::make_unique<auui::MainView> (p);
-    addAndMakeVisible (*view);
-    view->setBounds (0, 0, W, H);
-    // la ventana se agranda o achica a cualquier tamano (del 40 % al 200 %) sin deformarse; recuerda el ultimo tamano
+    panel = std::make_unique<auui::Panel> (p);
+    addAndMakeVisible (*panel);
+    // cualquier tamano del 40 % al 250 % (sin deformarse); recuerda el ultimo tamano en el proyecto
     setResizable (true, true);
-    setResizeLimits (W * 2 / 5, H * 2 / 5, W * 2, H * 2);
+    setResizeLimits (W * 2 / 5, H * 2 / 5, W * 5 / 2, H * 5 / 2);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) W / (double) H);
     double scale = (double) p.apvts.state.getProperty ("uiScale", 0.0);
-    if (scale < 0.4 || scale > 2.0)
+    if (scale < 0.4 || scale > 2.5)
     {
         scale = 0.9;
         if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -572,13 +725,14 @@ TopAuroraEditor::TopAuroraEditor (TopAuroraProcessor& p) : juce::AudioProcessorE
     ready = true;
     startTimerHz (30);
 }
-TopAuroraEditor::~TopAuroraEditor() { stopTimer(); setLookAndFeel (nullptr); }
-void TopAuroraEditor::tickNow() { view->tick(); }
-void TopAuroraEditor::paint (juce::Graphics& g) { g.fillAll (auui::C::voidc); }
+TopAuroraEditor::~TopAuroraEditor() { stopTimer(); }
+void TopAuroraEditor::tickNow() { panel->tick(); }
+void TopAuroraEditor::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff050506)); }
 void TopAuroraEditor::resized()
 {
     const float s = std::min ((float) getWidth() / (float) W, (float) getHeight() / (float) H);
     const float x = ((float) getWidth() - W * s) * 0.5f, y = ((float) getHeight() - H * s) * 0.5f;
-    view->setTransform (juce::AffineTransform::scale (s).translated (x, y));
+    panel->setBounds (0, 0, W, H);
+    panel->setTransform (juce::AffineTransform::scale (s).translated (x, y));
     if (ready) proc.apvts.state.setProperty ("uiScale", (double) s, nullptr);
 }

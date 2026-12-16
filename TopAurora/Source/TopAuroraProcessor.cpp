@@ -6,28 +6,28 @@ namespace
     struct Preset { const char* name; std::vector<std::pair<const char*, float>> v; };
     const std::vector<Preset>& presets()
     {
-        // modo: 0 NOVA, 1 NEBULOSA, 2 ETER, 3 COLAPSO, 4 DESTELLO
+        // modo: 0 REALCE, 1 LIMPIA, 2 AIRE, 3 APLASTA, 4 COMPUERTA
         static const std::vector<Preset> p {
-            { "Inicio", {} },
-            { "Voz: detalle y respiraciones (NOVA)", { { "mode", 0.0f }, { "amount", 5.5f }, { "mix", 55.0f }, { "sc", 1.0f } } },
-            { "Voz con aire (ETER)", { { "mode", 2.0f }, { "amount", 6.0f }, { "mix", 22.0f } } },
-            { "Voz reggaetón al frente (NOVA + corte)", { { "mode", 0.0f }, { "amount", 6.5f }, { "mix", 45.0f }, { "sc", 1.0f }, { "knee", 1.0f } } },
-            { "Coros brillantes (ETER)", { { "mode", 2.0f }, { "amount", 7.0f }, { "mix", 30.0f } } },
-            { "Mezcla: abrir el máster (NOVA suave)", { { "mode", 0.0f }, { "amount", 4.0f }, { "mix", 25.0f }, { "sc", 2.0f }, { "release", 250.0f } } },
-            { "Batería: sala aplastada (COLAPSO)", { { "mode", 3.0f }, { "amount", 7.5f }, { "mix", 40.0f }, { "knee", 1.0f }, { "release", 80.0f } } },
-            { "Batería: sala cortada de los 80 (DESTELLO)", { { "mode", 4.0f }, { "amount", 6.0f }, { "mix", 70.0f }, { "knee", 1.0f }, { "release", 90.0f } } },
-            { "Bajo / 808 con cuerpo (COLAPSO)", { { "mode", 3.0f }, { "amount", 5.0f }, { "mix", 60.0f }, { "sc", 0.0f }, { "release", 160.0f } } },
-            { "Voz comprimida en paralelo (COLAPSO)", { { "mode", 3.0f }, { "amount", 6.0f }, { "mix", 35.0f }, { "sc", 1.0f } } },
-            { "Limpiar soplido y ruido (NEBULOSA)", { { "mode", 1.0f }, { "amount", 4.0f }, { "mix", 60.0f } } },
-            { "Deshacer NOVA (NEBULOSA al 100 %)", { { "mode", 1.0f }, { "amount", 5.0f }, { "mix", 100.0f } } },
-            { "Guitarra acústica con brillo (NOVA + inclinación)", { { "mode", 0.0f }, { "amount", 6.0f }, { "mix", 40.0f }, { "sc", 2.0f } } } };
+            { "Inicio (REALCE al centro)", {} },
+            { "Voz: aire de estudio (AIRE 16 %)", { { "mode", 2.0f }, { "amount", 5.0f }, { "mix", 16.0f } } },
+            { "Voz: aire suave (AIRE 12 %)", { { "mode", 2.0f }, { "amount", 4.5f }, { "mix", 12.0f } } },
+            { "Voz: brillo fuerte (AIRE 22 %)", { { "mode", 2.0f }, { "amount", 6.0f }, { "mix", 22.0f } } },
+            { "Voz: detalle y respiraciones (REALCE)", { { "mode", 0.0f }, { "amount", 4.0f }, { "mix", 50.0f }, { "sc", 1.0f } } },
+            { "Voz reggaetón al frente (REALCE + corte)", { { "mode", 0.0f }, { "amount", 5.0f }, { "mix", 40.0f }, { "sc", 1.0f } } },
+            { "Coros brillantes (AIRE)", { { "mode", 2.0f }, { "amount", 6.0f }, { "mix", 25.0f } } },
+            { "Mezcla: abrir el máster (REALCE suave)", { { "mode", 0.0f }, { "amount", 3.0f }, { "mix", 20.0f }, { "sc", 2.0f }, { "release", 250.0f } } },
+            { "Batería: sala aplastada (APLASTA)", { { "mode", 3.0f }, { "amount", 7.0f }, { "mix", 40.0f } } },
+            { "Batería: sala cortada de los 80 (COMPUERTA)", { { "mode", 4.0f }, { "amount", 5.0f }, { "mix", 70.0f } } },
+            { "Bajo / 808 con cuerpo (APLASTA)", { { "mode", 3.0f }, { "amount", 5.0f }, { "mix", 50.0f }, { "release", 200.0f } } },
+            { "Limpiar soplido y ruido (LIMPIA)", { { "mode", 1.0f }, { "amount", 4.0f }, { "mix", 60.0f } } },
+            { "Deshacer una grabación realzada (LIMPIA 100 %)", { { "mode", 1.0f }, { "amount", 5.0f }, { "mix", 100.0f } } } };
         return p;
     }
 }
 
 const juce::StringArray& TopAuroraProcessor::modeNames()
 {
-    static const juce::StringArray n { "NOVA", "NEBULOSA", juce::String::fromUTF8 ("ÉTER"), "COLAPSO", "DESTELLO" };
+    static const juce::StringArray n { "REALCE", "LIMPIA", "AIRE", "APLASTA", "COMPUERTA" };
     return n;
 }
 
@@ -49,7 +49,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopAuroraProcessor::createLa
     NormalisableRange<float> rel (20.0f, 1000.0f, 1.0f); rel.setSkewForCentre (150.0f);
     F ("release", "Liberacion", rel, 120.0f, "ms");
     F ("out", "Salida", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB");
-    C ("ratio", "Ratio", { "4:1", "Variable" }, 1);
+    C ("ratio", "Ratio", { juce::String::fromUTF8 ("Automático"), "4:1", "Variable" }, 0);
     C ("knee", "Rodilla", { "Suave", "Dura" }, 0);
     B ("link", "Enlace L/R", true);
     return { ps.begin(), ps.end() };
@@ -103,7 +103,7 @@ void TopAuroraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     amountSm.setTargetValue (s.amount); mixSm.setTargetValue (s.mix); outSm.setTargetValue (s.outDb); marginSm.setTargetValue (s.margin);
     onSm.setTargetValue (apvts.getRawParameterValue ("power")->load() > 0.5f ? 1.0f : 0.0f);
     const bool fullyOff = ! onSm.isSmoothing() && onSm.getTargetValue() < 0.5f;
-    if (fullyOff) { grDb.store (0.0f); inDb.store (-60.0f); return; }
+    if (fullyOff) { grDb.store (0.0f); inDb.store (-60.0f); for (auto& b : bandDb) b.store (0.0f); return; }
 
     constexpr int sub = 32;   // los controles se suavizan cada 32 muestras
     float* p0 = buffer.getWritePointer (0);
@@ -125,6 +125,7 @@ void TopAuroraProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     }
     grDb.store ((float) fx.grDb());
     inDb.store ((float) fx.inDb());
+    for (int b = 0; b < 4; ++b) bandDb[b].store ((float) fx.bandDb (b));
 }
 
 int TopAuroraProcessor::getNumPrograms() { return (int) presets().size(); }
