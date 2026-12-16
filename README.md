@@ -1087,16 +1087,27 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 
 ## Top Aurora
 
-Realzador dinámico multibanda de AnalogHM, con interfaz galáctica (una aurora en el cielo de otro planeta). Diseño propio: la señal se reparte en cuatro bandas (graves, medios, medios altos y agudos, cortes en 120 Hz, 3 kHz y 9 kHz) y cada banda tiene una "luz" lateral que se suma o se resta. Con poco nivel la luz sale entera; con mucho nivel se frena. Así lo bajito cambia y lo fuerte casi no. No crea armónicos nuevos y no tiene latencia.
+Realzador dinámico multibanda de AnalogHM con aspecto de **equipo de rack real** (diseño propio): frente de esmalte martillado verde petróleo, asas cromadas, perillas negras moleteadas con tapa de aluminio, selector de modo de puntero de baquelita sobre una placa de aluminio cepillado, medidor redondo de aguja con aro cromado, una columna de LEDs por banda y palancas de bate. La ventana se puede agrandar o achicar (40 % a 250 %) y recuerda el último tamaño.
+
+La señal se reparte en cuatro bandas que se solapan (graves hasta 80 Hz, medios, medios altos desde 3 kHz y agudos desde 8.5 kHz). Cada banda tiene una "luz" lateral que se suma a la señal: con poco nivel suma mucho y con mucho nivel se frena. Así lo bajito se aclara y lo fuerte queda igual. No tiene latencia.
 
 | Modo | Qué hace |
 |---|---|
-| **NOVA** | Las cuatro bandas suman: el detalle bajito (respiraciones, colas, ambiente) sube hasta 10 dB y lo fuerte queda igual. |
-| **NEBULOSA** | Lo contrario: lo bajito baja (limpia soplido y ruido de fondo). Con la misma CANTIDAD y MEZCLA deshace a NOVA. La señal original siempre pasa; la MEZCLA dice cuánto se resta. |
-| **ÉTER** | Solo medios altos y agudos: aire y brillo que se calman solos cuando la voz sube. Mejor con poca MEZCLA (15 a 30 %). |
-| **COLAPSO** | Compresor de una banda (4:1 o variable) para aplastar en paralelo. |
-| **DESTELLO** | Compuerta delante de COLAPSO: la sala suena gorda y se corta de golpe. Con MEZCLA en 0 queda solo la compuerta. |
+| **REALCE** | Las cuatro bandas suman: detalle, presencia y brillo en lo bajito. |
+| **LIMPIA** | Lo contrario, por realimentación: lo bajito baja (soplido, ruido de fondo, sala). |
+| **AIRE** | Solo la luz de medios altos y agudos, sin la señal original: se mezcla poquito (12 a 25 %). |
+| **APLASTA** | Compresor de una banda para aplastar en paralelo. |
+| **COMPUERTA** | Compuerta delante de APLASTA. Con MEZCLA en 0 queda solo la compuerta. |
 
-Controles: **CANTIDAD** (mueve el umbral, con compensación automática de volumen), **MEZCLA** (seco a procesado), **FILTRO SC** del detector (APAGADO, CORTE 150 = 12 dB/oct en 150 Hz para que el bombo no haga bombear, INCLINA = +3 dB/oct), medidor **IN / GR** (IN: entrada comparada con el umbral; GR: cuánto realza, baja o comprime la banda más activa) y **POWER**. En **AJUSTES**: Margen (umbral fino), Liberación, Salida, Ratio (4:1 o variable), Rodilla (suave o dura) y Enlace L/R. Trae 13 presets.
+Controles: **CANTIDAD** (mueve el punto de trabajo y la ganancia automática mantiene el volumen), **MEZCLA** (seco a procesado), **FILTRO DEL DETECTOR** (apagado, 150 Hz a 12 dB/oct o inclinación de +3 dB/oct), **MEDIDOR** (entrada o acción), **RATIO** (automático, 4:1 o variable), **RODILLA**, **ENLACE L/R**, **MARGEN**, **LIBERACIÓN**, **SALIDA** y **ENCENDIDO**. Trae 13 presets.
 
-Pruebas: `tests/TopAuroraTest.cpp` (respuesta plana con MEZCLA 0, realce de hasta 10 dB en lo bajito, NOVA → NEBULOSA vuelve a la original, ÉTER solo en agudos, relación 4:1, compuerta, filtro del detector, compensación de volumen, enlace estéreo, 44.1/96 kHz). Compilación propia en Actions: flujo **Top Aurora**, artefactos **TopAurora-Windows** y **TopAurora-macOS**.
+**Calibración (medida).** Se exportó un archivo de prueba (escaleras de nivel en 80 Hz, 1 kHz, 5 kHz y 12 kHz, barridos a nivel bajo y alto, ráfagas, ruido rosa, batería y voz) por una referencia de software que eligió el usuario, en 20 ajustes: los cinco modos, cuatro posiciones de CANTIDAD, mezcla, filtro del detector, liberación, rodilla y enlace. Con eso se midieron las bandas (filtros de 12 dB/oct en 80 Hz, 3 kHz y 8.5 kHz), la curva de cada banda según el nivel, cómo la CANTIDAD mueve esa curva, la ganancia automática, el compresor, la compuerta y los tiempos. Las curvas quedaron en `TopAurora/Source/AuroraCal.h`.
+
+| Comparación con la referencia (19 exportaciones) | Antes | Ahora |
+|---|---|---|
+| Error medio de las curvas de nivel | 4.94 dB | 0.22 dB |
+| Peor error de las curvas | 46.7 dB | 4.5 dB (CANTIDAD al máximo) |
+| Diferencia de forma de onda (voz, batería, ruido, barrido, ráfaga) | -0.3 dB | -21.8 dB |
+| Diferencia de volumen | 3.09 dB | 0.27 dB |
+
+Qué se comprobó (`tests/TopAuroraTest.cpp`): MEZCLA en 0 plana; REALCE al centro igual a la referencia (8.6 / 1.4 / -14.9 dB en -70 / -22 / -10 dBFS); CANTIDAD 0, 2.5, 5 y 10; LIMPIA (-9.6 / +1.3 dB); AIRE al 100 % y al 20 %; APLASTA 4:1 y variable; COMPUERTA; filtro del detector; enlace estéreo; encendido; 44.1/96 kHz, mono y estéreo; guardar y cargar; ventana de cualquier tamaño. Compilación propia en Actions: flujo **Top Aurora**, artefactos **TopAurora-Windows** y **TopAurora-macOS**.

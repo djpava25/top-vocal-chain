@@ -1258,7 +1258,7 @@ target_sources(TopAurora PRIVATE
     TopAurora/Source/TopAuroraProcessor.cpp
     TopAurora/Source/TopAuroraEditor.cpp
 )
-target_include_directories(TopAurora PRIVATE Source TopAurora/Source)
+target_include_directories(TopAurora PRIVATE Source Top3A/Source TopAurora/Source)
 target_compile_definitions(TopAurora PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 if(MSVC)
@@ -1275,7 +1275,7 @@ option(TVC_BUILD_TESTS "Compilar prueba offline del DSP" OFF)
 if(TVC_BUILD_TESTS)
     juce_add_console_app(TopAuroraTest PRODUCT_NAME "TopAuroraTest")
     target_sources(TopAuroraTest PRIVATE tests/TopAuroraTest.cpp TopAurora/Source/TopAuroraProcessor.cpp TopAurora/Source/TopAuroraEditor.cpp)
-    target_include_directories(TopAuroraTest PRIVATE Source TopAurora/Source)
+    target_include_directories(TopAuroraTest PRIVATE Source Top3A/Source TopAurora/Source)
     target_compile_definitions(TopAuroraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Aurora")
     target_link_libraries(TopAuroraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TVCOfflineTest PRODUCT_NAME "TVCOfflineTest")
