@@ -1236,10 +1236,48 @@ foreach(tvc_np ${TVC_NEMOTRON_PLUGINS})
 endforeach()
 
 # ---------------------------------------------------------------------------
+# Top Singularidad (AnalogHM): procesador de bus de mezcla y master con diseno de agujero negro
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopSingularidad
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.topvocal.topsingularidad"
+    PRODUCT_NAME                "Top Singularidad"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tsng
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Mastering
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopSingularidad PRIVATE
+    TopSingularidad/Source/TopSingularidadProcessor.cpp
+    TopSingularidad/Source/TopSingularidadEditor.cpp
+)
+target_include_directories(TopSingularidad PRIVATE Source TopSingularidad/Source)
+target_compile_definitions(TopSingularidad PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+if(MSVC)
+    target_compile_options(TopSingularidad PRIVATE /utf-8)
+endif()
+target_link_libraries(TopSingularidad
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# ---------------------------------------------------------------------------
 # Prueba offline opcional:  cmake -DTVC_BUILD_TESTS=ON
 # ---------------------------------------------------------------------------
 option(TVC_BUILD_TESTS "Compilar prueba offline del DSP" OFF)
 if(TVC_BUILD_TESTS)
+    juce_add_console_app(TopSingularidadTest PRODUCT_NAME "TopSingularidadTest")
+    target_sources(TopSingularidadTest PRIVATE tests/TopSingularidadTest.cpp TopSingularidad/Source/TopSingularidadProcessor.cpp TopSingularidad/Source/TopSingularidadEditor.cpp)
+    target_include_directories(TopSingularidadTest PRIVATE Source TopSingularidad/Source)
+    target_compile_definitions(TopSingularidadTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Singularidad")
+    target_link_libraries(TopSingularidadTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TVCOfflineTest PRODUCT_NAME "TVCOfflineTest")
     target_sources(TVCOfflineTest PRIVATE tests/OfflineTest.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UI/ConsoleWidgets.cpp)
     target_include_directories(TVCOfflineTest PRIVATE Source)

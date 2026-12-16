@@ -1084,3 +1084,21 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 - **EQ pasivo**: LOW PEAK 0 a +10 dB (20 Hz-1 kHz), MID DIP 0 a -10 dB (200 Hz-7 kHz), HI PEAK 0 a +10 dB (1.5-20 kHz), 11 frecuencias cada uno, XFMR IN (transformador de salida). **La forma de las bandas está ajustada a 14 mediciones por impulso** (paquete "VOXBOX IRS" de PastToFutureReverbs; los archivos no se incluyen): LOW Q 0.6, MID Q 1.1, HI Q 0.8. Ahora se calcula desde el prototipo analógico a 8x (sin compresión de frecuencias cerca de 20 kHz). 13 presets llevan el nombre y el ajuste de cada medición.
 - **De-esser LC / limitador** (después del EQ, antes de la etapa final): 3K, 6K, 9K o 12K con una red LC pasiva en serie con la fotorresistencia (con poca reducción la muesca es ancha y suave, con mucha es profunda y estrecha), 10:1, ataque 2 ms, release 0.5 s, hasta 32 dB. LIMIT 10:1 calibrado: 5 dB de reducción con +4 dBu y THRESHOLD al máximo.
 - **VU** con 5 lecturas: G-R, LINE IN, PRE OUT, EQ OUT y D-S. POWER, lámpara READY y OUTPUT. El interruptor de 48V y el jack son solo decorativos.
+
+## Top Singularidad
+
+Procesador de AnalogHM para el **bus de mezcla y el máster**, con el agujero negro de la página de AnalogHM en el centro: el disco de acreción gira (más rápido y más brillante con más MASA) y se enciende cuando la dinámica trabaja. Arrastra el agujero negro arriba o abajo para cambiar la MASA (Shift = fino, doble clic = 100 %). La ventana se puede agrandar o achicar (40 % a 250 %) y recuerda el tamaño.
+
+Cadena:
+
+1. **ENTRADA** (-12 a +12 dB) con medidor de pico y RMS y una zona verde de guía (RMS entre -16 y -10 dBFS).
+2. **EQ de tres perillas**: GRAVES (estante en 80 Hz), CUERPO (campana en 1 kHz) y AIRE (estante en 10 kHz), ±6 dB. Junto a cada perilla, una barrita dice si esa parte de tu mezcla está en la zona guía.
+3. **MASA** (0 a 200 %, el centro es 100 %): dinámica de tres bandas (cortes en 150 Hz y 3 kHz, con medidores por banda), saturación suave con anti-aliasing, color de graves y agudos y estéreo más abierto en medios y agudos con los graves en mono. Con 0 % esta parte no hace nada. **DINÁMICA** se puede apagar y el **SIDECHAIN** puede ser INT o EXT.
+4. **LÍMITE**: limitador con anticipación de 1.5 ms y liberación que se adapta; el empuje va de 0 a +12 dB y el pico nunca pasa de -0.1 dBFS. Se puede apagar.
+5. **SALIDA** (-12 a +12 dB) con su medidor, y **ENCENDIDO** (apagado deja pasar el original con la misma latencia).
+
+Latencia fija de 1.5 ms (se informa al DAW). Trae 8 presets (bus reggaetón, trap con 808, dembow fuerte, máster suave y otros).
+
+Esta primera versión tiene valores de diseño propios. Está preparada para igualarse con mediciones de una referencia de software que eligió el usuario: archivo de prueba de 107 s (escaleras de nivel en 60 Hz, 400 Hz, 2 kHz, 6 kHz y 12 kHz, barridos a -40, -20 y -8 dBFS, ráfagas en tres bandas, ruido rosa, pruebas de estéreo, batería, voz y una mezcla completa) y 16 ajustes.
+
+Qué se comprobó (`tests/TopSingularidadTest.cpp`): con MASA 0 y sin limitador sale idéntico; latencia de 1.5 ms; EQ ±6 dB; el limitador no pasa de -0.1 dBFS con +12 dB de empuje; la dinámica trabaja con música fuerte y no cambia lo bajito; más MASA = más armónicos; estéreo (lados abiertos y graves en mono); ENCENDIDO; sidechain externo; 44.1/96 kHz, mono y estéreo; guardar y cargar; presets; ventana de cualquier tamaño. Compilación propia en Actions: flujo **Top Singularidad**, artefactos **TopSingularidad-Windows** y **TopSingularidad-macOS**.
