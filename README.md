@@ -1087,11 +1087,34 @@ Cadena en el orden del hardware, **toda a 8x y en doble precisión**: **HPF → 
 
 ## Top Cosmos
 
-Limpieza de ruido de piso y nivelador de voz en un solo plugin (VST3, y AU en Mac).
+Limpieza de ruido de piso, nivelador y herramientas de voz en un solo plugin (VST3, y AU en Mac).
 
-- **LIMPIEZA:** quita el ruido de fondo (PC, aire, hiss) sin tocar la voz. Modo RUIDO para ruido constante y SALA para cuartos sin tratar. REDUCCIÓN dice cuánto quita y AMBIENTE cuánto aire deja cerca de la voz.
+- **LIMPIEZA:** quita el ruido de fondo (PC, aire, hiss) sin tocar la voz. Modo RUIDO para ruido constante y SALA para cuartos sin tratar. REDUCCIÓN dice cuánto quita y AMBIENTE cuánto aire deja cerca de la voz. **Calibrada con renders del procesador de referencia que eligió el usuario** (ver la tabla).
 - **NIVELADOR:** sube las partes bajas y baja las fuertes hacia el OBJETIVO, dentro del RANGO que elijas. FUERZA, VELOCIDAD (lenta, media, rápida) y SENSIBILIDAD ajustan cómo trabaja. Las pausas nunca se suben, así el ruido no vuelve a aparecer.
-- 10 presets (voz grabada en casa, cuarto sin tratar, reggaetón/trap, balada/bachata, coros, podcast y más).
-- Latencia fija de unos 31 ms, que el DAW compensa solo.
+- **VOZ (nuevo):** tres herramientas automáticas, cada una con su perilla (0 = apagada, y apagadas no tocan nada):
+  - **PLOSIVAS:** baja los golpes de aire de la "p" y la "b" (solo los graves de debajo de 160 Hz, y solo mientras dura el golpe).
+  - **SIBILANCIA** + **FRECUENCIA S:** baja las "s" y "ch" fuertes solo en su banda; el umbral es automático (compara la banda alta con la voz entera).
+  - **RESPIRACIONES:** baja las respiraciones entre frases (sonido suave en 1-4 kHz, sin vocal, después de una frase).
+- **Pantalla nueva "mapa estelar"**: NEBULOSA (el espectro: la voz como gas, el piso de ruido como polvo ámbar, lo quitado como cortina rosa y las herramientas de voz se encienden en su zona), ÓRBITA DE LA VOZ (el anillo dorado es el objetivo y la voz es un planeta con su estela) y las tres zonas de perillas. Se agranda y se achica (40-250 %) y recuerda el tamaño.
+- **Calibración de la LIMPIEZA** (error medio por tercio de octava contra los renders de referencia; menos es más parecido):
+
+  | Render de referencia | Ajuste anterior | Calibrado |
+  |---|---|---|
+  | RUIDO, REDUCCIÓN 25 % | 2.62 dB | 0.93 dB |
+  | RUIDO, REDUCCIÓN 50 % | 5.45 dB | 2.09 dB |
+  | RUIDO, REDUCCIÓN 75 % | 8.42 dB | 3.23 dB |
+  | RUIDO, REDUCCIÓN 100 % | 11.46 dB | 4.32 dB |
+  | RUIDO 50 %, AMBIENTE 50 % | 4.79 dB | 1.85 dB |
+  | RUIDO 50 %, AMBIENTE 100 % | 4.36 dB | 1.73 dB |
+  | SALA, REDUCCIÓN 50 % | 7.73 dB | 2.45 dB |
+  | SALA, REDUCCIÓN 100 % | 12.85 dB | 4.15 dB |
+  | SALA 50 %, AMBIENTE 100 % | 6.19 dB | 2.24 dB |
+  | **Media** | **7.10 dB** | **2.55 dB** |
+  | Voz real del usuario, RUIDO 50 % | 1.73 dB | 1.39 dB |
+  | Voz real del usuario, SALA 50 % | 2.63 dB | 1.11 dB |
+
+  Lo que queda distinto: en las pausas de la voz real, en modo RUIDO, la referencia todavía quita unos 3 dB más.
+- 11 presets (voz grabada en casa, cuarto sin tratar, reggaetón/trap, balada/bachata, coros, podcast, voz muy brillante y más).
+- Latencia fija de unos 41 ms, que el DAW compensa sola.
 
 Se compila con el workflow **Top Cosmos** (artefactos `TopCosmos-Windows` y `TopCosmos-macOS`).
