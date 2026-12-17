@@ -92,21 +92,28 @@ int main (int argc, char** argv)
         juce::File f (argv[2]); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os);
         std::printf ("snapshot -> %s\n", argv[2]); return 0;
     }
-    const int lat = (int) std::lround (0.0015 * SR);
-    // 1. MASA 0, EQ plano y sin limitador: sale igual (solo retrasada la latencia)
+    int lat = 0;
+    { TopSingularidadProcessor p; p.setPlayConfigDetails (2, 2, SR, 256); p.prepareToPlay (SR, 256); lat = p.getLatencySamples(); }
+    // 1. MASA 0 y sin limitador: plano y con la latencia que se informa al DAW
     {
-        auto g = pinkish (-18, 1); Vec in; auto o = run (cfg ({ { "masa", 0 }, { "lim", 0 } }), 1.0, [&] (int i, int c) { const float v = g (i, c); if (c == 0) in.push_back (v); return v; });
-        double e = 0; for (size_t i = (size_t) lat; i < o.L.size(); ++i) e = std::max (e, (double) std::abs (o.L[i] - in[i - (size_t) lat]));
-        report ("1. MASA 0 y sin limitador: igual a la entrada (retrasada " + juce::String (lat) + " muestras)", e < 1e-5, juce::String (e, 8));
-        TopSingularidadProcessor p; p.setPlayConfigDetails (2, 2, SR, 256); p.prepareToPlay (SR, 256);
-        report ("   latencia informada al DAW = 1.5 ms", p.getLatencySamples() == lat, juce::String (p.getLatencySamples()) + " muestras");
+        double worst = 0;
+        for (double hz : { 30.0, 100.0, 400.0, 1000.0, 3000.0, 8000.0, 15000.0 })
+        {
+            auto o = run (cfg ({ { "masa", 0 }, { "lim", 0 } }), 0.8, sine (hz, -20));
+            worst = std::max (worst, std::abs (level (o.L, hz, 0.3, 0.78) + 20));
+        }
+        auto imp = run (cfg ({ { "masa", 0 }, { "lim", 0 } }), 0.2, [] (int i, int) { return i == 100 ? 0.5f : 0.0f; });
+        int pk = 0; for (size_t i = 0; i < imp.L.size(); ++i) if (std::abs (imp.L[i]) > std::abs (imp.L[(size_t) pk])) pk = (int) i;
+        report ("1. MASA 0 y sin limitador: plano de 30 Hz a 15 kHz", worst < 0.05, juce::String (worst, 3) + " dB");
+        report ("   la latencia informada al DAW coincide con el sonido", std::abs ((pk - 100) - lat) <= 1, juce::String (lat) + " muestras (" + juce::String (lat / 48.0, 1) + " ms)");
     }
-    // 2. EQ: graves, cuerpo y aire
+    // 2. EQ: graves (180 Hz), cuerpo (637 Hz) y aire (10 kHz), +/-6 dB como la referencia
     {
         auto gain = [] (const char* id, float db, double hz) { auto o = run (cfg ({ { "masa", 0 }, { "lim", 0 }, { id, db } }), 0.8, sine (hz, -30)); return level (o.L, hz, 0.3, 0.78) + 30; };
-        const double lo = gain ("low", 6, 30), mi = gain ("mid", 6, 1000), hi = gain ("high", 6, 18000), loC = gain ("low", -6, 30);
-        report ("2. EQ: graves +6 / -6 en 30 Hz, cuerpo +6 en 1 kHz, aire +6 en 18 kHz", std::abs (lo - 6) < 0.6 && std::abs (loC + 6) < 0.6 && std::abs (mi - 6) < 0.3 && std::abs (hi - 6) < 0.8,
+        const double lo = gain ("low", 6, 30), mi = gain ("mid", 6, 637), hi = gain ("high", 6, 18000), loC = gain ("low", -6, 30), mi2 = gain ("mid", 6, 300);
+        report ("2. EQ: graves +6/-6 en 30 Hz, cuerpo +6 en 637 Hz, aire +6 en 18 kHz", std::abs (lo - 6) < 0.3 && std::abs (loC + 6) < 0.3 && std::abs (mi - 6) < 0.2 && std::abs (hi - 5.9) < 0.4,
                 juce::String (lo, 1) + " / " + juce::String (loC, 1) + " / " + juce::String (mi, 1) + " / " + juce::String (hi, 1) + " dB");
+        report ("   cuerpo ancho como la referencia: en 300 Hz da +3.55 dB", std::abs (mi2 - 3.55) < 0.3, juce::String (mi2, 2) + " dB");
     }
     // 3. limitador: el pico nunca pasa de -0.1 dBFS aunque se empuje +12 dB
     {
@@ -116,44 +123,49 @@ int main (int argc, char** argv)
         float pk = 0; for (size_t i = 0; i < o.L.size(); ++i) pk = std::max ({ pk, std::abs (o.L[i]), std::abs (o.R[i]) });
         report ("3. LIMITE +12 dB con bateria fuerte: pico <= -0.1 dBFS", juce::Decibels::gainToDecibels (pk) <= -0.099f, juce::String (juce::Decibels::gainToDecibels (pk), 3) + " dBFS");
         auto off = run (cfg ({ { "limIn", 12 }, { "lim", 0 } }), 2.0, [&] (int i, int) { return drums[(size_t) i]; });
-        float pk2 = 0; for (auto v : off.L) pk2 = std::max (pk2, std::abs (v));
-        report ("   con el limitador apagado el empuje no actua", pk2 > 0.5f && pk2 < 1.6f, juce::String (juce::Decibels::gainToDecibels (pk2), 1) + " dBFS");
+        auto off0 = run (cfg ({ { "limIn", 0 }, { "lim", 0 } }), 2.0, [&] (int i, int) { return drums[(size_t) i]; });
+        double e = 0; for (size_t i = 0; i < off.L.size(); ++i) e = std::max (e, (double) std::abs (off.L[i] - off0.L[i]));
+        report ("   con el limitador apagado el empuje no actua", e < 1e-7, juce::String (e, 9));
     }
-    // 4. MASA: la dinamica trabaja con musica fuerte y no con MASA 0
+    // 4. MASA igual a la referencia medida (seno de 400 Hz, MASA 100 % y LIMITE como viene; valores medidos entre parentesis)
     {
+        auto g = [] (float masa, double db) { auto o = run (cfg ({ { "masa", masa } }), 1.0, sine (400, db)); return level (o.L, 400, 0.5, 0.98) - db; };
+        const double a = g (100, -48), b = g (100, -24), c = g (100, -12), d = g (0, -24), e = g (200, -36);
+        report ("4. MASA 100 %: -48 / -24 / -12 dBFS (8.5 / 7.4 / 5.1 dB)", std::abs (a - 8.5) < 0.6 && std::abs (b - 7.4) < 0.6 && std::abs (c - 5.1) < 0.8,
+                juce::String (a, 1) + " / " + juce::String (b, 1) + " / " + juce::String (c, 1) + " dB");
+        report ("   MASA 0 % (4.9 dB) y 200 % (11.0 dB a -36 dBFS)", std::abs (d - 4.9) < 0.3 && std::abs (e - 11.0) < 0.8, juce::String (d, 1) + " / " + juce::String (e, 1) + " dB");
         TopSingularidadProcessor p; setP (p, "masa", 100); p.setPlayConfigDetails (2, 2, SR, 256); p.prepareToPlay (SR, 256);
-        juce::AudioBuffer<float> b (2, 256); juce::MidiBuffer mb; auto g = pinkish (-10, 2); float mx = 0;
-        for (int k = 0; k < 200; ++k) { for (int i = 0; i < 256; ++i) { const float v = g (k * 256 + i, 0); b.setSample (0, i, v); b.setSample (1, i, g (0, 1)); } p.processBlock (b, mb); if (k > 100) mx = std::max ({ mx, p.gr[0].load(), p.gr[1].load(), p.gr[2].load() }); }
-        report ("4. MASA 100 % con ruido rosa fuerte: la dinamica reduce", mx > 1.0f && mx < 12.0f, juce::String (mx, 1) + " dB");
-        auto quiet = run (cfg ({ { "masa", 100 }, { "lim", 0 } }), 1.0, sine (1000, -50));
-        const double gq = level (quiet.L, 1000, 0.5, 0.98) + 50;
-        report ("   con nivel bajo casi no cambia el volumen", std::abs (gq) < 1.5, juce::String (gq, 2) + " dB");
+        juce::AudioBuffer<float> bb (2, 256); juce::MidiBuffer mb; auto gg = pinkish (-10, 2); float mx = 0;
+        for (int k = 0; k < 200; ++k) { for (int i = 0; i < 256; ++i) { const float v = gg (k * 256 + i, 0); bb.setSample (0, i, v); bb.setSample (1, i, gg (0, 1)); } p.processBlock (bb, mb); if (k > 100) mx = std::max ({ mx, p.gr[0].load(), p.gr[1].load(), p.gr[2].load() }); }
+        report ("   con musica fuerte las bandas frenan (medidores)", mx > 1.0f && mx < 15.0f, juce::String (mx, 1) + " dB");
     }
-    // 5. saturacion: mas MASA = mas armonicos
+    // 5. saturacion: armonicos impares como la referencia (3.o armonico de 400 Hz a -6 dBFS: -32 dB)
     {
-        auto t = [] (float m) { auto o = run (cfg ({ { "masa", m }, { "lim", 0 } }), 1.0, sine (200, -6)); return thd (o.L, 200, 0.5, 0.98); };
-        const double t0 = t (0), t1 = t (100), t2 = t (200);
-        report ("5. Armonicos con seno de 200 Hz a -6 dBFS: MASA 0 / 100 / 200 %", t0 < 0.01 && t1 > 0.2 && t2 > t1 * 1.3 && t2 < 15.0, juce::String (t0, 3) + " / " + juce::String (t1, 2) + " / " + juce::String (t2, 2) + " %");
+        auto h3 = [] (float m) { auto o = run (cfg ({ { "masa", m } }), 1.0, sine (400, -6)); return level (o.L, 1200, 0.5, 0.98) - level (o.L, 400, 0.5, 0.98); };
+        auto h2 = [] (float m) { auto o = run (cfg ({ { "masa", m } }), 1.0, sine (400, -6)); return level (o.L, 800, 0.5, 0.98) - level (o.L, 400, 0.5, 0.98); };
+        const double z = h3 (0), a = h3 (100), e = h2 (100);
+        report ("5. 3.er armonico con 400 Hz a -6 dBFS: MASA 0 / 100 % (ref -32 dB), sin pares", z < -80 && std::abs (a + 32) < 3 && e < -80,
+                juce::String (z, 0) + " / " + juce::String (a, 1) + " dB, 2.o " + juce::String (e, 0) + " dB");
     }
-    // 6. estereo: los lados de medios y agudos se abren, los graves van a mono
+    // 6. estereo: los lados de los agudos se abren como en la referencia, los graves casi no cambian
     {
-        auto side = [] (double hz, float m) { auto o = run (cfg ({ { "masa", m }, { "lim", 0 }, { "dyn", 0 } }), 0.8, [=] (int i, int c) { const float v = dbAmp (-30) * (float) std::sin (TWO_PI * hz * i / SR); return c == 0 ? v : -v; });
-            Vec s (o.L.size()); for (size_t i = 0; i < s.size(); ++i) s[i] = 0.5f * (o.L[i] - o.R[i]); return level (s, hz, 0.3, 0.78) + 30; };
-        const double hi0 = side (5000, 0), hi1 = side (5000, 100), lo1 = side (60, 100);
-        report ("6. Lados: 5 kHz mas abiertos y 60 Hz hacia mono con MASA 100 %", hi1 - hi0 > 0.5 && lo1 < -4.0, juce::String (hi1 - hi0, 2) + " dB / " + juce::String (lo1, 1) + " dB");
+        auto gain = [] (double hz, bool side) { auto o = run (cfg ({ { "masa", 100 }, { "lim", 0 }, { "dyn", 0 } }), 0.8, [=] (int i, int c) { const float v = dbAmp (-40) * (float) std::sin (TWO_PI * hz * i / SR); return (side && c == 1) ? -v : v; });
+            Vec s (o.L.size()); for (size_t i = 0; i < s.size(); ++i) s[i] = 0.5f * (side ? o.L[i] - o.R[i] : o.L[i] + o.R[i]); return level (s, hz, 0.3, 0.78); };
+        const double hi = gain (10000, true) - gain (10000, false), lo = gain (60, true) - gain (60, false);
+        report ("6. MASA 100 %: lados de 10 kHz +3.2 dB sobre el centro, 60 Hz casi igual", std::abs (hi - 3.16) < 0.5 && std::abs (lo) < 0.5, juce::String (hi, 2) + " / " + juce::String (lo, 2) + " dB");
     }
     // 7. encendido: apagado sale igual (con la misma latencia)
     {
-        auto g = pinkish (-12, 4); Vec in; auto o = run (cfg ({ { "power", 0 }, { "masa", 200 }, { "limIn", 12 } }), 1.0, [&] (int i, int c) { const float v = g (i, c); if (c == 0) in.push_back (v); return v; });
+        auto g = pinkish (-12, 4); Vec in; auto o = run (cfg ({ { "power", 0 }, { "masa", 200 }, { "limIn", 12 } }), 1.5, [&] (int i, int c) { const float v = g (i, c); if (c == 0) in.push_back (v); return v; });
         double e = 0; for (size_t i = (size_t) lat; i < o.L.size(); ++i) e = std::max (e, (double) std::abs (o.L[i] - in[i - (size_t) lat]));
         report ("7. ENCENDIDO apagado: sale igual con la misma latencia", e < 1e-6, juce::String (e, 9));
     }
     // 8. sidechain externo: una senal fuerte en el sidechain hace trabajar la dinamica de un tono bajito
     {
         Gen loud = [] (int i, int) { return 0.7f * (float) std::sin (TWO_PI * 1000 * i / SR); };
-        auto withSc = run (cfg ({ { "masa", 100 }, { "sc", 1 }, { "lim", 0 } }), 1.0, sine (1000, -40), SR, 2, &loud);
-        auto noSc = run (cfg ({ { "masa", 100 }, { "sc", 0 }, { "lim", 0 } }), 1.0, sine (1000, -40));
-        const double d = level (noSc.L, 1000, 0.5, 0.98) - level (withSc.L, 1000, 0.5, 0.98);
+        auto withSc = run (cfg ({ { "masa", 100 }, { "sc", 1 }, { "lim", 0 } }), 1.5, sine (1000, -40), SR, 2, &loud);
+        auto noSc = run (cfg ({ { "masa", 100 }, { "sc", 0 }, { "lim", 0 } }), 1.5, sine (1000, -40));
+        const double d = level (noSc.L, 1000, 0.9, 1.45) - level (withSc.L, 1000, 0.9, 1.45);
         report ("8. SC EXT: la senal de sidechain controla la dinamica", d > 3.0, juce::String (d, 1) + " dB menos");
     }
     // 9. 44.1/96 kHz, mono y estereo, silencio y 0 dBFS

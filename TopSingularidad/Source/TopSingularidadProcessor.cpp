@@ -8,13 +8,13 @@ const std::vector<Preset>& presets()
 {
     static const std::vector<Preset> p {
         { "Inicio (MASA 100 %)", {} },
-        { "Bus reggaetón", { { "masa", 110.0f }, { "low", 1.0f }, { "high", 0.8f }, { "limIn", 2.0f } } },
-        { "Trap con 808", { { "masa", 100.0f }, { "low", 1.5f }, { "mid", -0.5f }, { "limIn", 3.0f } } },
-        { "Dembow fuerte", { { "masa", 140.0f }, { "high", 1.0f }, { "limIn", 4.0f } } },
-        { "Máster suave", { { "masa", 60.0f }, { "limIn", 1.5f } } },
+        { "Bus reggaetón", { { "masa", 110.0f }, { "low", 1.0f }, { "high", 0.8f }, { "limIn", 6.0f } } },
+        { "Trap con 808", { { "masa", 100.0f }, { "low", 1.5f }, { "mid", -0.5f }, { "limIn", 7.0f } } },
+        { "Dembow fuerte", { { "masa", 140.0f }, { "high", 1.0f }, { "limIn", 8.0f } } },
+        { "Máster suave", { { "masa", 60.0f }, { "limIn", 3.5f } } },
         { "Más masa (150 %)", { { "masa", 150.0f } } },
         { "Balada / acústico", { { "masa", 70.0f }, { "mid", 0.5f }, { "high", 0.5f } } },
-        { "Solo limitador", { { "masa", 0.0f }, { "limIn", 3.0f } } } };
+        { "Solo limitador", { { "masa", 0.0f }, { "limIn", 6.0f } } } };
     return p;
 }
 }
@@ -42,7 +42,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopSingularidadProcessor::cr
     B ("dyn", "Dinámica", true);
     v.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "sc", 1 }, "Sidechain", StringArray { "INT", "EXT" }, 0));
     B ("lim", "Limitador", true);
-    F ("limIn", "Empuje del límite", 0.0f, 12.0f, 0.0f, "dB");
+    F ("limIn", "Empuje del límite", 0.0f, 12.0f, 4.9f, "dB");
     F ("out", "Salida", -12.0f, 12.0f, 0.0f, "dB");
     B ("power", "Encendido", true);
     return { v.begin(), v.end() };

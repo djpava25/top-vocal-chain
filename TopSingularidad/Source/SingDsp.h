@@ -4,14 +4,17 @@
 #include <algorithm>
 #include <vector>
 #include <deque>
+#include <functional>
+#include <complex>
+#include "SingCal.h"
 
 // TOP SINGULARIDAD (AnalogHM): procesador para el bus de mezcla y el master. Doble precision.
 //
-// Cadena: ENTRADA -> EQ de tres perillas (graves, cuerpo, aire) -> MASA (0 a 200 %: dinamica de tres bandas,
-// saturacion suave, color de graves y agudos, y ancho estereo con graves en mono) -> LIMITE (limitador con
-// anticipacion de 1.5 ms y liberacion que se adapta) -> SALIDA. La latencia (1.5 ms) es fija y se informa al DAW.
-// Con la MASA en 0 la parte de caracter no hace nada; el centro (100 %) es el punto pensado para mezclar.
-// Los valores de cada etapa quedan listos para calibrarse con mediciones (namespace tune).
+// Cadena: ENTRADA -> EQ de tres perillas (graves, cuerpo, aire) -> MASA (0 a 200 %: tres bandas con su curva
+// de ganancia segun el nivel -sube lo bajito y frena lo fuerte-, saturacion suave de armonicos impares y lados
+// mas abiertos en los agudos) -> LIMITE (ganancia hacia un limitador con anticipacion de 1.5 ms, techo -0.1 dBFS)
+// -> SALIDA. La latencia (1.5 ms) es fija y se informa al DAW. Con la MASA en 0 la parte de caracter no hace nada.
+// Las curvas de las bandas, los cortes y el EQ estan medidos de una referencia (SingCal.h).
 namespace sing
 {
 static constexpr double kPi = 3.14159265358979323846;
@@ -31,9 +34,10 @@ struct Bq
         const double A = std::pow (10.0, db / 40.0), w = 2 * kPi * f / sr, c = std::cos (w), al = std::sin (w) / (2 * q);
         set (1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
     }
-    void shelf (double sr, double f, double db, bool high)
+    void shelf (double sr, double f, double db, bool high, double S = 1.0)
     {
-        const double A = std::pow (10.0, db / 40.0), w = 2 * kPi * f / sr, c = std::cos (w), s = std::sin (w), al = s / 2 * std::sqrt (2.0), sa = 2 * std::sqrt (A) * al;
+        const double A = std::pow (10.0, db / 40.0), w = 2 * kPi * f / sr, c = std::cos (w), s = std::sin (w);
+        const double al = s / 2 * std::sqrt ((A + 1 / A) * (1 / S - 1) + 2), sa = 2 * std::sqrt (A) * al;
         if (high) set (A * ((A + 1) + (A - 1) * c + sa), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sa), (A + 1) - (A - 1) * c + sa, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sa);
         else      set (A * ((A + 1) - (A - 1) * c + sa), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - sa), (A + 1) + (A - 1) * c + sa, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - sa);
     }
@@ -63,19 +67,135 @@ struct AP4
     inline double process (double v) noexcept { double a, b; x.process (v, a, b); return a + b; }
 };
 
+// FFT compleja radix 2 (sin dependencias)
+inline void fftInPlace (std::vector<std::complex<double>>& a, bool inverse)
+{
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i)
+    {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap (a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1)
+    {
+        const double ang = 2 * kPi / (double) len * (inverse ? 1 : -1);
+        const std::complex<double> wl (std::cos (ang), std::sin (ang));
+        for (size_t i = 0; i < n; i += len)
+        {
+            std::complex<double> w (1);
+            for (size_t k = 0; k < len / 2; ++k)
+            {
+                const auto u = a[i + k], v = a[i + k + len / 2] * w;
+                a[i + k] = u + v; a[i + k + len / 2] = u - v; w *= wl;
+            }
+        }
+    }
+    if (inverse) for (auto& v : a) v /= (double) n;
+}
+
+// filtro de fase lineal con convolucion por particiones (bloques de 256). Retraso = 256 + taps/2.
+// Un mismo espectro de entrada alimenta dos filtros (graves y agudos de la division en tres bandas).
+class LinPhase2
+{
+public:
+    static constexpr int B = 256, N = 2 * B;
+    // tau: fraccion de muestra de retraso extra (la referencia la tiene por su sobremuestreo)
+    void design (int taps, const std::function<double (double)>& magLo, const std::function<double (double)>& magHi, double sr, double tau = 0.0)
+    {
+        T = taps; P = T / B;
+        auto make = [&] (const std::function<double (double)>& mag, std::vector<std::complex<double>>& Hp)
+        {
+            std::vector<std::complex<double>> h ((size_t) T);
+            for (int k = 0; k < T; ++k)
+            {
+                const int kk = k <= T / 2 ? k : k - T;
+                const double f = std::abs (kk) * sr / T, w = 2 * kPi * kk / T;
+                h[(size_t) k] = mag (f) * std::polar (1.0, -w * tau);
+            }
+            fftInPlace (h, true);                                 // respuesta de fase cero (real y simetrica)
+            std::vector<double> ir ((size_t) T);
+            for (int i = 0; i < T; ++i)
+            {
+                const int j = (i + T / 2) % T;                       // centrada en T/2
+                const double w = 0.42 - 0.5 * std::cos (2 * kPi * i / (T - 1)) + 0.08 * std::cos (4 * kPi * i / (T - 1));   // Blackman
+                ir[(size_t) i] = h[(size_t) j].real() * w;
+            }
+            Hp.assign ((size_t) (P * N), {});
+            for (int p = 0; p < P; ++p)
+            {
+                std::vector<std::complex<double>> blk ((size_t) N);
+                for (int i = 0; i < B; ++i) blk[(size_t) i] = ir[(size_t) (p * B + i)];
+                fftInPlace (blk, false);
+                for (int k = 0; k < N; ++k) Hp[(size_t) (p * N + k)] = blk[(size_t) k];
+            }
+        };
+        make (magLo, Hlo); make (magHi, Hhi); make ([] (double) { return 1.0; }, Hall);
+        reset();
+    }
+    void reset()
+    {
+        fdl.assign ((size_t) (P * N), {}); prevIn.assign ((size_t) B, 0.0); curIn.assign ((size_t) B, 0.0);
+        outLo.assign ((size_t) B, 0.0); outHi.assign ((size_t) B, 0.0); outAll.assign ((size_t) B, 0.0); pos = 0; slot = 0;
+    }
+    int latency() const { return B + T / 2; }
+    double lastLo = 0, lastHi = 0, lastAll = 0;
+    inline void process (double x, double& lo, double& hi) noexcept
+    {
+        curIn[(size_t) pos] = x;
+        lo = lastLo = outLo[(size_t) pos]; hi = lastHi = outHi[(size_t) pos]; lastAll = outAll[(size_t) pos];
+        if (++pos == B) { compute(); pos = 0; }
+    }
+private:
+    void compute()
+    {
+        std::vector<std::complex<double>>& X = work;
+        X.assign ((size_t) N, {});
+        for (int i = 0; i < B; ++i) { X[(size_t) i] = prevIn[(size_t) i]; X[(size_t) (B + i)] = curIn[(size_t) i]; }
+        fftInPlace (X, false);
+        std::copy (X.begin(), X.end(), fdl.begin() + (std::ptrdiff_t) (slot * N));
+        accLo.assign ((size_t) N, {}); accHi.assign ((size_t) N, {}); accAll.assign ((size_t) N, {});
+        for (int p = 0; p < P; ++p)
+        {
+            const auto* xx = fdl.data() + (size_t) (((slot - p + P) % P) * N);
+            const auto* hl = Hlo.data() + (size_t) (p * N);
+            const auto* hh = Hhi.data() + (size_t) (p * N);
+            const auto* ha = Hall.data() + (size_t) (p * N);
+            for (int k = 0; k < N; ++k) { accLo[(size_t) k] += xx[k] * hl[k]; accHi[(size_t) k] += xx[k] * hh[k]; accAll[(size_t) k] += xx[k] * ha[k]; }
+        }
+        fftInPlace (accLo, true); fftInPlace (accHi, true); fftInPlace (accAll, true);
+        for (int i = 0; i < B; ++i) { outLo[(size_t) i] = accLo[(size_t) (B + i)].real(); outHi[(size_t) i] = accHi[(size_t) (B + i)].real(); outAll[(size_t) i] = accAll[(size_t) (B + i)].real(); }
+        std::swap (prevIn, curIn);
+        slot = (slot + 1) % P;
+    }
+    int T = 4096, P = 16, pos = 0, slot = 0;
+    std::vector<std::complex<double>> Hlo, Hhi, Hall, fdl, work, accLo, accHi, accAll;
+    std::vector<double> prevIn, curIn, outLo, outHi, outAll;
+};
+
 namespace tune
 {
-    // EQ de entrada
-    inline double lowHz = 80.0, midHz = 1000.0, midQ = 0.7, highHz = 10000.0;
-    // dinamica de tres bandas (cortes en 150 Hz y 3 kHz)
-    inline double x1 = 150.0, x2 = 3000.0;
-    inline double th[3] { -20.0, -18.0, -24.0 }, ratio[3] { 2.0, 2.0, 2.2 }, knee[3] { 10.0, 10.0, 10.0 };
-    inline double att[3] { 25.0, 15.0, 8.0 }, rel[3] { 180.0, 120.0, 80.0 };
-    // saturacion, color y ancho (al 100 %)
-    inline double drive = 0.55, bias = 0.08, lowColorDb = 1.2, lowColorHz = 60.0, highColorDb = 1.5, highColorHz = 12000.0, mudDb = -0.6, mudHz = 350.0;
-    inline double sideHi = 0.12, monoBelowHz = 120.0;
+    // tiempos de las tres bandas (ms)
+    inline double att[3] { 400.0, 80.0, 1.0 }, rel[3] { 8.0, 160.0, 30.0 };
+    // saturacion: impares (tanh) en cada banda; fuerza al 100 % de MASA
+    inline double satG[3] { 1.11, 1.21, 1.57 }, satCurve = 0.47;
+    // lados: ganancia extra de los lados en cada banda (dB) para MASA 0/50/100/150/200 %
+    inline double wideDb[5][3] { { 0, 0, 0 }, { -0.08, 0.34, 1.70 }, { -0.19, 0.55, 3.16 }, { -0.25, 1.01, 3.77 }, { -0.30, 2.02, 4.01 } };
+    inline double fracDelay = 0.293;
+    inline bool truePeak = true;
+    inline bool rmsDet[3] { false, false, true };   // detector de picos o eficaz (RMS x raiz de 2: en un seno da la amplitud)      // retraso fraccional de la referencia (muestras)
     // limitador
-    inline double ceilingDb = -0.1, lookMs = 1.5, relFastMs = 60.0, relSlowMs = 600.0;
+    inline double ceilingDb = -0.1, lookMs = 0.3, relFastMs = 0.3, relSlowMs = 80.0;
+}
+
+inline double tab (const float* t, double u) noexcept
+{
+    const double x = (u - cal::k0) / cal::kStep;
+    if (x <= 0.0) return t[0];
+    if (x >= cal::nk - 1) return t[cal::nk - 1];
+    const int i = (int) x; const double f = x - i;
+    return t[i] + (t[i + 1] - t[i]) * f;
 }
 
 struct Settings
@@ -86,27 +206,25 @@ struct Settings
     double limInDb = 0, outDb = 0;
 };
 
-// saturacion suave: tanh con un poco de polarizacion (pares), pendiente 1 con senal chica, antialias ADAA1
+// saturacion suave simetrica (solo armonicos impares): tanh con pendiente 1 en senal chica.
+// Antialias ADAA1 solo sobre la parte que agrega la saturacion: la senal limpia pasa sin el promedio del ADAA
+// (asi los agudos no pierden nada).
 struct Sat
 {
-    double g = 0.5, b = 0, off = 0, norm = 1, xp = 0, hx = 0, hy = 0, hpR = 0.9995;
-    void prepare (double sr) { hpR = std::exp (-2 * kPi * 5.0 / sr); xp = hx = hy = 0; }
-    void set (double drive, double bias)
-    {
-        g = std::max (1e-4, drive); b = bias;
-        const double th = std::tanh (g * b); off = th; norm = 1.0 / (g * (1 - th * th));
-    }
+    double g = 1.0, xp = 0;
+    void prepare (double) { xp = 0; }
+    void set (double drive) { g = drive; }
     static inline double lc (double z) noexcept { const double a = std::abs (z); return a + std::log1p (std::exp (-2 * a)) - 0.6931471805599453; }
     inline double process (double x) noexcept
     {
+        if (g < 1e-3) { xp = x; return x; }
         const double d = x - xp;
         double v;
-        if (std::abs (d) > 1e-7) v = (lc (g * (x + b)) - lc (g * (xp + b))) / (g * d);
-        else v = std::tanh (g * (0.5 * (x + xp) + b));
+        if (std::abs (d) > 1e-6) v = (lc (g * x) - lc (g * xp)) / (g * g * d);
+        else v = std::tanh (g * 0.5 * (x + xp)) / g;
+        const double r = v - 0.5 * (x + xp);          // solo lo que agrega la saturacion
         xp = x;
-        v = (v - off) * norm;
-        const double o = v - hx + hpR * hy; hx = v; hy = o;
-        return o;
+        return x + r;
     }
 };
 
@@ -119,20 +237,40 @@ public:
         look = std::max (1, (int) std::lround (tune::lookMs * 0.001 * sr));
         for (int c = 0; c < 2; ++c)
         {
-            s1[c].prepare (sr, tune::x1); s2[c].prepare (sr, tune::x2); apLow[c].prepare (sr, tune::x2);
-            ss1[c].prepare (sr, tune::x1); ss2[c].prepare (sr, tune::x2);
-            sat[c].prepare (sr);
+            // division en tres bandas de fase lineal (como la referencia): graves y agudos por FIR, medios = el resto
+            const int taps = sr <= 50000.0 ? 4096 : sr <= 100000.0 ? 8192 : 16384;
+            const double f1 = cal::x1, f2 = cal::x2;
+            lin[c].design (taps, [f1] (double f) { return 1.0 / (1.0 + std::pow (f / f1, 4.0)); },
+                                 [f2] (double f) { const double q = std::pow (f / f2, 4.0); return q / (1.0 + q); }, sr, tune::fracDelay);
+            ss1[c].prepare (sr, cal::x1); ss2[c].prepare (sr, cal::x2);
+            for (auto& q : bsat[c]) q.prepare (sr);
             delay[c].assign ((size_t) look + 1, 0.0);
         }
-        sideSplit.prepare (sr, tune::monoBelowHz); midAp.prepare (sr, tune::monoBelowHz);
-        sideHp.highpass (sr, 250.0, 0.7071067811865476);
+        dly = lin[0].latency() + 8;      // + 8 del detector de pico real
+        for (int c = 0; c < 2; ++c) std::fill (std::begin (hist[c]), std::end (hist[c]), 0.0);
+        hpos = 0;
+        for (int fi = 0; fi < 3; ++fi)
+        {
+            const double fr = 0.25 * (fi + 1);
+            double sum = 0;
+            for (int k = 0; k < 16; ++k)
+            {
+                const double t = (double) (k - 7) - fr, w = 0.5 + 0.5 * std::cos (kPi * t / 8.5);
+                tpH[fi][k] = (std::abs (t) < 1e-9 ? 1.0 : std::sin (kPi * t) / (kPi * t)) * w; sum += tpH[fi][k];
+            }
+            for (int k = 0; k < 16; ++k) tpH[fi][k] /= sum;
+        }
+        for (int c = 0; c < 2; ++c) { xd[c].assign ((size_t) dly + 1, 0.0); scd[c].assign ((size_t) dly + 1, 0.0); byp[c].assign ((size_t) (dly + look) + 1, 0.0); }
+        xpos = 0; bpos = 0;
+
         gq.assign ((size_t) look + 1, 1.0);
         dpos = 0; limG = 1; grAvg = 0;
         for (auto& e : env) e = 0;
+        for (auto& e : ms) e = 0;
         juceIgnore (maxBlock);
         set (cur, true);
     }
-    int latency() const { return look; }
+    int latency() const { return dly + look; }
 
     void set (const Settings& s, bool force = false)
     {
@@ -141,20 +279,19 @@ public:
         cur = s;
         if (eq) for (int c = 0; c < 2; ++c)
         {
-            eqL[c].shelf (sr, tune::lowHz, s.lowDb, false);
-            eqM[c].peak (sr, tune::midHz, tune::midQ, s.midDb);
-            eqH[c].shelf (sr, std::min (tune::highHz, sr * 0.45), s.highDb, true);
+            eqL[c].shelf (sr, cal::lowHz, s.lowDb, false, cal::shelfS);
+            eqM[c].peak (sr, cal::midHz, cal::midQ, s.midDb);
+            eqH[c].shelf (sr, std::min (cal::highHz, sr * 0.45), s.highDb, true, cal::shelfS);
         }
         if (col)
         {
-            const double m = s.masa;
-            for (int c = 0; c < 2; ++c)
-            {
-                colL[c].shelf (sr, tune::lowColorHz, tune::lowColorDb * m, false);
-                colH[c].shelf (sr, std::min (tune::highColorHz, sr * 0.45), tune::highColorDb * m, true);
-                colM[c].peak (sr, tune::mudHz, 0.9, tune::mudDb * m);
-                sat[c].set (tune::drive * m, tune::bias);
-            }
+            const double m = std::clamp (s.masa, 0.0, 2.0);
+            for (int c = 0; c < 2; ++c) for (int b = 0; b < 3; ++b) bsat[c][b].set (tune::satG[b] * std::pow (std::min (1.0, m), tune::satCurve));
+            satOn = m > 1e-4;
+            // tabla de MASA: entre dos de las medidas (0, 50, 100, 150, 200 %)
+            const double xi = m * 2.0; tIdx = std::min (3, (int) xi); tFrac = xi - tIdx;
+            for (int b = 0; b < 3; ++b)
+                wideG[b] = dbToLin (tune::wideDb[tIdx][b] + (tune::wideDb[tIdx + 1][b] - tune::wideDb[tIdx][b]) * tFrac);
         }
         for (int b = 0; b < 3; ++b)
         {
@@ -174,9 +311,10 @@ public:
         if (! cur.power)
         {
             // apagado: sale igual, con la misma latencia
-            for (int c = 0; c < 2; ++c) { delay[c][(size_t) dpos] = v[c]; }
-            dpos = (dpos + 1) % (look + 1);
-            for (int c = 0; c < 2; ++c) v[c] = delay[c][(size_t) dpos];
+            const int L = dly + look;
+            for (int c = 0; c < 2; ++c) byp[c][(size_t) bpos] = v[c];
+            bpos = (bpos + 1) % (L + 1);
+            for (int c = 0; c < 2; ++c) v[c] = byp[c][(size_t) bpos];
             return;
         }
         double x[2];
@@ -187,64 +325,77 @@ public:
             x[c] = eqH[c].process (eqM[c].process (eqL[c].process (x[c])));
         }
         const double m = cur.masa;
+        // division de fase lineal (siempre corre: la latencia no cambia con la MASA)
+        double band[2][3], det[2][3];
+        for (int c = 0; c < 2; ++c)
+        {
+            double lo, hi;
+            lin[c].process (x[c], lo, hi);
+            xd[c][(size_t) xpos] = x[c];
+            scd[c][(size_t) xpos] = sc != nullptr ? sc[c] : 0.0;
+        }
+        xpos = (xpos + 1) % (dly + 1);
+        for (int c = 0; c < 2; ++c) x[c] = lin[c].lastAll;      // la entrada con el mismo retraso que las bandas
         if (m > 1e-4)
         {
-            // dinamica de tres bandas
-            double band[2][3], det[2][3];
+            // tres bandas con su curva de ganancia medida
             for (int c = 0; c < 2; ++c)
             {
-                double lo, rest, mid, hi;
-                s1[c].process (x[c], lo, rest); s2[c].process (rest, mid, hi);
-                band[c][0] = apLow[c].process (lo); band[c][1] = mid; band[c][2] = hi;
+                band[c][0] = lin[c].lastLo; band[c][2] = lin[c].lastHi; band[c][1] = x[c] - band[c][0] - band[c][2];
                 if (cur.extSc && sc != nullptr)
                 {
                     double l2, r2, m2, h2;
-                    ss1[c].process (sc[c], l2, r2); ss2[c].process (r2, m2, h2);
+                    ss1[c].process (scd[c][(size_t) xpos], l2, r2); ss2[c].process (r2, m2, h2);
                     det[c][0] = l2; det[c][1] = m2; det[c][2] = h2;
                 }
                 else for (int b = 0; b < 3; ++b) det[c][b] = band[c][b];
             }
             for (int b = 0; b < 3; ++b)
             {
-                const double d = std::max (std::abs (det[0][b]), std::abs (det[1][b]));
-                const double q = d * d * 2.0;                                   // seno: da la amplitud al cuadrado
-                env[b] += (q - env[b]) * (q > env[b] ? aA[b] : aR[b]);
+                double d = std::max (std::abs (det[0][b]), std::abs (det[1][b]));
+                if (tune::rmsDet[b]) { d = 2.0 * d * d; ms[b] += (d - ms[b]) * (d > ms[b] ? aA[b] : aR[b]); env[b] = std::sqrt (ms[b]); }
+                else env[b] += (d - env[b]) * (d > env[b] ? aA[b] : aR[b]);
                 bandSq[b] += band[0][b] * band[0][b] + band[1][b] * band[1][b];
-                double gr = 0;
-                if (cur.dyn)
-                {
-                    const double lv = 10.0 * std::log10 (std::max (env[b], 1e-24)), o = lv - tune::th[b], w = tune::knee[b], h = w * 0.5, sl = 1.0 - 1.0 / tune::ratio[b];
-                    gr = o <= -h ? 0.0 : (o < h ? sl * (o + h) * (o + h) / (2 * w) : sl * o);
-                    gr *= std::min (m, 2.0);
-                }
-                grNow[b] = std::max (grNow[b], gr);
-                const double gl = dbToLin (-gr);
+                const double u = cur.dyn ? linToDb (env[b]) : -200.0;
+                const double g0 = tab (cal::gain[tIdx][b], u), g1 = tab (cal::gain[tIdx + 1][b], u);
+                const double gdb = g0 + (g1 - g0) * tFrac;
+                const double flat = tab (cal::gain[tIdx][b], -200.0) + (tab (cal::gain[tIdx + 1][b], -200.0) - tab (cal::gain[tIdx][b], -200.0)) * tFrac;
+                grNow[b] = std::max (grNow[b], flat - gdb);                       // cuanto frena respecto de lo bajito
+                const double gl = dbToLin (gdb);
                 band[0][b] *= gl; band[1][b] *= gl;
+                // lados de cada banda un poco mas abiertos (sigue siendo de fase lineal)
+                {
+                    const double M = 0.5 * (band[0][b] + band[1][b]), S = 0.5 * (band[0][b] - band[1][b]) * wideG[b];
+                    band[0][b] = M + S; band[1][b] = M - S;
+                }
+                // saturacion suave de cada banda por separado (menos intermodulacion que saturar todo junto)
+                if (satOn) { band[0][b] = bsat[0][b].process (band[0][b]); band[1][b] = bsat[1][b].process (band[1][b]); }
             }
-            for (int c = 0; c < 2; ++c)
-            {
-                double y = band[c][0] + band[c][1] + band[c][2];
-                y = colM[c].process (colH[c].process (colL[c].process (y)));
-                x[c] = sat[c].process (y);
-            }
-            // ancho: lados de medios y agudos un poco mas abiertos, graves en mono
-            // (el centro pasa por el mismo pasa-todo que los lados: la imagen no se mueve)
-            const double M = midAp.process (0.5 * (x[0] + x[1]));
-            double sLo, sHi; sideSplit.process (0.5 * (x[0] - x[1]), sLo, sHi);
-            const double S2 = (1.0 - std::min (1.0, 0.5 * m)) * sLo + sHi + tune::sideHi * m * sideHp.process (sHi);
-            x[0] = M + S2; x[1] = M - S2;
+            for (int c = 0; c < 2; ++c) x[c] = band[c][0] + band[c][1] + band[c][2];
         }
         else for (int b = 0; b < 3; ++b) grNow[b] = std::max (grNow[b], 0.0);
 
         // limitador con anticipacion (la senal se retrasa 'look' muestras; la ganancia ya llega preparada)
+        // el detector mira el pico real entre muestras (4x interpolado), por eso todo va 8 muestras atrasado
         double need = 1.0;
         for (int c = 0; c < 2; ++c)
         {
             x[c] *= cur.limiter ? limInG : 1.0;
-            const double a = std::abs (x[c]);
+            hist[c][(size_t) hpos] = x[c];
+            const int ci = (hpos + 16 - 8) & 15;
+            const double s0 = hist[c][(size_t) ci];
+            double a = std::abs (s0);
+            if (tune::truePeak && cur.limiter)
+                for (int fi = 0; fi < 3; ++fi)
+                {
+                    double v = 0;
+                    for (int k = 0; k < 16; ++k) v += hist[c][(size_t) ((ci - 7 + k + 32) & 15)] * tpH[fi][k];
+                    a = std::max (a, std::abs (v));
+                }
             if (cur.limiter && a * outG > ceil) need = std::min (need, ceil / (a * outG));
-            delay[c][(size_t) dpos] = x[c];
+            delay[c][(size_t) dpos] = s0;
         }
+        hpos = (hpos + 1) & 15;
         gq[(size_t) dpos] = need;
         dpos = (dpos + 1) % (look + 1);
         double target = 1.0;
@@ -292,12 +443,16 @@ private:
     static void juceIgnore (int) {}
     double sr = 48000;
     Settings cur;
-    Bq eqL[2], eqM[2], eqH[2], colL[2], colH[2], colM[2];
-    LR4 s1[2], s2[2], ss1[2], ss2[2];
-    AP4 apLow[2];
-    Sat sat[2];
-    LR4 sideSplit; AP4 midAp; Bq sideHp;
-    double env[3] {}, aA[3] {}, aR[3] {};
+    Bq eqL[2], eqM[2], eqH[2];
+    double wideG[3] { 1, 1, 1 };
+    int tIdx = 2; double tFrac = 0; bool satOn = true;
+    LR4 ss1[2], ss2[2];
+    LinPhase2 lin[2];
+    std::vector<double> xd[2], scd[2], byp[2];
+    int dly = 0, xpos = 0, bpos = 0, hpos = 0;
+    double hist[2][16] {}, tpH[3][16] {};
+    Sat bsat[2][3];
+    double env[3] {}, ms[3] {}, aA[3] {}, aR[3] {};
     std::vector<double> delay[2], gq;
     int look = 72, dpos = 0;
     double limG = 1, grAvg = 0, attL = 0.1, relF = 0.001, relS = 0.0001, avgK = 0.0001;

@@ -222,9 +222,9 @@ public:
         const char* tips[] {
             "Entrada: sube o baja lo que entra. Busca que la barra ancha (RMS) quede en la zona verde.",
             "Aire: agudos arriba de 10 kHz (brillo). La barrita de al lado dice si tus agudos est\xc3\xa1n en la zona gu\xc3\xad" "a.",
-            "Cuerpo: los medios alrededor de 1 kHz.",
-            "Graves: los graves debajo de 80 Hz (808 y bombo).",
-            "L\xc3\xadmite (empuje): cu\xc3\xa1nto se empuja contra el limitador. M\xc3\xa1s = m\xc3\xa1s fuerte y m\xc3\xa1s aplastado. El pico nunca pasa de -0.1 dBFS.",
+            "Cuerpo: los medios alrededor de 637 Hz (curva ancha).",
+            "Graves: los graves debajo de 180 Hz (808 y bombo).",
+            "L\xc3\xadmite (empuje): cu\xc3\xa1nto se empuja contra el limitador (viene en +4.9 dB). M\xc3\xa1s = m\xc3\xa1s fuerte y m\xc3\xa1s aplastado. El pico real nunca pasa de -0.1 dBFS.",
             "Salida: volumen final." };
         for (size_t i = 0; i < knobs.size(); ++i)
         {
@@ -244,7 +244,7 @@ public:
         masa.get = [this] { return param ("masa"); };
         masa.set = [this] (float v) { if (auto* q = proc.apvts.getParameter ("masa")) q->setValueNotifyingHost (q->convertTo0to1 (v)); repaint(); };
         masa.gesture = [this] (bool b) { if (auto* q = proc.apvts.getParameter ("masa")) { if (b) q->beginChangeGesture(); else q->endChangeGesture(); } };
-        masa.setTooltip (U ("MASA (0 a 200 %): cu\xc3\xa1nto car\xc3\xa1" "cter le da a la mezcla: din\xc3\xa1mica de tres bandas, saturaci\xc3\xb3n suave, color en graves y agudos y est\xc3\xa9reo m\xc3\xa1s abierto con los graves en mono. Arrastra el agujero negro arriba o abajo (Shift = fino). Doble clic = 100 %."));
+        masa.setTooltip (U ("MASA (0 a 200 %): cu\xc3\xa1nto car\xc3\xa1" "cter le da a la mezcla: tres bandas que suben lo bajito y frenan lo fuerte, saturaci\xc3\xb3n suave y lados m\xc3\xa1s abiertos en los agudos. Arrastra el agujero negro arriba o abajo (Shift = fino). Doble clic = 100 %."));
         dyn.onClick = [this] { toggle ("dyn"); };
         dyn.setTooltip (U ("Din\xc3\xa1mica de tres bandas: encendida o apagada (la saturaci\xc3\xb3n, el color y el ancho siguen)."));
         sc.onClick = [this] { toggle ("sc"); };
