@@ -1091,14 +1091,20 @@ Procesador de AnalogHM para el **bus de mezcla y el máster**, con el agujero ne
 
 Cadena:
 
-1. **ENTRADA** (-12 a +12 dB) con medidor de pico y RMS y una zona verde de guía (RMS entre -16 y -10 dBFS).
-2. **EQ de tres perillas**: GRAVES (estante en 80 Hz), CUERPO (campana en 1 kHz) y AIRE (estante en 10 kHz), ±6 dB. Junto a cada perilla, una barrita dice si esa parte de tu mezcla está en la zona guía.
-3. **MASA** (0 a 200 %, el centro es 100 %): dinámica de tres bandas (cortes en 150 Hz y 3 kHz, con medidores por banda), saturación suave con anti-aliasing, color de graves y agudos y estéreo más abierto en medios y agudos con los graves en mono. Con 0 % esta parte no hace nada. **DINÁMICA** se puede apagar y el **SIDECHAIN** puede ser INT o EXT.
-4. **LÍMITE**: limitador con anticipación de 1.5 ms y liberación que se adapta; el empuje va de 0 a +12 dB y el pico nunca pasa de -0.1 dBFS. Se puede apagar.
+1. **ENTRADA** (-12 a +12 dB) con medidor de pico y RMS y una zona verde de guía.
+2. **EQ de tres perillas** (±6 dB): GRAVES (estante en 180 Hz), CUERPO (campana ancha en 637 Hz) y AIRE (estante en 10 kHz). Junto a cada perilla, una barrita dice si esa parte de tu mezcla está en la zona guía.
+3. **MASA** (0 a 200 %, viene en 100 %): tres bandas de **fase lineal** (cortes en 163 Hz y 2.4 kHz) con su curva de ganancia según el nivel (suben lo bajito y frenan lo fuerte), saturación suave de armónicos impares en cada banda y lados más abiertos en los agudos. Con 0 % esta parte no hace nada. **DINÁMICA** se puede apagar (queda solo el color) y el **SIDECHAIN** puede ser INT o EXT.
+4. **LÍMITE**: empuje hacia el limitador (viene en +4.9 dB) con detector de pico real entre muestras; el pico nunca pasa de -0.1 dBFS. Se puede apagar.
 5. **SALIDA** (-12 a +12 dB) con su medidor, y **ENCENDIDO** (apagado deja pasar el original con la misma latencia).
 
-Latencia fija de 1.5 ms (se informa al DAW). Trae 8 presets (bus reggaetón, trap con 808, dembow fuerte, máster suave y otros).
+Latencia fija de unos 48 ms por las bandas de fase lineal (se informa al DAW, que la compensa). Trae 8 presets (bus reggaetón, trap con 808, dembow fuerte, máster suave y otros).
 
-Esta primera versión tiene valores de diseño propios. Está preparada para igualarse con mediciones de una referencia de software que eligió el usuario: archivo de prueba de 107 s (escaleras de nivel en 60 Hz, 400 Hz, 2 kHz, 6 kHz y 12 kHz, barridos a -40, -20 y -8 dBFS, ráfagas en tres bandas, ruido rosa, pruebas de estéreo, batería, voz y una mezcla completa) y 16 ajustes.
+**Calibración (medida).** Se exportó un archivo de prueba de 107 s (escaleras de nivel en 60 Hz, 400 Hz, 2 kHz, 6 kHz y 12 kHz, barridos a -40, -20 y -8 dBFS, ráfagas en tres bandas, ruido rosa, pruebas de estéreo, batería, voz y una mezcla completa) por una referencia de software que eligió el usuario, en 16 ajustes (cinco cantidades, el botón de la cantidad, el limitador, la entrada y el EQ al máximo y al mínimo). Con eso se midieron los filtros del EQ, los cortes y la fase de las bandas, la curva de cada banda en cada cantidad, los tiempos, la saturación, el ancho de los lados y el limitador. Las curvas quedaron en `TopSingularidad/Source/SingCal.h`.
 
-Qué se comprobó (`tests/TopSingularidadTest.cpp`): con MASA 0 y sin limitador sale idéntico; latencia de 1.5 ms; EQ ±6 dB; el limitador no pasa de -0.1 dBFS con +12 dB de empuje; la dinámica trabaja con música fuerte y no cambia lo bajito; más MASA = más armónicos; estéreo (lados abiertos y graves en mono); ENCENDIDO; sidechain externo; 44.1/96 kHz, mono y estéreo; guardar y cargar; presets; ventana de cualquier tamaño. Compilación propia en Actions: flujo **Top Singularidad**, artefactos **TopSingularidad-Windows** y **TopSingularidad-macOS**.
+| Comparación con la referencia (15 exportaciones) | Antes | Ahora |
+|---|---|---|
+| Error medio de las curvas de nivel | 6.77 dB | 0.17 dB |
+| Diferencia de forma de onda (voz, batería, mezcla, ruido, barrido, ráfaga, estéreo) | -3.4 dB | -29.6 dB |
+| Diferencia de volumen | 6.92 dB | 0.12 dB |
+
+Qué se comprobó (`tests/TopSingularidadTest.cpp`): con MASA 0 y sin limitador queda plano y la latencia coincide; EQ ±6 dB en sus frecuencias medidas; el limitador no pasa de -0.1 dBFS con +12 dB de empuje; la MASA da las mismas ganancias que la referencia en 400 Hz (8.5 / 7.4 / 5.1 dB al 100 %); armónicos impares como la referencia; lados de los agudos +3.2 dB; ENCENDIDO; sidechain externo; 44.1/96 kHz, mono y estéreo; guardar y cargar; presets; ventana de cualquier tamaño. Compilación propia en Actions: flujo **Top Singularidad**, artefactos **TopSingularidad-Windows** y **TopSingularidad-macOS**.
