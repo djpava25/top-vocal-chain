@@ -400,6 +400,25 @@ int main (int argc, char** argv)
         report ("    REDUCCION 100 % quita 3 dB o mas que 50 %", full > a + 3.0, juce::String (a, 1) + " -> " + juce::String (full, 1) + " dB");
         report ("    el aire 5-12 kHz del rosa casi no se toca (menos de 2 dB)", air < 2.0, juce::String (air, 1) + " dB menos");
     }
+    // 20. grabacion limpia (voz muy por encima del ruido): en modo RUIDO las pausas se limpian mas a fondo, tambien 1.5-4 kHz
+    {
+        auto pauseCut = [&] (double voiceDb, double& mid)
+        {
+            std::vector<std::pair<double, double>> plan;
+            for (int k = 0; k < 6; ++k) { plan.push_back ({ 1.6, voiceDb }); plan.push_back ({ 0.9, PAUSE }); }
+            auto x = phrases (plan, -62);
+            TopCosmosProcessor p; setP (p, "level_on", 0); setP (p, "reduce", 50); setP (p, "cmode", 0); setP (p, "ambience", 0);
+            Run r (p); r.go (x); const size_t L = (size_t) r.lat();
+            const double t0 = 5 * 2.5 + 1.6 + 0.3, t1 = t0 + 0.5;   // ultima pausa
+            mid = bandDb (x, 0, t0, t1, 300, 1000) - bandDb (r.L, L, t0, t1, 300, 1000);
+            return bandDb (x, 0, t0, t1, 1500, 4000) - bandDb (r.L, L, t0, t1, 1500, 4000);
+        };
+        double mClean = 0, mNoisy = 0;
+        const double hClean = pauseCut (-8, mClean), hNoisy = pauseCut (-30, mNoisy);
+        report ("20. grabacion limpia (voz -8, ruido -62): la pausa en 1.5-4 kHz se limpia 3 dB mas que con voz baja (-30)", hClean >= hNoisy + 3.0,
+                "limpia " + juce::String (hClean, 1) + " / voz baja " + juce::String (hNoisy, 1) + " dB menos");
+        report ("    y los medios 300 Hz-1 kHz tambien se limpian igual o mas", mClean >= mNoisy - 0.5, juce::String (mClean, 1) + " / " + juce::String (mNoisy, 1) + " dB menos");
+    }
     // 18. la ventana se agranda y se achica (40-250 %) y recuerda el tamano
     {
         TopCosmosProcessor p;

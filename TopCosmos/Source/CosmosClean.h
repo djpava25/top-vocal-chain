@@ -37,6 +37,10 @@ struct Tuning
     // techo relativo a la voz: si la voz esta muy por encima del ruido (grabacion con buena distancia voz/ruido),
     // un piso mas alto tambien es ruido. Sube el techo liftPerDb por cada dB de distancia por encima de liftStart.
     float liftStart=35.f, liftPerDb=0.f, liftMax=14.f, voiceFallDbPerSecond=1.f;
+    float liftHigh=0.f;                         // con el techo subido al maximo, cuanto se abren tambien los agudos (0 = nada, 1 = igual que los medios)
+    // modo RUIDO con la voz muy por encima del ruido (grabacion limpia): las pausas se limpian mas a fondo y tambien los agudos
+    float ctxWindowSeconds=4.f, ctxGlideSeconds=.25f;                 // nivel de las pausas: lo mas bajo de los ultimos segundos
+    float ctxStart=36.f, ctxRange=4.f, ctxHighCorner=3000.f, ctxHighOrder=2.f, ctxHigh=0.f, ctxDepth=0.f, ctxNear=0.f;
 };
 
 class Cleaner
@@ -58,7 +62,7 @@ public:
         shortPower.assign(size_t(bins),0); floor.assign(size_t(bins),0); previousGain.assign(size_t(bins),1);
         power.assign(size_t(bins),0); decision.assign(size_t(bins),0); recent.assign(size_t(bins),0); immediate.assign(size_t(bins),0); mask.assign(size_t(bins),1);
         ceilingNoise.assign(size_t(bins),0); ceilingRoom.assign(size_t(bins),0);
-        lowNoise.assign(size_t(bins),0); lowRoom.assign(size_t(bins),0); highWeight.assign(size_t(bins),0);
+        lowNoise.assign(size_t(bins),0); lowRoom.assign(size_t(bins),0); highWeight.assign(size_t(bins),0); highWeightCtx.assign(size_t(bins),0);
         window.resize(size_t(size)); roots.resize(size_t(size/2)); reorder.resize(size_t(size));
         for(int i=0;i<size;++i)
         {
@@ -76,7 +80,8 @@ public:
         smoothPower=coefficient(.032); decide=coefficient(tune.decisionSeconds); noiseFall=coefficient(.075); acquire=coefficient(.03);
         gainOpen=coefficient(tune.openSeconds); gainClose=coefficient(tune.closeSeconds);
         activityDecay=float(std::exp(-hop/(sampleRate*tune.activitySeconds)));
-        voiceDb=-200.f; lift=0.f; voiceFall=float(tune.voiceFallDbPerSecond*double(hop)/sampleRate); liftGlide=coefficient(1.0);
+        voiceDb=-200.f; lift=0.f; ctx=0.f; pauseDb=200.f; ctxGlide=coefficient(tune.ctxGlideSeconds); pauseBuckets.fill(200.f); pauseBucket=0; pauseAge=0;
+        pauseFrames=std::max(1,int(tune.ctxWindowSeconds/float(pauseBuckets.size())*sampleRate/hop)); voiceFall=float(tune.voiceFallDbPerSecond*double(hop)/sampleRate); liftGlide=coefficient(1.0);
         riseSlow=float(tune.riseDbPerSecond*double(hop)/sampleRate); riseFast=float(tune.riseFastDbPerSecond*double(hop)/sampleRate);
         recoverStep=float(std::pow(10.,tune.recoverDbPerSecond*double(hop)/sampleRate/10.)); memoryDrop=float(std::pow(10.,-tune.memoryDropDbPerSecond*double(hop)/sampleRate/10.));
         acquireFrames=int(tune.acquireSeconds*sampleRate/hop); quickFrames=int(.6*sampleRate/hop); quickBucket=std::max(1,int(.05*sampleRate/hop));
@@ -94,6 +99,7 @@ public:
             lowNoise[size_t(k)]=float(1/(1+std::pow(tune.lowCorner/f,2)));
             lowRoom[size_t(k)]=float(1/(1+std::pow(tune.roomLowCorner/f,1.5)));
             highWeight[size_t(k)]=float(1/(1+std::pow(f/tune.highCorner,double(tune.highOrder))));
+            highWeightCtx[size_t(k)]=float(1/(1+std::pow(f/tune.ctxHighCorner,double(tune.ctxHighOrder))));
         }
         for(int j=0;j<displayBands;++j)
             visualBins[size_t(j)]=std::clamp(int(std::round(45*std::pow(std::min(19000.,sr*.47)/45.,double(j)/(displayBands-1))*size/sr)),1,bins-1);
@@ -121,12 +127,13 @@ private:
     long long activeFrames=0,wakeFrames=1<<20,silentRun=0;
     unsigned long long sample=0,frame=0;
     float smoothPower=0,decide=0,noiseFall=0,acquire=0,gainOpen=0,gainClose=0,activityDecay=0,riseSlow=0,riseFast=0,recoverStep=1,memoryDrop=1,activity=0;
-    float voiceDb=-200.f,lift=0.f,voiceFall=0.f,liftGlide=0.f;
+    float voiceDb=-200.f,lift=0.f,voiceFall=0.f,liftGlide=0.f,ctx=0.f,pauseDb=200.f;
+    float ctxGlide=0.f; std::array<float,8> pauseBuckets{}; int pauseBucket=0,pauseAge=0,pauseFrames=1;
     float levelOffset=0,silence=0,lowest=0,unknown=0;
     std::array<std::vector<float>,2> audio,ola;
     std::array<std::vector<Complex>,2> fft;
     std::array<std::vector<float>,10> buckets;
-    std::vector<float> window,shortPower,decision,floor,recent,previousGain,power,immediate,mask,ceilingNoise,ceilingRoom,lowNoise,lowRoom,highWeight;
+    std::vector<float> window,shortPower,decision,floor,recent,previousGain,power,immediate,mask,ceilingNoise,ceilingRoom,lowNoise,lowRoom,highWeight,highWeightCtx;
     std::vector<Complex> roots;
     std::vector<int> reorder;
     std::array<int,displayBands> visualBins{};
@@ -241,9 +248,17 @@ private:
             const float gap=voiceDb-10.f*std::log10(noise+1.e-30f);
             const float want=std::clamp((gap-tune.liftStart)*tune.liftPerDb,0.f,tune.liftMax);
             lift+=(want-lift)*liftGlide;
+            // distancia voz / pausas reales (lo mas bajo reciente, medido directo): asi un ruido que aparece de golpe no cuenta como grabacion limpia
+            const float frameDb=10.f*std::log10(foreground+1.e-30f);
+            auto& pb=pauseBuckets[size_t(pauseBucket)]; pb=std::min(pb,frameDb);
+            pauseDb=*std::min_element(pauseBuckets.begin(),pauseBuckets.end());
+            if(++pauseAge>=pauseFrames){pauseAge=0;pauseBucket=(pauseBucket+1)%int(pauseBuckets.size());pauseBuckets[size_t(pauseBucket)]=200.f;}
+            const float wantCtx=s.room?0.f:std::clamp((voiceDb-pauseDb-tune.ctxStart)/std::max(tune.ctxRange,.1f),0.f,1.f);
+            ctx+=(wantCtx-ctx)*ctxGlide;
         }
         const float depthMax=s.room?tune.depthRoom*std::pow(strength,tune.expRoom):tune.depthNoise*std::pow(strength,tune.expNoise);
-        const float space=(1-tune.ambienceGlobal*air)*(1-(tune.nearVoice+tune.ambienceNear*std::sqrt(air))*activity);
+        const float space=(1-tune.ambienceGlobal*air)*(1-(tune.nearVoice*(1-tune.ctxNear*ctx)+tune.ambienceNear*std::sqrt(air))*activity);
+        const float ctxDeep=1+tune.ctxDepth*ctx, ctxHi=tune.ctxHigh*ctx;
         const auto& ceiling=s.room?ceilingRoom:ceilingNoise;
         const auto& low=s.room?lowRoom:lowNoise;
         for(int k=0;k<bins;++k)
@@ -251,7 +266,9 @@ private:
             const auto i=size_t(k);
             const float level=10.f*std::log10(floor[i]+1.e-30f)+levelOffset;
             const float allow=1.f/(1.f+std::exp((level-ceiling[i]-lift)/tune.ceilingSoft))/(1.f+std::exp((tune.quietest-level)/tune.quietSoft));
-            const float depth=depthMax*low[i]*highWeight[i]*allow*space;
+            float hw=highWeight[i]+(1.f-highWeight[i])*tune.liftHigh*(tune.liftMax>0?lift/tune.liftMax:0.f);
+            hw+=(std::max(hw,highWeightCtx[i])-hw)*ctxHi;
+            const float depth=depthMax*ctxDeep*low[i]*hw*allow*space;
             const float spread=(power[size_t(std::max(0,k-2))]+2*power[size_t(std::max(0,k-1))]+3*power[i]
                                +2*power[size_t(std::min(bins-1,k+1))]+power[size_t(std::min(bins-1,k+2))])*(1.f/9.f);
             auto& smooth=decision[i]; smooth=silent?smooth:(activeFrames==1?spread:smooth+decide*(spread-smooth));

@@ -58,14 +58,19 @@ TopCosmosProcessor::TopCosmosProcessor()
 {
     // Calibracion de la LIMPIEZA con renders del procesador de referencia que eligio el usuario (REDUCCION 25/50/75/100 %,
     // AMBIENTE 0/50/100 %, RUIDO y SALA, sobre ruido rosa a -70/-60/-50/-40, voz con ventilador, voz en sala, nota larga,
-    // rafagas y la voz grabada del usuario). Error medio por tercio de octava: 7.1 dB con el ajuste anterior, 2.5 dB con este.
+    // rafagas y la voz grabada del usuario). Error medio por tercio de octava: 7.1 dB con el ajuste anterior, 2.65 dB con este.
     auto& t = cleaner.tune;
     t.ceiling1k = -79.58f;  t.slopeLow = 5.01f;   t.slopeHigh = 2.17f;
-    t.highCorner = 996.0f;  t.highOrder = 3.75f;  t.lowCorner = 53.1f;  t.roomLowCorner = 47.9f;
+    t.highCorner = 965.0f;  t.highOrder = 3.75f;  t.lowCorner = 53.1f;  t.roomLowCorner = 47.9f;
     t.depthNoise = 40.5f;   t.expNoise = 1.53f;   t.depthRoom = 44.6f;  t.expRoom = 0.772f;
     t.kneeLow = 1.29f;      t.kneeHigh = 19.74f;  t.roomHighDrop = -1.46f;
-    // con una voz muy por encima del ruido (mas de 35 dB), un piso mas alto tambien se trata como ruido (asi se acerca mas en la voz real del usuario)
-    t.liftStart = 35.0f;    t.liftPerDb = 1.0f;
+    t.nearVoice = 0.562f;   t.activitySeconds = 0.487f;
+    // con una voz muy por encima del ruido, un piso mas alto tambien se trata como ruido
+    t.liftStart = 30.2f;    t.liftPerDb = 1.45f;  t.liftMax = 19.5f;   t.liftHigh = 0.009f;
+    // modo RUIDO en una grabacion limpia (voz 43 dB o mas sobre las pausas): las pausas se limpian mas a fondo y tambien
+    // los agudos, como hace la referencia con la voz real del usuario
+    t.ctxStart = 43.4f;     t.ctxRange = 4.0f;    t.ctxDepth = 0.157f; t.ctxHigh = 1.0f;
+    t.ctxHighCorner = 2853.0f; t.ctxHighOrder = 3.05f; t.ctxWindowSeconds = 0.853f; t.ctxGlideSeconds = 0.069f;
 }
 
 bool TopCosmosProcessor::isBusesLayoutSupported (const BusesLayout& l) const
