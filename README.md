@@ -1101,19 +1101,23 @@ Limpieza de ruido de piso, nivelador y herramientas de voz en un solo plugin (VS
   | Render de referencia | Ajuste anterior | Calibrado |
   |---|---|---|
   | RUIDO, REDUCCIÓN 25 % | 2.62 dB | 0.93 dB |
-  | RUIDO, REDUCCIÓN 50 % | 5.45 dB | 2.09 dB |
-  | RUIDO, REDUCCIÓN 75 % | 8.42 dB | 3.23 dB |
-  | RUIDO, REDUCCIÓN 100 % | 11.46 dB | 4.32 dB |
-  | RUIDO 50 %, AMBIENTE 50 % | 4.79 dB | 1.85 dB |
-  | RUIDO 50 %, AMBIENTE 100 % | 4.36 dB | 1.73 dB |
-  | SALA, REDUCCIÓN 50 % | 7.73 dB | 2.45 dB |
-  | SALA, REDUCCIÓN 100 % | 12.85 dB | 4.15 dB |
-  | SALA 50 %, AMBIENTE 100 % | 6.19 dB | 2.24 dB |
-  | **Media** | **7.10 dB** | **2.55 dB** |
-  | Voz real del usuario, RUIDO 50 % | 1.73 dB | 1.39 dB |
-  | Voz real del usuario, SALA 50 % | 2.63 dB | 1.11 dB |
+  | RUIDO, REDUCCIÓN 50 % | 5.45 dB | 2.16 dB |
+  | RUIDO, REDUCCIÓN 75 % | 8.42 dB | 3.41 dB |
+  | RUIDO, REDUCCIÓN 100 % | 11.46 dB | 4.62 dB |
+  | RUIDO 50 %, AMBIENTE 50 % | 4.79 dB | 1.91 dB |
+  | RUIDO 50 %, AMBIENTE 100 % | 4.36 dB | 1.82 dB |
+  | SALA, REDUCCIÓN 50 % | 7.73 dB | 2.51 dB |
+  | SALA, REDUCCIÓN 100 % | 12.85 dB | 4.16 dB |
+  | SALA 50 %, AMBIENTE 100 % | 6.19 dB | 2.32 dB |
+  | **Media** | **7.10 dB** | **2.65 dB** |
+  | Voz real del usuario, RUIDO 50 % | 1.73 dB | 1.12 dB |
+  | Voz real del usuario, RUIDO 50 %, solo las pausas | 2.83 dB | 2.55 dB |
+  | Voz real del usuario, SALA 50 % | 2.63 dB | 1.01 dB |
+  | Voz real del usuario, SALA 50 %, solo las pausas | 5.03 dB | 1.85 dB |
 
-  Lo que queda distinto: en las pausas de la voz real, en modo RUIDO, la referencia todavía quita unos 3 dB más.
+  **Grabación limpia:** cuando la voz está muy por encima del ruido (43 dB o más sobre las pausas), el modo RUIDO limpia las pausas más a fondo y también los agudos hasta unos 4 kHz, como hace la referencia con la voz real del usuario. Con ruido cerca de la voz sigue siendo suave.
+
+  Lo que queda distinto: en las pausas de la voz real, la referencia todavía quita unos 2-3 dB más entre 400 Hz y 8 kHz.
 - 11 presets (voz grabada en casa, cuarto sin tratar, reggaetón/trap, balada/bachata, coros, podcast, voz muy brillante y más).
 - Latencia fija de unos 41 ms, que el DAW compensa sola.
 
