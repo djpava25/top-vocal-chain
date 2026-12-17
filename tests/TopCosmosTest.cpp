@@ -104,6 +104,25 @@ static std::vector<float> phrases (const std::vector<std::pair<double, double>>&
     return v;
 }
 static const double PAUSE = std::nan ("");
+// ruido en una banda (para "s", respiraciones), nivel RMS en dBFS, sumado en [t0, t1)
+static void addBand (std::vector<float>& v, double t0, double t1, double f0, double f1, double db, int seed = 7)
+{
+    juce::Random r (seed); juce::IIRFilter a, a2, b, b2;
+    a.setCoefficients (juce::IIRCoefficients::makeHighPass (SR, f0)); a2.setCoefficients (juce::IIRCoefficients::makeHighPass (SR, f0));
+    b.setCoefficients (juce::IIRCoefficients::makeLowPass (SR, f1)); b2.setCoefficients (juce::IIRCoefficients::makeLowPass (SR, f1));
+    const size_t i0 = (size_t) (t0 * SR), i1 = std::min (v.size(), (size_t) (t1 * SR));
+    std::vector<float> n (i1 - i0);
+    for (size_t i = 0; i < n.size(); ++i) n[i] = b2.processSingleSampleRaw (b.processSingleSampleRaw (a2.processSingleSampleRaw (a.processSingleSampleRaw (r.nextFloat() * 2.0f - 1.0f))));
+    for (size_t i = 0; i < n.size(); ++i) { const double w = std::sin (3.14159265 * (double) i / (double) n.size()); n[i] = (float) (n[i] * std::sqrt (w)); }
+    scaleTo (n, 0, n.size(), db);
+    for (size_t i = 0; i < n.size(); ++i) v[i0 + i] += n[i];
+}
+// golpe de aire de una "p": medio ciclo grave (unos 55 Hz) que cae rapido
+static void addPop (std::vector<float>& v, double t0, double peak)
+{
+    const size_t i0 = (size_t) (t0 * SR), n = (size_t) (0.06 * SR);
+    for (size_t i = 0; i < n && i0 + i < v.size(); ++i) { const double t = (double) i / SR; v[i0 + i] += (float) (peak * std::sin (TWO_PI * 55.0 * t) * std::exp (-t / 0.018)); }
+}
 using Setup = std::function<void (TopCosmosProcessor&)>;
 
 int main (int argc, char** argv)
@@ -112,7 +131,8 @@ int main (int argc, char** argv)
     if (argc > 2 && juce::String (argv[1]) == "--snapshot")
     {
         TopCosmosProcessor p; p.setCurrentProgram (argc > 3 ? juce::String (argv[3]).getIntValue() : 1);
-        auto x = phrases ({ { 1.4, -30 }, { 0.4, PAUSE }, { 1.4, -12 }, { 0.4, PAUSE }, { 1.6, -26 }, { 0.5, PAUSE }, { 1.5, -14 }, { 0.6, PAUSE }, { 1.2, -28 }, { 0.3, PAUSE } }, -58);
+        auto x = phrases ({ { 1.4, -30 }, { 0.4, PAUSE }, { 1.4, -12 }, { 0.4, PAUSE }, { 1.6, -26 }, { 0.5, PAUSE }, { 1.5, -14 }, { 0.6, PAUSE }, { 1.2, -28 }, { 0.75, PAUSE } }, -58);
+        addBand (x, 9.02, 9.3, 700, 4000, -46); addPop (x, 9.36, 0.5); addBand (x, 9.46, 9.62, 5500, 11000, -18);
         Run r (p); r.go (x);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
         ed->setSize (TopCosmosEditor::W, TopCosmosEditor::H);
@@ -133,7 +153,7 @@ int main (int argc, char** argv)
         double err = 0; const int lat = r.lat();
         for (size_t i = (size_t) (0.5 * SR); i + (size_t) lat < r.L.size(); ++i) err = std::max (err, (double) std::abs (r.L[i + (size_t) lat] - x[i]));
         report ("1. limpieza y nivelador apagados: salida = entrada (con latencia)", err < 1e-4, "lat " + juce::String (lat) + " muestras, error " + juce::String (err, 7));
-        report ("   latencia = bloque de limpieza (1024) + 10 ms del nivelador", lat == 1024 + 480, juce::String (lat));
+        report ("   latencia = limpieza (1024) + 10 ms nivelador + 10 ms herramientas de voz", lat == 1024 + 480 + 480, juce::String (lat));
     }
     // 2. POWER apagado: igual a la entrada corrida
     {
@@ -153,8 +173,8 @@ int main (int argc, char** argv)
         const double mid = bandDb (x, 0, 8.2, 8.9, 150, 1000) - bandDb (r.L, L, 8.2, 8.9, 150, 1000);
         const double top = bandDb (x, 0, 8.2, 8.9, 5000, 12000) - bandDb (r.L, L, 8.2, 8.9, 5000, 12000);
         const double low = bandDb (x, 0, 8.2, 8.9, 50, 150) - bandDb (r.L, L, 8.2, 8.9, 50, 150);
-        report ("3. limpieza 70 %, ruido rosa -60: pausa 150 Hz-1 kHz baja 12 dB o mas", mid >= 12.0, juce::String (mid, 1) + " dB menos");
-        report ("   agudos 5-12 kHz (soplido) bajan 5 dB o mas", top >= 5.0, juce::String (top, 1) + " dB menos");
+        report ("3. limpieza 70 %, ruido rosa -60: pausa 150 Hz-1 kHz baja 9 dB o mas", mid >= 9.0, juce::String (mid, 1) + " dB menos");
+        report ("   agudos 5-12 kHz casi no se tocan (menos de 2 dB, deja el aire como la referencia)", top < 2.0, juce::String (top, 1) + " dB menos");
         report ("   graves 50-150 Hz (retumbe) bajan 6 dB o mas", low >= 6.0, juce::String (low, 1) + " dB menos");
         const double inV = rmsDb (x, 6.3, 7.7), outV = r.outDb (6.3, 7.7);
         report ("   la voz queda igual (menos de 1 dB de cambio)", std::abs (inV - outV) < 1.0, juce::String (outV - inV, 2) + " dB");
@@ -232,7 +252,7 @@ int main (int argc, char** argv)
         Run r (p); r.go (x);
         const double a = r.outDb (6.8, 7.8), b = r.outDb (3.8, 4.8), gap = bandDb (r.L, (size_t) r.lat(), 8.2, 8.9, 150, 1000) - bandDb (x, 0, 8.2, 8.9, 150, 1000);
         report ("10. limpieza + nivelador: frases parejas (menos de 4 dB)", std::abs (a - b) < 4.0, juce::String (a, 1) + " y " + juce::String (b, 1) + " dB");
-        report ("    y el ruido de la pausa queda 12 dB o mas por debajo (150 Hz-1 kHz)", gap <= -12.0, juce::String (gap, 1) + " dB");
+        report ("    y el ruido de la pausa queda 9 dB o mas por debajo (150 Hz-1 kHz)", gap <= -9.0, juce::String (gap, 1) + " dB");
     }
     // 10b. una frase fuerte despues de una suave no sale disparada al empezar
     {
@@ -286,6 +306,110 @@ int main (int argc, char** argv)
         TopCosmosProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
         ok = ok && q.getCurrentProgram() == 3 && std::abs (q.apvts.getRawParameterValue ("speed")->load() - 2.0f) < 0.01f;
         report ("13. presets cargan y el estado se guarda y se recupera", ok, juce::String (p.getNumPrograms()) + " presets");
+    }
+    // 14. PLOSIVAS: el golpe grave de la "p" baja y la vocal no cambia
+    {
+        auto x = phrases ({ { 1.0, -20 }, { 0.6, PAUSE }, { 1.2, -20 }, { 0.6, PAUSE } }, -70);
+        addPop (x, 1.35, 0.6); addPop (x, 2.95, 0.6);
+        auto cut = [&] (float pl, double& vowel)
+        {
+            TopCosmosProcessor p; setP (p, "clean_on", 0); setP (p, "level_on", 0); setP (p, "plosive", pl);
+            Run r (p); r.go (x); const size_t L = (size_t) r.lat();
+            vowel = r.outDb (2.0, 2.6) - rmsDb (x, 2.0, 2.6);
+            return bandDb (x, 0, 1.35, 1.41, 30, 150) - bandDb (r.L, L, 1.35, 1.41, 30, 150);
+        };
+        double v0 = 0, v1 = 0; const double off = cut (0, v0), on = cut (12, v1);
+        report ("14. PLOSIVAS 12 dB: el golpe grave (30-150 Hz) baja 6 dB o mas", on >= 6.0 && std::abs (off) < 0.3, "apagado " + juce::String (off, 1) + ", 12 dB -> " + juce::String (on, 1) + " dB menos");
+        report ("    la vocal queda igual (menos de 0.3 dB)", std::abs (v1) < 0.3, juce::String (v1, 2) + " dB");
+    }
+    // 14b. una voz grave (fundamental 95 Hz, con graves de proximidad) no se toma por golpe
+    {
+        std::vector<float> x; Voice vo;
+        for (int k = 0; k < 3; ++k)
+        {
+            const size_t a0 = x.size(), n = (size_t) (1.2 * SR);
+            for (size_t i = 0; i < n; ++i) x.push_back (vo.next ((int) (a0 + i), 95.0));
+            scaleTo (x, a0, a0 + n, -16);
+            const size_t fd = (size_t) (0.012 * SR);   // una voz real no arranca en cero segundos: 12 ms de entrada y salida
+            for (size_t i = 0; i < fd; ++i) { const float g = (float) (0.5 - 0.5 * std::cos (3.14159265 * (double) i / (double) fd)); x[a0 + i] *= g; x[a0 + n - 1 - i] *= g; }
+            for (size_t i = 0; i < (size_t) (0.4 * SR); ++i) x.push_back (0.0f);
+        }
+        juce::IIRFilter prox; prox.setCoefficients (juce::IIRCoefficients::makeLowShelf (SR, 200.0, 0.7, 4.0));   // +12 dB de graves
+        for (auto& v : x) v = prox.processSingleSampleRaw (v);
+        auto nz = pinkNoise (x.size(), -72); for (size_t i = 0; i < x.size(); ++i) x[i] += nz[i];
+        TopCosmosProcessor p; setP (p, "clean_on", 0); setP (p, "level_on", 0); setP (p, "plosive", 18);
+        Run r (p); r.go (x); const size_t L = (size_t) r.lat();
+        double worst = 0;
+        double wt = 0;
+        for (double t = 0.0; t < 4.6; t += 0.05) if (rmsDb (x, t, t + 0.05) > -40) { const double d = bandDb (x, 0, std::max (0.11, t), t + 0.05, 40, 160) - bandDb (r.L, L, std::max (0.11, t), t + 0.05, 40, 160); if (d > worst) { worst = d; wt = t; } }
+        if (std::getenv ("COS_DEBUG")) std::printf ("peor en %.2f s\n", wt);
+        report ("14b. voz grave (95 Hz) con proximidad: PLOSIVAS 18 no la toca (menos de 1 dB)", worst < 1.0, juce::String (worst, 2) + " dB lo peor");
+    }
+    // 15. SIBILANCIA: la "s" fuerte baja solo arriba de FRECUENCIA S; la vocal no cambia
+    {
+        auto x = phrases ({ { 1.0, -20 }, { 0.5, PAUSE }, { 1.0, -20 }, { 0.5, PAUSE } }, -70);
+        addBand (x, 1.1, 1.3, 5500, 11000, -20); addBand (x, 2.6, 2.8, 5500, 11000, -20, 9);
+        auto run = [&] (float ds, float hz, double& hi, double& mid, double& vowel)
+        {
+            TopCosmosProcessor p; setP (p, "clean_on", 0); setP (p, "level_on", 0); setP (p, "deess", ds); setP (p, "deessHz", hz);
+            Run r (p); r.go (x); const size_t L = (size_t) r.lat();
+            hi = bandDb (x, 0, 1.14, 1.26, 7000, 10000) - bandDb (r.L, L, 1.14, 1.26, 7000, 10000);
+            mid = bandDb (x, 0, 1.14, 1.26, 5500, 7000) - bandDb (r.L, L, 1.14, 1.26, 5500, 7000);
+            vowel = r.outDb (1.7, 2.3) - rmsDb (x, 1.7, 2.3);
+        };
+        double h0, m0, v0, h1, m1, v1, h2, m2, v2;
+        run (0, 6000, h0, m0, v0); run (8, 6000, h1, m1, v1); run (8, 9500, h2, m2, v2);
+        report ("15. SIBILANCIA 8 dB: la \"s\" (7-10 kHz) baja 5 dB o mas", h1 >= 5.0 && std::abs (h0) < 0.3, "apagado " + juce::String (h0, 1) + ", 8 dB -> " + juce::String (h1, 1) + " dB menos");
+        report ("    la vocal queda igual (menos de 0.3 dB)", std::abs (v1) < 0.3, juce::String (v1, 2) + " dB");
+        report ("    FRECUENCIA S 9.5 kHz deja mas la parte de 5.5-7 kHz que 6 kHz", m1 > m2 + 1.5, "6 kHz " + juce::String (m1, 1) + " / 9.5 kHz " + juce::String (m2, 1) + " dB menos");
+    }
+    // 16. RESPIRACIONES: la respiracion entre frases baja; la frase siguiente no
+    {
+        auto x = phrases ({ { 1.2, -18 }, { 0.5, PAUSE }, { 1.2, -18 }, { 0.5, PAUSE }, { 1.2, -18 } }, -72);
+        addBand (x, 1.28, 1.62, 700, 4000, -44); addBand (x, 2.98, 3.32, 700, 4000, -44, 11);
+        auto run = [&] (float b, double& vowel)
+        {
+            TopCosmosProcessor p; setP (p, "clean_on", 0); setP (p, "level_on", 0); setP (p, "breath", b);
+            Run r (p); r.go (x);
+            vowel = r.outDb (3.55, 4.3) - rmsDb (x, 3.55, 4.3);
+            return rmsDb (x, 3.08, 3.24) - r.outDb (3.08, 3.24);
+        };
+        double v0, v1; const double off = run (0, v0), on = run (12, v1);
+        report ("16. RESPIRACIONES 12 dB: la respiracion baja 9 dB o mas", on >= 9.0 && std::abs (off) < 0.3, "apagado " + juce::String (off, 1) + ", 12 dB -> " + juce::String (on, 1) + " dB menos");
+        report ("    la frase que sigue queda igual (menos de 0.5 dB)", std::abs (v1) < 0.5, juce::String (v1, 2) + " dB");
+    }
+    // 17. con las tres herramientas fuertes, una voz normal (sin s, golpes ni respiraciones) no cambia
+    {
+        auto x = phrases ({ { 2.0, -20 }, { 0.6, PAUSE }, { 2.0, -14 }, { 0.6, PAUSE } }, -70);
+        TopCosmosProcessor p; setP (p, "clean_on", 0); setP (p, "level_on", 0); setP (p, "plosive", 18); setP (p, "deess", 12); setP (p, "breath", 24);
+        Run r (p); r.go (x);
+        const double a = r.outDb (0.3, 1.9) - rmsDb (x, 0.3, 1.9), b = r.outDb (2.9, 4.5) - rmsDb (x, 2.9, 4.5);
+        report ("17. herramientas al maximo: la voz limpia no cambia (menos de 0.3 dB)", std::abs (a) < 0.3 && std::abs (b) < 0.3, juce::String (a, 2) + " / " + juce::String (b, 2) + " dB");
+    }
+    // 19. calibracion: el caracter que midio el procesador de referencia con ruido rosa solo (150 Hz-1 kHz)
+    {
+        auto cut = [&] (double noiseDb, float red, int mode, double f0 = 150, double f1 = 1000)
+        {
+            auto x = pinkNoise ((size_t) (6.0 * SR), noiseDb, 99);
+            TopCosmosProcessor p; setP (p, "level_on", 0); setP (p, "reduce", red); setP (p, "cmode", (float) mode); setP (p, "ambience", 0);
+            Run r (p); r.go (x); return bandDb (x, 0, 3.5, 5.5, f0, f1) - bandDb (r.L, (size_t) r.lat(), 3.5, 5.5, f0, f1);
+        };
+        const double a = cut (-60, 50, 0), loud = cut (-40, 100, 0), full = cut (-60, 100, 0), air = cut (-60, 100, 0, 5000, 12000);
+        report ("19. calibrada: rosa -60, REDUCCION 50 % (referencia 8.1 dB, +-3)", std::abs (a - 8.1) <= 3.0, juce::String (a, 1) + " dB menos");
+        report ("    un piso fuerte (rosa -40) no se trata como ruido (menos de 1.5 dB)", loud < 1.5, juce::String (loud, 1) + " dB menos");
+        report ("    REDUCCION 100 % quita 3 dB o mas que 50 %", full > a + 3.0, juce::String (a, 1) + " -> " + juce::String (full, 1) + " dB");
+        report ("    el aire 5-12 kHz del rosa casi no se toca (menos de 2 dB)", air < 2.0, juce::String (air, 1) + " dB menos");
+    }
+    // 18. la ventana se agranda y se achica (40-250 %) y recuerda el tamano
+    {
+        TopCosmosProcessor p;
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        bool ok = ed->isResizable();
+        if (auto* c = ed->getConstrainer()) ok = ok && c->getMinimumWidth() <= TopCosmosEditor::W / 2 && c->getMaximumWidth() >= TopCosmosEditor::W * 2;
+        ed->setSize (TopCosmosEditor::W * 3 / 2, TopCosmosEditor::H * 3 / 2);
+        const double sc = (double) p.apvts.state.getProperty ("uiScale", 0.0);
+        ok = ok && std::abs (sc - 1.5) < 0.02;
+        report ("18. ventana: se cambia de tamano y lo recuerda", ok, "escala " + juce::String (sc, 2));
     }
     std::printf (fails == 0 ? "\nTODAS LAS PRUEBAS OK\n" : "\n%d PRUEBAS FALLARON\n", fails);
     return fails == 0 ? 0 : 1;

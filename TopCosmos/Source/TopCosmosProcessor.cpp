@@ -9,12 +9,13 @@ namespace
         // cmode: 0 RUIDO, 1 SALA. speed: 0 lenta, 1 media, 2 rapida
         static const std::vector<Preset> p {
             { "Inicio", {} },
-            { "Voz grabada en casa (ruido de PC y aire)", { { "reduce", 60.0f }, { "ambience", 25.0f }, { "target", -18.0f }, { "range", 9.0f } } },
-            { "Cuarto sin tratar (SALA)", { { "cmode", 1.0f }, { "reduce", 55.0f }, { "ambience", 20.0f }, { "range", 9.0f } } },
-            { "Reggaetón / trap rápido", { { "reduce", 45.0f }, { "speed", 2.0f }, { "range", 8.0f }, { "target", -16.0f } } },
-            { "Balada / bachata suave", { { "reduce", 40.0f }, { "ambience", 40.0f }, { "speed", 0.0f }, { "range", 10.0f }, { "target", -19.0f } } },
-            { "Coros y dobles", { { "reduce", 50.0f }, { "range", 6.0f }, { "strength", 80.0f }, { "target", -20.0f } } },
-            { "Podcast / voz hablada", { { "reduce", 65.0f }, { "ambience", 15.0f }, { "range", 12.0f }, { "target", -18.0f } } },
+            { "Voz grabada en casa (ruido de PC y aire)", { { "reduce", 60.0f }, { "ambience", 25.0f }, { "target", -18.0f }, { "range", 9.0f }, { "breath", 6.0f }, { "deess", 4.0f }, { "plosive", 8.0f } } },
+            { "Cuarto sin tratar (SALA)", { { "cmode", 1.0f }, { "reduce", 55.0f }, { "ambience", 20.0f }, { "range", 9.0f }, { "breath", 6.0f }, { "deess", 3.0f } } },
+            { "Reggaetón / trap rápido", { { "reduce", 45.0f }, { "speed", 2.0f }, { "range", 8.0f }, { "target", -16.0f }, { "breath", 9.0f }, { "deess", 5.0f }, { "plosive", 8.0f } } },
+            { "Balada / bachata suave", { { "reduce", 40.0f }, { "ambience", 40.0f }, { "speed", 0.0f }, { "range", 10.0f }, { "target", -19.0f }, { "breath", 4.0f }, { "deess", 3.0f } } },
+            { "Coros y dobles", { { "reduce", 50.0f }, { "range", 6.0f }, { "strength", 80.0f }, { "target", -20.0f }, { "breath", 12.0f }, { "deess", 6.0f } } },
+            { "Podcast / voz hablada", { { "reduce", 65.0f }, { "ambience", 15.0f }, { "range", 12.0f }, { "target", -18.0f }, { "breath", 8.0f }, { "deess", 4.0f }, { "plosive", 10.0f } } },
+            { "Voz muy brillante (muchas s)", { { "reduce", 45.0f }, { "deess", 8.0f }, { "deessHz", 5500.0f }, { "breath", 6.0f } } },
             { "Limpieza fuerte (mucho ruido)", { { "reduce", 85.0f }, { "ambience", 10.0f } } },
             { "Solo nivelar", { { "clean_on", 0.0f } } },
             { "Solo limpiar", { { "level_on", 0.0f } } } };
@@ -43,6 +44,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout TopCosmosProcessor::createLa
     F ("strength", "Fuerza", { 0.0f, 100.0f, 1.0f }, 100.0f, "%");
     C ("speed", "Velocidad", { "Lenta", "Media", String::fromUTF8 ("Rápida") }, 1);
     F ("sens", "Sensibilidad", { -75.0f, -30.0f, 0.5f }, -55.0f, "dB");
+    F ("plosive", "Plosivas", { 0.0f, 18.0f, 0.1f }, 0.0f, "dB");
+    F ("deess", "Sibilancia", { 0.0f, 12.0f, 0.1f }, 0.0f, "dB");
+    F ("deessHz", "Frecuencia S", { 2000.0f, 12000.0f, 1.0f, 0.5f }, 6000.0f, "Hz");
+    F ("breath", "Respiraciones", { 0.0f, 24.0f, 0.1f }, 0.0f, "dB");
     F ("out", "Salida", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB");
     return { ps.begin(), ps.end() };
 }
@@ -51,13 +56,16 @@ TopCosmosProcessor::TopCosmosProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true).withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "TopCosmos", createLayout())
 {
-    // Ajuste propio de Top Cosmos sobre el motor de Vox Clean: reconoce como ruido pisos mas altos (grabaciones
-    // en casa, -70 a -45 dBFS), limpia mas soplido en los agudos y mas retumbe en los graves. La voz sigue protegida por la rodilla de decision.
-    cleaner.tune.ceiling1k = -66.0f;
-    cleaner.tune.highCorner = 10000.0f;
-    cleaner.tune.highOrder = 1.5f;
-    cleaner.tune.lowCorner = 50.0f;
-    cleaner.tune.roomLowCorner = 55.0f;
+    // Calibracion de la LIMPIEZA con renders del procesador de referencia que eligio el usuario (REDUCCION 25/50/75/100 %,
+    // AMBIENTE 0/50/100 %, RUIDO y SALA, sobre ruido rosa a -70/-60/-50/-40, voz con ventilador, voz en sala, nota larga,
+    // rafagas y la voz grabada del usuario). Error medio por tercio de octava: 7.1 dB con el ajuste anterior, 2.5 dB con este.
+    auto& t = cleaner.tune;
+    t.ceiling1k = -79.58f;  t.slopeLow = 5.01f;   t.slopeHigh = 2.17f;
+    t.highCorner = 996.0f;  t.highOrder = 3.75f;  t.lowCorner = 53.1f;  t.roomLowCorner = 47.9f;
+    t.depthNoise = 40.5f;   t.expNoise = 1.53f;   t.depthRoom = 44.6f;  t.expRoom = 0.772f;
+    t.kneeLow = 1.29f;      t.kneeHigh = 19.74f;  t.roomHighDrop = -1.46f;
+    // con una voz muy por encima del ruido (mas de 35 dB), un piso mas alto tambien se trata como ruido (asi se acerca mas en la voz real del usuario)
+    t.liftStart = 35.0f;    t.liftPerDb = 1.0f;
 }
 
 bool TopCosmosProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -76,7 +84,9 @@ void TopCosmosProcessor::prepareToPlay (double sr, int)
     rider.set (rs);
     cleaner.prepare (sr, chs);
     rider.prepare (sr, chs);
-    latencyTotal = cleaner.latency() + rider.latency();
+    tools.set (readTools());
+    tools.prepare (sr, chs);
+    latencyTotal = cleaner.latency() + rider.latency() + tools.latency();
     setLatencySamples (latencyTotal);
     for (auto& d : dryLine) d.assign ((size_t) latencyTotal, 0.0f);
     dryPos = 0;
@@ -100,6 +110,7 @@ void TopCosmosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     rs.targetDb = f ("target"); rs.rangeDb = f ("range"); rs.strength = f ("strength") * 0.01; rs.sensDb = f ("sens");
     rs.speed = (int) std::lround (f ("speed")); rs.on = f ("level_on") > 0.5f;
     rider.set (rs);
+    tools.set (readTools());
     cleanWet.setTargetValue (f ("clean_on") > 0.5f ? 1.0f : 0.0f);
     outGain.setTargetValue (dbToGain (f ("out")));
     onSm.setTargetValue (f ("power") > 0.5f ? 1.0f : 0.0f);
@@ -120,6 +131,7 @@ void TopCosmosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         inE += e; histIn += e;
         cleaner.tick (l, r, cleanWet.getNextValue(), cs);
         rider.process (l, r);
+        tools.process (l, r);
         const float og = outGain.getNextValue(), on = onSm.getNextValue();
         l = (l * og) * on + dL * (1.0f - on);
         r = (r * og) * on + dR * (1.0f - on);
@@ -131,7 +143,7 @@ void TopCosmosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             const int w = historyWrite.load (std::memory_order_relaxed);
             auto& pt = history[(size_t) w];
             pt.in.store (toDb (histIn / histLen)); pt.out.store (toDb (histOut / histLen));
-            pt.gain.store ((float) rider.gainDb()); pt.voice.store (rider.isVoice());
+            pt.gain.store ((float) rider.gainDb()); pt.voice.store (rider.isVoice()); pt.breath.store (tools.breathNow());
             historyWrite.store ((w + 1) % historySize, std::memory_order_release);
             histCount = 0; histIn = histOut = 0;
         }
@@ -147,6 +159,12 @@ void TopCosmosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     else removedSm = std::max (0.0, removedSm - fallDb);
     removedDb.store ((float) (removedSm * onSm.getTargetValue() * cleanWet.getTargetValue()));
     rideDb.store ((float) rider.gainDb() * onSm.getTargetValue());
+    {
+        double br, si, po; tools.take (br, si, po);
+        const float on = onSm.getTargetValue();
+        meter (breathDb, (float) br * on); meter (sibDb, (float) si * on); meter (popDb, (float) po * on);
+        breathNow.store (tools.breathNow() && on > 0.5f);
+    }
     if (cleaner.frameDone)
     {
         cleaner.frameDone = false;
@@ -189,6 +207,13 @@ void TopCosmosProcessor::setStateInformation (const void* data, int size)
             apvts.replaceState (t);
         }
     }
+}
+cosmosvoice::Settings TopCosmosProcessor::readTools() const
+{
+    auto f = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+    cosmosvoice::Settings t;
+    t.breathDb = f ("breath"); t.deessDb = f ("deess"); t.deessHz = f ("deessHz"); t.plosiveDb = f ("plosive");
+    return t;
 }
 juce::AudioProcessorEditor* TopCosmosProcessor::createEditor() { return new TopCosmosEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new TopCosmosProcessor(); }

@@ -34,6 +34,9 @@ struct Tuning
     float kneeLow=7.f, kneeHigh=25.f, decisionSeconds=.02f; // por debajo de kneeLow dB sobre el ruido: reduccion completa; por encima de kneeHigh: nada
     float ambienceGlobal=.08f, nearVoice=.4f, ambienceNear=.45f, activitySeconds=.5f;
     float openSeconds=.02f, closeSeconds=.025f;
+    // techo relativo a la voz: si la voz esta muy por encima del ruido (grabacion con buena distancia voz/ruido),
+    // un piso mas alto tambien es ruido. Sube el techo liftPerDb por cada dB de distancia por encima de liftStart.
+    float liftStart=35.f, liftPerDb=0.f, liftMax=14.f, voiceFallDbPerSecond=1.f;
 };
 
 class Cleaner
@@ -73,6 +76,7 @@ public:
         smoothPower=coefficient(.032); decide=coefficient(tune.decisionSeconds); noiseFall=coefficient(.075); acquire=coefficient(.03);
         gainOpen=coefficient(tune.openSeconds); gainClose=coefficient(tune.closeSeconds);
         activityDecay=float(std::exp(-hop/(sampleRate*tune.activitySeconds)));
+        voiceDb=-200.f; lift=0.f; voiceFall=float(tune.voiceFallDbPerSecond*double(hop)/sampleRate); liftGlide=coefficient(1.0);
         riseSlow=float(tune.riseDbPerSecond*double(hop)/sampleRate); riseFast=float(tune.riseFastDbPerSecond*double(hop)/sampleRate);
         recoverStep=float(std::pow(10.,tune.recoverDbPerSecond*double(hop)/sampleRate/10.)); memoryDrop=float(std::pow(10.,-tune.memoryDropDbPerSecond*double(hop)/sampleRate/10.));
         acquireFrames=int(tune.acquireSeconds*sampleRate/hop); quickFrames=int(.6*sampleRate/hop); quickBucket=std::max(1,int(.05*sampleRate/hop));
@@ -117,6 +121,7 @@ private:
     long long activeFrames=0,wakeFrames=1<<20,silentRun=0;
     unsigned long long sample=0,frame=0;
     float smoothPower=0,decide=0,noiseFall=0,acquire=0,gainOpen=0,gainClose=0,activityDecay=0,riseSlow=0,riseFast=0,recoverStep=1,memoryDrop=1,activity=0;
+    float voiceDb=-200.f,lift=0.f,voiceFall=0.f,liftGlide=0.f;
     float levelOffset=0,silence=0,lowest=0,unknown=0;
     std::array<std::vector<float>,2> audio,ola;
     std::array<std::vector<Complex>,2> fft;
@@ -228,6 +233,15 @@ private:
         }
         // voz reciente: Ambience deja respirar el ambiente cerca de la voz
         if(!silent && wakeFrames>=quickFrames && activeFrames>=quickFrames && foreground>6.f*noise) activity=1; else activity*=activityDecay;
+        // distancia voz / ruido (150 Hz-5 kHz): la voz se recuerda y baja despacio
+        if(!silent)
+        {
+            voiceDb-=voiceFall;
+            if(activity>=1.f) voiceDb=std::max(voiceDb,10.f*std::log10(foreground+1.e-30f));
+            const float gap=voiceDb-10.f*std::log10(noise+1.e-30f);
+            const float want=std::clamp((gap-tune.liftStart)*tune.liftPerDb,0.f,tune.liftMax);
+            lift+=(want-lift)*liftGlide;
+        }
         const float depthMax=s.room?tune.depthRoom*std::pow(strength,tune.expRoom):tune.depthNoise*std::pow(strength,tune.expNoise);
         const float space=(1-tune.ambienceGlobal*air)*(1-(tune.nearVoice+tune.ambienceNear*std::sqrt(air))*activity);
         const auto& ceiling=s.room?ceilingRoom:ceilingNoise;
@@ -236,7 +250,7 @@ private:
         {
             const auto i=size_t(k);
             const float level=10.f*std::log10(floor[i]+1.e-30f)+levelOffset;
-            const float allow=1.f/(1.f+std::exp((level-ceiling[i])/tune.ceilingSoft))/(1.f+std::exp((tune.quietest-level)/tune.quietSoft));
+            const float allow=1.f/(1.f+std::exp((level-ceiling[i]-lift)/tune.ceilingSoft))/(1.f+std::exp((tune.quietest-level)/tune.quietSoft));
             const float depth=depthMax*low[i]*highWeight[i]*allow*space;
             const float spread=(power[size_t(std::max(0,k-2))]+2*power[size_t(std::max(0,k-1))]+3*power[i]
                                +2*power[size_t(std::min(bins-1,k+1))]+power[size_t(std::min(bins-1,k+2))])*(1.f/9.f);
