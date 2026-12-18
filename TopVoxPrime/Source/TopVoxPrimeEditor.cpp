@@ -1,6 +1,7 @@
 #include "TopVoxPrimeEditor.h"
 #include "T3AParts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace tvpui;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle;
@@ -184,7 +185,7 @@ namespace
     // ------------------------------------------------------------------ el frente (se calcula una vez)
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.25f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -275,7 +276,7 @@ namespace
     }
 
     // ------------------------------------------------------------------ piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     const juce::Image& knobImage (int kind, int px)
     {
         const juce::String key = "k" + juce::String (kind) + "_" + juce::String (px);

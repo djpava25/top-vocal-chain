@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopFuriaProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top Furia: frente rojo anodizado de 2 unidades de rack (diseno propio AnalogHM): bloque de marca con palanca de
 // encendido y piloto, ENTRADA grande, ATAQUE y SOLTADO chicos, medidor de aguja de reduccion retroiluminado con
@@ -80,6 +81,7 @@ private:
 
 class TopFuriaEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopFuriaEditor (TopFuriaProcessor&);
     ~TopFuriaEditor() override;

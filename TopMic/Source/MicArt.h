@@ -3,6 +3,7 @@
 #include <map>
 #include <vector>
 #include "Render3D.h"
+#include "UI/CacheEstatica.h"
 
 // Dibujo 3D por pixel de cada microfono de TOP MIC COLLECTION (vista de frente, cuerpo de revolucion).
 // Disenos propios de AnalogHM: cada modelo tiene su forma, su acabado y su placa "HM"; no copian ninguna marca.
@@ -324,6 +325,7 @@ inline Sample micPixel (const Design& d, float X, float Y)
 inline const juce::Image& micImage (int model, float k)
 {
     static std::map<std::pair<int, int>, juce::Image> cache;
+    AHM_VACIAR_AL_CERRAR ([] { cache.clear(); });
     const auto key = std::make_pair (model, (int) std::lround (k * 100));
     auto it = cache.find (key);
     if (it != cache.end()) return it->second;

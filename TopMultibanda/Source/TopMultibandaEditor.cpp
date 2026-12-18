@@ -1,6 +1,7 @@
 #include "TopMultibandaEditor.h"
 #include "T3AParts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace tmbui;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle;
@@ -210,7 +211,7 @@ namespace
     // ------------------------------------------------------------------ el panel viejo (se calcula una vez)
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -346,7 +347,7 @@ namespace
         return cached;
     }
     // ------------------------------------------------------------------ piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     void knobDims (int kind, float& half, float& R)
     {
         if (kind == 1) { half = mHalf; R = mR; }

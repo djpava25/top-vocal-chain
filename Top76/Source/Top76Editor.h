@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Top76Processor.h"
+#include "UI/CacheEstatica.h"
 
 // Top 76: frente negro de 2 unidades de rack con la distribucion del limitador FET clasico (INPUT y OUTPUT grandes
 // con tapa de aluminio torneado y cuerpo moleteado, ATTACK y RELEASE chicos, columna de RATIO, VU retroiluminado
@@ -95,6 +96,7 @@ private:
 
 class Top76Editor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit Top76Editor (Top76Processor&);
     ~Top76Editor() override;

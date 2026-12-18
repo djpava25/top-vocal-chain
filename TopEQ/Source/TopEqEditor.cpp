@@ -1,5 +1,6 @@
 #include "TopEqEditor.h"
 #include "Parts.h"
+#include "UI/CacheEstatica.h"
 
 using namespace teqi;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle; using juce::ColourGradient;
@@ -354,7 +355,7 @@ namespace
     // placa pintada: se calcula una sola vez por proceso (tarda unos cientos de ms)
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         static juce::SpinLock lock;
         const juce::SpinLock::ScopedLockType sl (lock);
         if (cached.isValid()) return cached;

@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include "TopVoxPrimeProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top Vox Prime (diseno propio AnalogHM): frente de aluminio cepillado gris con laterales de nogal, letras grabadas,
 // pantalla de vidrio con analizador, curva de EQ (paso alto y caja se arrastran) y guia de equilibrio (eses contra
@@ -110,6 +111,7 @@ private:
 
 class TopVoxPrimeEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopVoxPrimeEditor (TopVoxPrimeProcessor&);
     ~TopVoxPrimeEditor() override;

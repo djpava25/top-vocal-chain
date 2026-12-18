@@ -1,6 +1,7 @@
 #include "Top73Editor.h"
 #include "T73Parts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace t73;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle; using juce::ColourGradient;
@@ -137,7 +138,7 @@ namespace
     }
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -203,7 +204,7 @@ namespace
     }
 
     // ------------------------------------------------------------------ imagenes de piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     const juce::Image& wingImage (bool red, int idx, float ang, int px)
     {
         const juce::String key = juce::String (red ? "R" : "B") + juce::String (idx) + "_" + juce::String (px);

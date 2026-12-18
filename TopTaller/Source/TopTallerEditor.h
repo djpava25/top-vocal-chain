@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopTallerProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top Taller (diseno propio AnalogHM): frente de chasis pintado verde petroleo martillado con placa de laton grabada,
 // ventana redonda que deja ver la valvula encendida, DRIVE de 10 pasos, BIAS, EQ PESO / FOCO, medidor redondo de
@@ -99,6 +100,7 @@ private:
 
 class TopTallerEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopTallerEditor (TopTallerProcessor&);
     ~TopTallerEditor() override;

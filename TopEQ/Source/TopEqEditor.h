@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopEqProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Panel con la distribucion del ecualizador de programa original (placa azul pizarra pintada,
 // perillas de baquelita con falda y estrella, perillas de barra, selector de pico, palanca IN,
@@ -86,6 +87,7 @@ private:
 
 class TopEqEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopEqEditor (TopEqProcessor&);
     ~TopEqEditor() override;

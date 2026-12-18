@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Top3AProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top 3A: frente negro de medio rack con la distribucion del nivelador clasico (GAIN y PEAK REDUCTION con falda de
 // acrilico ahumado y tapa de aluminio, VU ambar con aguja fisica, palancas GR/OUTPUT y POWER con piloto) + una
@@ -78,6 +79,7 @@ private:
 
 class Top3AEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit Top3AEditor (Top3AProcessor&);
     ~Top3AEditor() override;

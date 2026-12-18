@@ -1,5 +1,6 @@
 #include "TopStripEditor.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace s7ui;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle; using juce::ColourGradient;
@@ -287,7 +288,7 @@ namespace
     }
     juce::Image renderPanel()
     {
-        static juce::Image cached; static juce::SpinLock lock;
+        static juce::Image cached; static juce::SpinLock lock; AHM_VACIAR_AL_CERRAR (cached);
         const juce::SpinLock::ScopedLockType sl (lock);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;

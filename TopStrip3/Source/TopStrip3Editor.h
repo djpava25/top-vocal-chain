@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopStrip3Processor.h"
 #include "Strip3Parts.h"
+#include "UI/CacheEstatica.h"
 
 // Panel del Top Strip 737 V3: misma distribucion del canal original con mas realismo:
 //  - perillas en capas: cuerpo 3D renderizado una vez + textura de mecanizado que gira con la perilla +
@@ -137,6 +138,7 @@ private:
 
 class TopStrip3Editor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopStrip3Editor (TopStrip3Processor&);
     ~TopStrip3Editor() override;

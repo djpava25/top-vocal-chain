@@ -1,4 +1,5 @@
 #include "TopRackEditor.h"
+#include "UI/CacheEstatica.h"
 
 using namespace trui;
 using namespace trk;
@@ -27,7 +28,7 @@ namespace
         g.setColour (c); g.setFont (font (size, bold));
         g.drawFittedText (t, juce::Rectangle<float> (cx - w * 0.5f, cy - size, w, size * 2).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
-    std::array<juce::Image, NumTypes>& thumbCache() { static std::array<juce::Image, NumTypes> c; return c; }
+    std::array<juce::Image, NumTypes>& thumbCache() { static std::array<juce::Image, NumTypes> c; AHM_VACIAR_AL_CERRAR ([] { c.fill ({}); }); return c; }
 }
 
 //==============================================================================

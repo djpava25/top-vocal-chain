@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "VbxProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Panel de Top VoxStrips (antes 6961P) con la distribucion del canal original: aluminio cepillado azul, placas negras
 // anodizadas en relieve, VU retroiluminado en ventana curva, perillas de aleta y palancas mini.
@@ -72,6 +73,7 @@ private:
 
 class VbxEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit VbxEditor (VbxProcessor&);
     ~VbxEditor() override;

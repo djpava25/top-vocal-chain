@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopStripProcessor.h"
 #include "StripParts.h"
+#include "UI/CacheEstatica.h"
 
 // Panel del Top Strip 737 con la distribucion del canal original: aluminio plateado cepillado, placa central
 // con VU de cara crema, perillas de aluminio pulido con lado moleteado, botones de acrilico rojo iluminados,
@@ -82,6 +83,7 @@ private:
 
 class TopStripEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopStripEditor (TopStripProcessor&);
     ~TopStripEditor() override;

@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Top73Processor.h"
+#include "UI/CacheEstatica.h"
 
 // Top 73: modulo vertical con la distribucion del canal clasico (panel azul pizarra, perilla roja de ganancia
 // con falda transparente, agudos en perilla gris, medios y graves con aro blanco de frecuencia, filtro azul y
@@ -69,6 +70,7 @@ private:
 
 class Top73Editor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit Top73Editor (Top73Processor&);
     ~Top73Editor() override;

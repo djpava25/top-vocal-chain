@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopRackProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Interfaz de TOP RACK estilo "rack de hardware": modulos lado a lado con frentes propios,
 // navegador de modulos con miniaturas, Dream Strips, A/B, deshacer y HQ.
@@ -137,6 +138,7 @@ private:
 
 class TopRackEditor : public juce::AudioProcessorEditor, public juce::DragAndDropContainer, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopRackEditor (TopRackProcessor&);
     ~TopRackEditor() override;

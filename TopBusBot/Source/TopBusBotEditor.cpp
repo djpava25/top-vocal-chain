@@ -2,6 +2,7 @@
 #include "T3AParts.h"
 #include <map>
 #include <cstring>
+#include "UI/CacheEstatica.h"
 
 using namespace tbot;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle;
@@ -220,7 +221,7 @@ namespace
     }
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -419,7 +420,7 @@ namespace
     // vidrio de la pantalla (reflejos por encima de ojos y aguja)
     juce::Image renderGlass()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 2.0f;
         const int w = (int) (screenR.getWidth() * k), hgt = (int) (screenR.getHeight() * k);
@@ -463,7 +464,7 @@ namespace
     }
 
     // ------------------------------------------------------------------ piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     void knobDims (int kind, float& half, float& R, float& Rc)
     {
         if (kind == 3) { half = mKnobHalf; R = mBodyR; Rc = mCapR; }

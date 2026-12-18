@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopBusBotProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top Bus Bot (robot propio de AnalogHM): un robot viejo verde militar de pie. Su cabeza es una pantalla: dos ojos cian que se
 // entrecierran cuando el compresor trabaja duro y la aguja de reduccion cuelga de la "nariz" y recorre una escala con
@@ -93,6 +94,7 @@ private:
 
 class TopBusBotEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopBusBotEditor (TopBusBotProcessor&);
     ~TopBusBotEditor() override;

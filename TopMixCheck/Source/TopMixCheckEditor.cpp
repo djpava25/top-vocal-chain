@@ -1,6 +1,7 @@
 #include "TopMixCheckEditor.h"
 #include "T3AParts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace tmcui;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle;
@@ -193,7 +194,7 @@ namespace
         };
         return r3d::render (iw, ih, fn);
     }
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     const juce::Image& keyImage (int w, int h, bool pressed)
     {
         const juce::String key = "K" + juce::String (w) + "x" + juce::String (h) + (pressed ? "d" : "u");

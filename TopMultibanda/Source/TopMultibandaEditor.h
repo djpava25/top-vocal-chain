@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopMultibandaProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top Multibanda (diseno propio AnalogHM): panel azul marino muy viejo (pintura desteñida, gastada alrededor de las
 // perillas, saltada en las orillas, rayones, sucio y polvo) montado en un gabinete gris azulado, letras amarillas,
@@ -80,6 +81,7 @@ private:
 
 class TopMultibandaEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopMultibandaEditor (TopMultibandaProcessor&);
     ~TopMultibandaEditor() override;

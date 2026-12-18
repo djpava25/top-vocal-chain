@@ -1,6 +1,7 @@
 #include "TopTallerEditor.h"
 #include "T3AParts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace ttal;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle;
@@ -444,7 +445,7 @@ namespace
     // ------------------------------------------------------------------ frente (se calcula una vez)
     juce::Image renderFront()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -547,7 +548,7 @@ namespace
     // ------------------------------------------------------------------ por dentro: placa verde con las piezas (se calcula al abrir por primera vez)
     juce::Image renderInside()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -653,7 +654,7 @@ namespace
     }
 
     // ------------------------------------------------------------------ imagenes de piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     void knobDims (int kind, float& half, float& R, float& Rc)
     {
         if (kind == 0) { half = knobHalf; R = bodyR; Rc = capR; }

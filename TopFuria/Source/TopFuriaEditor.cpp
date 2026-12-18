@@ -1,6 +1,7 @@
 #include "TopFuriaEditor.h"
 #include "T3AParts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace tfur;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle;
@@ -202,7 +203,7 @@ namespace
     // ------------------------------------------------------------------ placa roja (se calcula una vez)
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -300,7 +301,7 @@ namespace
     // labio inferior del medidor (se dibuja ENCIMA de la aguja)
     juce::Image renderCover()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 2.0f;
         const int iw = (int) (lipR.getWidth() * k), ih = (int) (lipR.getHeight() * k);
@@ -321,7 +322,7 @@ namespace
     // vidrio del medidor (reflejos, ondulado, polvo y canto) por encima de la aguja
     juce::Image renderGlass()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 2.0f;
         const int iw = (int) (windowR.getWidth() * k), ih = (int) (windowR.getHeight() * k);
@@ -352,7 +353,7 @@ namespace
     }
 
     // ------------------------------------------------------------------ imagenes de piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     void knobDims (int kind, float& half, float& R, float& Rc)
     {
         if (kind == 0) { half = knobHalf; R = bodyR; Rc = capR; }

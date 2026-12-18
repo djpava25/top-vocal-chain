@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include "TopMixCheckProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // Top Mix Check (diseno propio AnalogHM): frente de aluminio cepillado con laterales de nogal y pantallas de vidrio.
 // Vistas: MINIMA (una franja), ESTANDAR (sonoridad, picos, estereo, balance tonal y avisos) y PRECISION (+ espectro con
@@ -104,6 +105,7 @@ private:
 
 class TopMixCheckEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopMixCheckEditor (TopMixCheckProcessor&);
     ~TopMixCheckEditor() override;

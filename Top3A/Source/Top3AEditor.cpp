@@ -1,6 +1,7 @@
 #include "Top3AEditor.h"
 #include "T3AParts.h"
 #include <map>
+#include "UI/CacheEstatica.h"
 
 using namespace t3a;
 using juce::Colour; namespace Colours = juce::Colours; using juce::Graphics; using juce::Path; using juce::Rectangle; using juce::ColourGradient;
@@ -180,7 +181,7 @@ namespace
     // ------------------------------------------------------------------ placa (se calcula una vez)
     juce::Image renderPlate()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 1.5f;
         const int iw = (int) ((float) Content::W * k), ih = (int) ((float) Content::H * k);
@@ -278,7 +279,7 @@ namespace
     // labio inferior del medidor con el tornillo del cero (se dibuja ENCIMA de la aguja)
     juce::Image renderCover()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 2.0f;
         const int iw = (int) (lipR.getWidth() * k), ih = (int) (lipR.getHeight() * k);
@@ -312,7 +313,7 @@ namespace
     // algo de polvo y el canto del vidrio (se dibuja ENCIMA de la aguja)
     juce::Image renderGlass()
     {
-        static juce::Image cached;
+        static juce::Image cached; AHM_VACIAR_AL_CERRAR (cached);
         if (cached.isValid()) return cached;
         constexpr float k = 2.0f;
         const int iw = (int) (windowR.getWidth() * k), ih = (int) (windowR.getHeight() * k);
@@ -343,7 +344,7 @@ namespace
     }
 
     // ------------------------------------------------------------------ imagenes de piezas (cache)
-    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; return c; }
+    std::map<juce::String, juce::Image>& cache() { static std::map<juce::String, juce::Image> c; AHM_VACIAR_AL_CERRAR ([] { c.clear(); }); return c; }
     const juce::Image& bodyImage (bool small, int finish, int px)
     {
         const juce::String key = juce::String (small ? "s" : "b") + juce::String (finish) + "_" + juce::String (px);

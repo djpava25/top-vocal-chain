@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "TopMicProcessor.h"
+#include "UI/CacheEstatica.h"
 
 // TOP MIC COLLECTION (AnalogHM): vitrina con el microfono dibujado en 3D por pixel, grafica de respuesta
 // (destino, origen y resultado), diagrama polar con la posicion de la voz y los controles.
@@ -82,6 +83,7 @@ private:
 
 class TopMicEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
+    ahm::CacheEstatica::Ventana ventanaAbierta;   // primero: al cerrar la ultima ventana vacia las imagenes static
 public:
     explicit TopMicEditor (TopMicProcessor&);
     ~TopMicEditor() override;
