@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "BusBotDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP BUS BOT: compresor VCA de bus estereo (el "pegamento" de la mezcla) con el comportamiento del clasico
 // compresor de consola de los 80. Motor a 2x en doble precision. Robot, nombre y panel propios de AnalogHM.
 class TopBusBotProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopBusBotProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

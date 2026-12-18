@@ -2,10 +2,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "EqDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP EQ-1A: ecualizador pasivo a valvulas con el "truco" de graves
 class TopEqProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopEqProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

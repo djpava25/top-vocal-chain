@@ -1,10 +1,12 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "MicModels.h"
+#include "UI/CacheEstatica.h"
 
 // TOP MIC COLLECTION: emulador de microfonos clasicos con patron, eje, proximidad, filtro y modo dual
 class TopMicProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopMicProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

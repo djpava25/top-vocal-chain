@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "L3aDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP 3A: nivelador optico de estado solido (estilo LA-3A). Celda T4 simulada (panel EL + fotorresistencia con
 // memoria), amplificadores clase A y transformadores; todo a 4x en doble precision.
 class Top3AProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     Top3AProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

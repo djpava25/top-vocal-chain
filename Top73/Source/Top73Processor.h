@@ -2,10 +2,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "N73Dsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP 73: preamp + EQ clase A con transformadores (estilo 1073): EQ simulado desde el circuito, etapas clase A con realimentacion
 class Top73Processor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     Top73Processor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

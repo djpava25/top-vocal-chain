@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_graphics/juce_graphics.h>
+#include <atomic>
 #include <functional>
 #include <vector>
 
@@ -39,7 +40,10 @@ public:
             f();
     }
 
-    // poner UNA como miembro de cada editor (ventana) del plugin
+    // Poner UNA como miembro de cada editor (ventana) y de cada procesador del plugin.
+    // Cuenta los plugins y ventanas vivos: las imagenes se guardan mientras quede alguno
+    // (volver a abrir la ventana es rapido) y se vacian al borrar el ultimo, antes de que
+    // el DAW descargue el plugin.
     struct Ventana
     {
         Ventana() { ++abiertas(); }
@@ -50,11 +54,12 @@ public:
         }
         JUCE_DECLARE_NON_COPYABLE (Ventana)
     };
+    using Uso = Ventana;
 
 private:
     static std::vector<std::function<void()>>& lista() { static std::vector<std::function<void()>> l; return l; }
     static juce::SpinLock& lock() { static juce::SpinLock l; return l; }
-    static int& abiertas() { static int n = 0; return n; }
+    static std::atomic<int>& abiertas() { static std::atomic<int> n { 0 }; return n; }
 };
 } // namespace ahm
 

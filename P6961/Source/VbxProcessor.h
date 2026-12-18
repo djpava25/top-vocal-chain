@@ -2,10 +2,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "VbxDsp.h"
+#include "UI/CacheEstatica.h"
 
 // Top VoxStrips: canal de voz a valvulas (compresor optico ELOP + preamp + EQ pasivo + de-esser LC / limitador)
 class VbxProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     VbxProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

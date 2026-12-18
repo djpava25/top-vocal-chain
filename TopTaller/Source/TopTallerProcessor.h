@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "TallerDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP TALLER: preamp de valvula + compresor FET + EQ de 2 bandas con piezas que se cambian por dentro
 // (valvula, trafo, transistor y resistencias). Motor a 4x en doble precision. Diseno, nombre y panel propios de AnalogHM.
 class TopTallerProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopTallerProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

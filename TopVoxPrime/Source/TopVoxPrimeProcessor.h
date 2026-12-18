@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "VoxPrimeDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP VOX PRIME (AnalogHM): cadena vocal completa (ENTRADA, LIMPIEZA, GRAFICA + PRE, DE-ESSER, PASIVA, OPTICO,
 // DOBLADOR, SALIDA) en un solo plugin, con comparacion A/B y analizador con guia de equilibrio.
 class TopVoxPrimeProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopVoxPrimeProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "F76Dsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP 76: amplificador limitador FET (estilo 1176LN blackface). Lazo de realimentacion resuelto por muestra,
 // FET, clase A y transformadores; todo a 4x en doble precision. Marca propia AnalogHM.
 class Top76Processor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     Top76Processor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

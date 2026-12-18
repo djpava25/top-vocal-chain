@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "FuriaDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP FURIA: compresor VCA de 8 curvas con distorsion programable (comportamiento del clasico de los 90).
 // Motor a 2x en doble precision. Diseno, nombre y panel propios de AnalogHM.
 class TopFuriaProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopFuriaProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

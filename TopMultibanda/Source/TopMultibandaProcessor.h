@@ -2,11 +2,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "MultibandDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP MULTIBANDA (AnalogHM): compresor de 2/3/4 bandas con RODILLA de -10 a +15, MORDIDA, circuitos TIPO 1 / TIPO 2 /
 // AUTO, cruces Linkwitz-Riley con suma plana, ANTICIPO, M/S, MEZCLA, TECHO y DELTA. Motor a 2x en doble precision.
 class TopMultibandaProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopMultibandaProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

@@ -3,11 +3,13 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "StripDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP STRIP 737: canal de valvulas clase A (preamp 6922 + compresor optico + EQ discreto de 4 bandas)
 // modelado a nivel de circuito y calibrado con las especificaciones del hardware (ver StripDsp.h)
 class TopStripProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopStripProcessor();
     ~TopStripProcessor() override = default;

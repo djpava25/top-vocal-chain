@@ -2,11 +2,13 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "RackModules.h"
+#include "UI/CacheEstatica.h"
 
 // TOP RACK: rack de 8 ranuras con 15 modulos (EQs y compresores de estilo clasico, color y utilidades),
 // trim por ranura, sidechain externo, 4 macros, 8 Dream Strips, presets de cadena y oversampling 2x.
 class TopRackProcessor : public juce::AudioProcessor, private juce::Timer
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopRackProcessor();
     ~TopRackProcessor() override;

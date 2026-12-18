@@ -1,11 +1,13 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "MixCheckDsp.h"
+#include "UI/CacheEstatica.h"
 
 // TOP MIX CHECK (AnalogHM): medidor para saber si la mezcla esta bien (sonoridad, picos, estereo, balance tonal,
 // espectro y avisos). Va al final del master, despues del limitador. El audio pasa sin cambios.
 class TopMixCheckProcessor : public juce::AudioProcessor
 {
+    ahm::CacheEstatica::Uso usoImagenes;   // primero: al borrar el ultimo plugin vacia las imagenes static
 public:
     TopMixCheckProcessor();
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
