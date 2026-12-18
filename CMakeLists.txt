@@ -1455,3 +1455,15 @@ if(TVC_BUILD_TESTS)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
+
+# ---------------------------------------------------------------------------
+# Prueba de "quitar del mixer" (solo para GitHub Actions): carga un .vst3, abre y cierra la
+# ventana, lo borra (descarga de la DLL) y avisa si se queda congelado.
+# ---------------------------------------------------------------------------
+option(TVC_PRUEBA_DESCARGA "Compilar la prueba de quitar plugins del mixer" OFF)
+if(TVC_PRUEBA_DESCARGA)
+    juce_add_console_app(PruebaDescarga PRODUCT_NAME "PruebaDescarga")
+    target_sources(PruebaDescarga PRIVATE tests/PruebaDescarga.cpp)
+    target_compile_definitions(PruebaDescarga PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(PruebaDescarga PRIVATE juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
+endif()

@@ -1,0 +1,45 @@
+# Prueba de "quitar del mixer" en Windows: compila algunos plugins y una mini-DAW que los carga,
+# abre y cierra su ventana y los borra (como FL Studio al quitarlos de una ranura).
+# Si alguno se queda pegado, la prueba lo dice.
+name: Prueba quitar del mixer
+
+on:
+  push:
+    branches: [ arreglo-congelado-fl ]
+  workflow_dispatch:
+
+jobs:
+  prueba:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-${{ runner.os }}
+
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTVC_PRUEBA_DESCARGA=ON
+
+      - name: Build
+        shell: bash
+        run: |
+          for t in PruebaDescarga Top3A_VST3 TopMiniCH_VST3 TopRack_VST3 TopMic_VST3 TopEQ_VST3 TopStrip_VST3 TopComp_VST3 TopMeter_VST3; do
+            cmake --build build --config Release --parallel 4 --target "$t"
+          done
+
+      - name: Quitar del mixer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse build/PruebaDescarga_artefacts -Filter PruebaDescarga.exe | Select-Object -First 1
+          $malos = @()
+          Get-ChildItem -Recurse build -Directory -Filter *.vst3 | Where-Object { $_.FullName -match 'Release\\VST3\\[^\\]+\.vst3$' } | ForEach-Object {
+            Write-Host "=== $($_.BaseName)"
+            & $exe.FullName $_.FullName
+            if ($LASTEXITCODE -ne 0) { $malos += $_.BaseName }
+          }
+          if ($malos.Count -gt 0) { Write-Host "SE CONGELARON / FALLARON: $($malos -join ', ')"; exit 1 }
+          Write-Host "Todos se quitaron sin congelarse"
