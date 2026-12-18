@@ -27,7 +27,7 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          for t in PruebaDescarga Top3A_VST3 TopMiniCH_VST3 TopRack_VST3 TopMic_VST3 TopEQ_VST3 TopStrip_VST3 TopComp_VST3 TopMeter_VST3; do
+          for t in PruebaDescarga Top3A_VST3 Top76_VST3 Top73_VST3 TopStrip_VST3 P6961_VST3 TopDrums_VST3 TopNoteEditor_VST3 TopVocalChain_VST3 TopVocalChainV3_VST3 TopMiniCH_VST3; do
             cmake --build build --config Release --parallel 4 --target "$t"
           done
 
