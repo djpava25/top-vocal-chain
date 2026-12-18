@@ -1,4 +1,6 @@
 #include "PluginProcessor.h"
+#include <algorithm>
+#include <cstring>
 #if TVC_V3
  #include "V3/EditorV3.h"
 #elif TVC_V2
@@ -327,6 +329,22 @@ TopVocalChainProcessor::TopVocalChainProcessor()
       apvts (*this, &undoManager, "TopVocalChain", createLayout())
 {
     for (auto& m : midiMap) m.store (-1);
+
+    for (auto* prm : getParameters())
+        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
+            if (auto* raw = apvts.getRawParameterValue (r->paramID))
+                indiceParams.emplace_back (r->paramID.toRawUTF8(), raw);
+    std::sort (indiceParams.begin(), indiceParams.end(),
+               [] (const auto& a, const auto& b) { return std::strcmp (a.first, b.first) < 0; });
+}
+
+float TopVocalChainProcessor::p (const char* id) const
+{
+    const auto it = std::lower_bound (indiceParams.begin(), indiceParams.end(), id,
+                                      [] (const auto& e, const char* k) { return std::strcmp (e.first, k) < 0; });
+    if (it != indiceParams.end() && std::strcmp (it->first, id) == 0)
+        return it->second->load();
+    return apvts.getRawParameterValue (id)->load();
 }
 
 

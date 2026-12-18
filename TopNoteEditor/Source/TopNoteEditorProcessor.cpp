@@ -208,6 +208,7 @@ void TopNoteEditorProcessor::loadBuffer (std::vector<float> mono, double rate, j
         const juce::SpinLock::ScopedLockType l (outLock);
         source = std::make_shared<const std::vector<float>> (std::move (mono));
         rendered = nullptr;
+        renderedVersion.store (-1);
     }
     origin = originSample;
     sourceName = name;
@@ -321,9 +322,11 @@ void TopNoteEditorProcessor::run()
             std::vector<ned::Note> nn;
             std::shared_ptr<const std::vector<float>> src;
             std::shared_ptr<const ned::Curve> c;
+            int version;
             {
                 const juce::ScopedLock sl (jobLock);
                 nn = renderNotes; src = source; c = curve;
+                version = modelVersion.load();
             }
             if (src != nullptr && c != nullptr && ! threadShouldExit())
             {
@@ -334,6 +337,7 @@ void TopNoteEditorProcessor::run()
                     const juce::SpinLock::ScopedLockType l (outLock);
                     retired = rendered;
                     rendered = sp;
+                    renderedVersion.store (wantRender.load() ? -1 : version);
                 }
             }
             rendering = false;
@@ -448,6 +452,17 @@ void TopNoteEditorProcessor::macroLevel (const std::vector<int>& sel, float loud
 std::vector<float> TopNoteEditorProcessor::renderNow()
 {
     if (! hasSource() || curve == nullptr) return {};
+    // Si el audio afinado ya esta calculado en segundo plano, se usa ese: volver a calcular
+    // toda la toma aqui dejaba la ventana (y el DAW) parados varios segundos al arrastrar o exportar.
+    if (! wantRender.load() && ! rendering.load())
+    {
+        std::shared_ptr<const std::vector<float>> listo;
+        {
+            const juce::SpinLock::ScopedLockType l (outLock);
+            if (renderedVersion.load() == modelVersion.load()) listo = rendered;
+        }
+        if (listo != nullptr) return *listo;
+    }
     ned::Renderer r;
     return r.render (source->data(), (int) source->size(), *curve, notes);
 }
@@ -535,6 +550,7 @@ void TopNoteEditorProcessor::setStateInformation (const void* data, int size)
         const juce::SpinLock::ScopedLockType l (outLock);
         source = std::make_shared<const std::vector<float>> (std::move (m));
         rendered = nullptr;
+        renderedVersion.store (-1);
     }
     sourceFile = f;
     origin = (juce::int64) s.getProperty ("origin");

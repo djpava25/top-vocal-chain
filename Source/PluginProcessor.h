@@ -177,7 +177,10 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    float p (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
+    // Lectura rapida de parametros para el hilo de audio: sin crear textos ni pedir memoria en cada bloque
+    // (antes eran ~90 busquedas por bloque, cada una reservaba memoria: eso puede dar cortes/"pedorretas").
+    float p (const char* id) const;
+    std::vector<std::pair<const char*, std::atomic<float>*>> indiceParams;   // ordenado; solo lectura tras el constructor
     bool  on (const char* id) const { return p (id) >= 0.5f; }
     void updateEq (float aiAmt);
 

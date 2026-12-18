@@ -67,6 +67,7 @@ public:
     // ---- notas (solo hilo de mensajes) ----
     std::vector<ned::Note> notes;
     std::atomic<int> modelVersion { 0 };
+    std::atomic<int> renderedVersion { -1 };   // version de las notas que tiene el audio ya calculado
     void beginEdit();
     void notesChanged();
     void undo();
