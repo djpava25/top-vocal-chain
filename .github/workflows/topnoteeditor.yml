@@ -1,0 +1,54 @@
+# Top Note Editor: compilacion propia (solo este plugin) y sus pruebas en Windows.
+# Se lanza al cambiar sus archivos o a mano desde Actions.
+name: Top Note Editor
+
+on:
+  push:
+    branches: [ main, topnoteeditor ]
+    paths:
+      - 'TopNoteEditor/**'
+      - 'tests/TopNoteEditorTest.cpp'
+      - '.github/workflows/topnoteeditor.yml'
+  workflow_dispatch:
+
+jobs:
+  topnoteeditor:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopNoteEditor
+      product: Top Note Editor
+
+  # las pruebas del plugin y la de "quitar del mixer" (cargarlo, abrir y cerrar su ventana y borrarlo como hace el DAW)
+  pruebas:
+    name: Pruebas en Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-${{ runner.os }}
+
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTVC_BUILD_TESTS=ON -DTVC_PRUEBA_DESCARGA=ON
+
+      - name: Build
+        shell: bash
+        run: for t in TopNoteEditorTest PruebaDescarga TopNoteEditor_VST3; do cmake --build build --config Release --parallel 4 --target "$t"; done
+
+      - name: Pruebas
+        shell: pwsh
+        run: |
+          $t = Get-ChildItem -Recurse build/TopNoteEditorTest_artefacts -Filter TopNoteEditorTest.exe | Select-Object -First 1
+          & $t.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Quitar del mixer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse build/PruebaDescarga_artefacts -Filter PruebaDescarga.exe | Select-Object -First 1
+          & $exe.FullName (Resolve-Path "build/TopNoteEditor_artefacts/Release/VST3/Top Note Editor.vst3").Path
+          if ($LASTEXITCODE -ne 0) { exit 1 }
