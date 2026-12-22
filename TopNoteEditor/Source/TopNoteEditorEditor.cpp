@@ -381,12 +381,12 @@ void Btn::paintButton (juce::Graphics& g, bool over, bool down)
 }
 
 //==============================================================================
-void Knob::set (double v, bool m, bool on)
+void Knob::set (double v, bool on, const juce::String& w)
 {
     if (held) return;
-    if (std::abs (v - value) < 1e-6 && m == mixed && on == active) return;
+    if (std::abs (v - value) < 1e-6 && w == word && on == active) return;
     value = v;
-    mixed = m;
+    word = w;
     active = on;
     setAlpha (on ? 1.0f : 0.38f);
     repaint();
@@ -396,7 +396,7 @@ void Knob::put (double v)
     v = lim (v, mn, mx);
     if (std::abs (v - value) < 1e-9) return;
     value = v;
-    mixed = false;
+    word.clear();
     if (change) change (v);
     repaint();
 }
@@ -434,9 +434,9 @@ void Knob::paint (juce::Graphics& g)
     g.strokePath (p, juce::PathStrokeType (d * 0.050f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (held ? col::gold : col::ink);
     g.setFont (art.strong (15.0f));
-    g.drawText (mixed && ! held ? "varias"
-                : show          ? show (value)
-                                : juce::String (value, 1),
+    g.drawText (word.isNotEmpty() && ! held ? word
+                : show                      ? show (value)
+                                            : juce::String (value, 1),
                 b.withTop (r.getBottom() + 5), juce::Justification::centredTop, false);
 }
 void Knob::mouseDown (const juce::MouseEvent& e)
@@ -584,6 +584,7 @@ void NoteView::zoom (float f, float x)
     stale (true);
 }
 
+// deshacer puede dejar menos notas que las que estaban seleccionadas
 void NoteView::validate()
 {
     const int n = (int) proc.notes().size();
@@ -910,7 +911,26 @@ void NoteView::lines (juce::Graphics& g, float xa, float xb)
         const int L = (int) p.size();
         const float per = (x1 - x0) / (float) L;
         const int st = juce::jmax (1, (int) (0.9f / juce::jmax (0.001f, per)));
-        for (int k = 0; k < L; k += st)
+        const bool after = i > 0 && ned::linked (v[i - 1], q), next = i + 1 < v.size() && ned::linked (q, v[i + 1]);
+        // en las orillas de la frase, donde la voz ya casi no suena, el tono medido no dice nada: no se dibuja
+        auto empty = [&] (int k)
+        {
+            const float l = loud[(size_t) juce::jlimit (0, (int) loud.size() - 1, q.f0 + k)];
+            return l < 0.06f || (l < 0.40f && std::abs (p[(size_t) k] - q.target()) > 3.0f);
+        };
+        int first = 0, last = L - 1;
+        if (! after)
+            while (first < last && empty (first)) ++first;
+        if (! next)
+            while (last > first && empty (last)) --last;
+        if (std::abs (q.shift) > 0.4f && x1 - x0 > 8)
+        {
+            // donde se canto
+            const float d[]{ 3, 3 };
+            g.setColour (col::ink.withAlpha (0.42f * near));
+            g.drawDashedLine ({ x0, yOf (q.center), x1, yOf (q.center) }, d, 2, 1.0f);
+        }
+        for (int k = first; k <= last; k += st)
         {
             const float x = x0 + ((float) k + 0.5f) * per, y = yOf (p[(size_t) k]);
             if (! pen)
@@ -1271,6 +1291,7 @@ void NoteView::setCursorFor (juce::Point<float> p)
 }
 void NoteView::mouseMove (const juce::MouseEvent& e)
 {
+    validate();
     mouse = e.position;
     int edge = 0;
     const int h = proc.hasSource() ? hit (e.position, edge) : -1, j = tool == Separate ? joint (e.position) : -1;
@@ -1326,6 +1347,7 @@ double NoteView::magnet (double t) const
 
 void NoteView::mouseDown (const juce::MouseEvent& e)
 {
+    validate();
     grabKeyboardFocus();
     if (! proc.hasSource() || proc.status.load() == TopNoteEditorProcessor::Analysing) return;
     const auto p = e.position;
@@ -1532,6 +1554,7 @@ void NoteView::mouseDrag (const juce::MouseEvent& e)
 
 void NoteView::mouseUp (const juce::MouseEvent& e)
 {
+    validate();
     if (drag == Ruler && std::abs (e.getDistanceFromDragStartX()) <= 4)
     {
         proc.loopFrom.store (-1);
@@ -1562,6 +1585,7 @@ void NoteView::mouseUp (const juce::MouseEvent& e)
 
 void NoteView::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    validate();
     if (e.position.x < keyW && e.position.y > rulerH)
     {
         toggleNames();
@@ -1765,6 +1789,7 @@ void NoteView::menu (int i, juce::Point<float> p)
 
 void NoteView::nudge (int semis, int cents, double secs)
 {
+    validate();
     if (sel.empty() || proc.getCurve() == nullptr) return;
     proc.beginEdit();
     auto& v = proc.notes();
@@ -1801,6 +1826,7 @@ void NoteView::nudge (int semis, int cents, double secs)
 
 bool NoteView::keyPressed (const juce::KeyPress& k)
 {
+    validate();
     const int c = k.getKeyCode();
     const auto m = k.getModifiers();
     const bool cmd = m.isCommandDown(), sh = m.isShiftDown(), alt = m.isAltDown();
@@ -2048,7 +2074,7 @@ public:
         amount.change = [this] (double) { apply(); };
         addAndMakeVisible (grid);
         addAndMakeVisible (amount);
-        amount.set (0, false, true);
+        amount.set (0, true);
         setSize (372, 196);
     }
     void resized() override
@@ -2416,7 +2442,7 @@ template <typename Get> void TopNoteEditorEditor::read (Knob& k, Get get, bool p
     const auto t = proc.targetsOf (view.selection(), pitchedOnly);
     if (t.empty())
     {
-        k.set (k.get(), false, false);
+        k.set (k.get(), false);
         return;
     }
     double s = 0, lo = 1e9, hi = -1e9;
@@ -2427,7 +2453,7 @@ template <typename Get> void TopNoteEditorEditor::read (Knob& k, Get get, bool p
         lo = juce::jmin (lo, v);
         hi = juce::jmax (hi, v);
     }
-    k.set (s / (double) t.size(), hi - lo > 0.011 * juce::jmax (1.0, std::abs (hi)), true);
+    k.set (s / (double) t.size(), true, hi - lo > 0.011 * juce::jmax (1.0, std::abs (hi)) ? "varias" : "");
 }
 void TopNoteEditorEditor::refreshKnobs()
 {
@@ -2447,7 +2473,8 @@ void TopNoteEditorEditor::refreshKnobs()
             hi = juce::jmax (hi, u);
             ++n;
         }
-        kTune.set (n > 0 ? s / n : 0, n > 1 && hi - lo > 0.011, ! t.empty());
+        const bool hand = t.size() == 1 && proc.notes()[(size_t) t[0]].hand;
+        kTune.set (n > 0 ? s / n : 0, ! t.empty(), hand ? "a mano" : n > 1 && hi - lo > 0.011 ? "varias" : "");
     }
     read (kDrift, [] (const ned::Note& q) { return (double) q.drift; }, true);
     read (kVib, [] (const ned::Note& q) { return (double) q.mod; }, true);
@@ -2455,7 +2482,7 @@ void TopNoteEditorEditor::refreshKnobs()
     read (kForm, [] (const ned::Note& q) { return (double) q.formant; }, true);
     read (kVol, [] (const ned::Note& q) { return (double) q.gainDb; }, false);
     read (kAir, [] (const ned::Note& q) { return (double) q.airDb; }, true);
-    kEven.set (proc.getEven(), false, proc.hasSource() && sel.empty());
+    kEven.set (proc.getEven(), proc.hasSource() && sel.empty());
     int sung = 0, off = 0;
     for (int i : proc.targetsOf (sel, true))
     {
@@ -2529,7 +2556,7 @@ void TopNoteEditorEditor::resized()
     tile.setBounds (W - tw - 16, bottom + 26, tw, 96);
     const int a = 282, room = W - tw - 34 - a;
     juce::Component* ks[]{ &kDrift, &kVib, &kGlide, &kForm, &kVol, &kAir, &kEven };
-    const int big = 112, kw = juce::jlimit (68, 96, (room - big) / 7);
+    const int big = 112, kw = juce::jlimit (68, 122, (room - big) / 7);
     kTune.setBounds (a, bottom + 8, big, panelH - 12);
     for (int i = 0; i < 7; ++i) ks[i]->setBounds (a + big + i * kw, bottom + 17, kw, 118);
 }

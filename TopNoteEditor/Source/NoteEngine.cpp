@@ -413,6 +413,7 @@ Curve analyse (const float* x, int N, double sr, std::atomic<float>* progress, c
         const float a = o[(size_t) i - 1], b = o[(size_t) i], d = o[(size_t) i + 1];
         if (a > 0 && b > 0 && d > 0) p[(size_t) i] = std::max (std::min (a, b), std::min (std::max (a, b), d));
     }
+    p.front() = p.back() = 0; // la toma empieza y termina sin tono: ninguna nota toca el borde
     if (progress != nullptr) progress->store (0.97f);
     return c;
 }
@@ -438,23 +439,30 @@ void measure (Note& q, const Curve& c)
     for (int k = edge; k < L - edge; ++k)
         v.push_back ({ c.midi[(size_t) (q.f0 + k)], (float) std::pow (10.0, (c.db[(size_t) (q.f0 + k)] - c.top) / 20) + 1e-3f });
     q.center = weightedMedian (v);
+    // Movimiento lento: un promedio de medio cuarto de segundo que no hace caso a los resbalones del principio y del final.
+    // Si los contara, enderezar la nota la sacaria de su sitio.
     auto slow = std::make_shared<std::vector<float>> ((size_t) L);
     const int r = std::min (22, std::max (4, L));
-    std::vector<double> w ((size_t) r + 1);
+    std::vector<double> w ((size_t) r + 1), trust ((size_t) L);
     for (int k = 0; k <= r; ++k) w[(size_t) k] = 0.5 + 0.5 * std::cos (pi * k / (r + 1));
+    for (int k = 0; k < L; ++k)
+    {
+        const double d = (c.midi[(size_t) (q.f0 + k)] - q.center) / 0.55;
+        trust[(size_t) k] = 1.0 / (1.0 + d * d * d * d);
+    }
     double vib = 0;
     for (int k = 0; k < L; ++k)
     {
-        double s = 0, t = 0;
+        double s = 0.02 * q.center, t = 0.02;
         for (int j = std::max (0, k - r); j <= std::min (L - 1, k + r); ++j)
         {
-            const double u = w[(size_t) std::abs (j - k)];
+            const double u = w[(size_t) std::abs (j - k)] * trust[(size_t) j];
             s += u * c.midi[(size_t) (q.f0 + j)];
             t += u;
         }
         (*slow)[(size_t) k] = (float) (s / t);
         const double d = c.midi[(size_t) (q.f0 + k)] - s / t;
-        vib += d * d;
+        vib += d * d * trust[(size_t) k];
     }
     q.wobble = (float) std::sqrt (vib / L);
     q.slow = std::move (slow);
@@ -470,14 +478,15 @@ std::vector<Note> segment (const Curve& c, int algorithm)
     const auto& em = c.mid;
     auto add = [&] (int a, int b, bool pitched)
     {
+        // ni el primer cuadro ni el ultimo: asi una nota nunca se sale de la toma
         Note q;
-        q.f0 = q.fc = a;
-        q.f1 = b;
+        q.f0 = q.fc = std::max (1, a);
+        q.f1 = std::min (n - 2, b);
+        if (q.f1 - q.f0 < 3) return;
         q.pitched = pitched;
         measure (q, c);
         q.t0 = q.s0 (c.hop);
         q.t1 = q.s1 (c.hop);
-        if (q.t0 < 0) q.t0 = 0;
         notes.push_back (std::move (q));
     };
 
@@ -513,7 +522,7 @@ std::vector<Note> segment (const Curve& c, int algorithm)
             if (b - a >= 3)
             {
                 add (a, b, false);
-                notes.back().center = 60.0f;
+                if (! notes.empty()) notes.back().center = 60.0f;
             }
         }
         return notes;
@@ -1349,52 +1358,95 @@ Renderer::PiecePtr Renderer::voice (const std::vector<Note>& notes, int i0, int 
             }
         }
     }
-    // --- que cada momento quede igual de fuerte que en la toma
+    // --- que cada momento quede igual de fuerte que en la toma, y con el mismo aire arriba
     {
         const int step = H / 2, F = len / step + 2, R = 5;
-        std::vector<float> e1 ((size_t) F), e2 ((size_t) F), gl ((size_t) F, 1.0f);
         const size_t C = src->size();
+        const float share = 1.0f / (float) C;
         bool formed = false;
         for (float v : path.form) formed = formed || std::abs (v) > 0.01f;
+        const int ra = (int) std::floor (inv (n0)) - 6 * step, rn = (int) std::ceil (inv (n1)) + 6 * step - ra;
+        std::vector<float> ref ((size_t) std::max (1, rn));
+        for (int i = 0; i < rn; ++i) ref[(size_t) i] = ra + i >= 0 && ra + i < N ? mono[(size_t) (ra + i)] : 0.0f;
+        const int from = (int) Pi, to = len - (int) Pt;
+        // ganancia que iguala lo hecho con la toma, mirando 25 ms a cada lado
+        auto match = [&] (const std::vector<float>& made, double lo, double hi)
+        {
+            std::vector<float> e1 ((size_t) F), e2 ((size_t) F), g ((size_t) F, 1.0f);
+            for (int f = 0; f < F; ++f)
+            {
+                const int ce = f * step, s = (int) std::lround (inv (n0 + ce)) - ra;
+                double u = 0, v = 0;
+                for (int k = -2 * step; k < 2 * step; k += 2)
+                {
+                    const double w = 0.5 + 0.5 * std::cos (pi * (k + 0.5) / (2 * step));
+                    const int r = s + k, i = ce + k;
+                    if (i < from || i >= to || r < 0 || r >= rn) continue; // solo donde estan los dos
+                    u += w * ref[(size_t) r] * ref[(size_t) r];
+                    v += w * made[(size_t) i] * made[(size_t) i];
+                }
+                e1[(size_t) f] = (float) u;
+                e2[(size_t) f] = (float) v;
+            }
+            for (int f = 0; f < F; ++f)
+            {
+                double u = 1e-10, v = 1e-10;
+                for (int k = -R; k <= R; ++k)
+                    if (f + k >= 0 && f + k < F)
+                    {
+                        const double w = R + 1 - std::abs (k);
+                        u += w * e1[(size_t) (f + k)];
+                        v += w * e2[(size_t) (f + k)];
+                    }
+                g[(size_t) f] = (float) lim (std::sqrt (u / v), lo, hi);
+            }
+            return g;
+        };
+        const double full = 1.5 * Pi;
+        // cuanto vale la correccion en la muestra i (en las orillas no se corrige)
+        auto amount = [&] (const std::vector<float>& g, int i)
+        {
+            const double bo = std::min (1.0, std::min (i - Pi, len - Pt - i) / full);
+            if (bo <= 0) return 0.0f;
+            const int f = i / step;
+            const float z = (float) (i - f * step) / (float) step;
+            return (g[(size_t) f] + (g[(size_t) f + 1] - g[(size_t) f]) * z - 1) * (float) bo;
+        };
         tmp.assign ((size_t) len, 0.0f);
         for (size_t h = 0; h < C; ++h)
-            for (int i = 0; i < len; ++i) tmp[(size_t) i] += pc->data[h][(size_t) i] / (float) C;
-        for (int f = 0; f < F; ++f)
-        {
-            const int ce = f * step, s = (int) std::lround (inv (n0 + ce));
-            double u = 0, v = 0;
-            for (int k = -2 * step; k < 2 * step; k += 2)
-            {
-                const double w = 0.5 + 0.5 * std::cos (pi * (k + 0.5) / (2 * step));
-                const int r = s + k, i = ce + k;
-                if (r >= 0 && r < N) u += w * mono[(size_t) r] * mono[(size_t) r];
-                if (i >= 0 && i < len) v += w * tmp[(size_t) i] * tmp[(size_t) i];
-            }
-            e1[(size_t) f] = (float) u;
-            e2[(size_t) f] = (float) v;
-        }
-        for (int f = 0; f < F; ++f)
-        {
-            double u = 1e-9, v = 1e-9;
-            for (int k = -R; k <= R; ++k)
-                if (f + k >= 0 && f + k < F)
-                {
-                    const double w = R + 1 - std::abs (k);
-                    u += w * e1[(size_t) (f + k)];
-                    v += w * e2[(size_t) (f + k)];
-                }
-            gl[(size_t) f] = (float) lim (std::sqrt (u / v), formed ? 0.4 : 0.7, formed ? 2.5 : 1.6);
-        }
-        const double full = 1.5 * Pi;
+            for (int i = 0; i < len; ++i) tmp[(size_t) i] += pc->data[h][(size_t) i] * share;
+        const auto all = match (tmp, formed ? 0.4 : 0.7, formed ? 2.5 : 1.6);
         for (auto& y : pc->data)
-            for (int i = 0; i < len; ++i)
+            for (int i = 0; i < len; ++i) y[(size_t) i] *= 1 + amount (all, i);
+        if (! formed)
+        {
+            // al recolocar los ciclos, el soplo de la voz pierde un poco de brillo: aqui se le devuelve
+            auto air = [this] (std::vector<float>& v)
             {
-                const double bo = std::min (1.0, std::min (i - Pi, len - Pt - i) / full);
-                if (bo <= 0) continue;
-                const int f = i / step;
-                const float z = (float) (i - f * step) / (float) step, g1 = gl[(size_t) f] + (gl[(size_t) f + 1] - gl[(size_t) f]) * z;
-                y[(size_t) i] *= 1 + (g1 - 1) * (float) bo;
+                const double w = 2 * pi * 4500.0 / sr, cw = std::cos (w), al = std::sin (w) / 1.4142135, a0 = 1 + al;
+                const double b0 = (1 + cw) / 2 / a0, b1 = -2 * b0, a1 = -2 * cw / a0, a2 = (1 - al) / a0;
+                double z1 = 0, z2 = 0;
+                for (auto& q : v)
+                {
+                    const double x = q + 1e-20, y = b0 * x + z1;
+                    z1 = b1 * x - a1 * y + z2;
+                    z2 = b0 * x - a2 * y;
+                    q = (float) y;
+                }
+            };
+            tmp.assign ((size_t) len, 0.0f);
+            for (size_t h = 0; h < C; ++h)
+                for (int i = 0; i < len; ++i) tmp[(size_t) i] += pc->data[h][(size_t) i] * share;
+            air (tmp);
+            air (ref);
+            const auto top = match (tmp, 0.8, 1.5);
+            for (auto& y : pc->data)
+            {
+                tmp = y;
+                air (tmp);
+                for (int i = 0; i < len; ++i) y[(size_t) i] += tmp[(size_t) i] * amount (top, i);
             }
+        }
     }
     // --- orillas: la onda original entra y sale en fase con el primer y el ultimo ciclo
     pc->dI = mk[0] - q[0];
@@ -1660,13 +1712,13 @@ void Renderer::gap (int a, int b, double d1, double d2, const Piece* prev, const
         if (m >= 0) quietOut = lim ((int) (m * (double) H - (std::abs (Ls - Ld) < 1 ? d1 : d2)), a, b);
     }
     std::vector<float> t1, t2;
-    if (Ls < 4)
-    {
-        for (auto& o : out) std::fill (o.begin() + a, o.begin() + b, 0.0f);
-    } // hueco nuevo: silencio
-    else if (std::abs (d1 - d2) < 1e-6)
+    if (std::abs (d1 - d2) < 1e-6)
     {
         for (size_t h = 0; h < C; ++h) copyTo (out[h].data() + a, (*src)[h].data(), Ld, s1);
+    }
+    else if (Ls < 4)
+    {
+        for (auto& o : out) std::fill (o.begin() + a, o.begin() + b, 0.0f); // hueco nuevo: silencio
     }
     else if (std::abs (Ld - Ls) <= 0.008 * sr)
     {

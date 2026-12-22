@@ -822,6 +822,26 @@ void TopNoteEditorProcessor::run()
                         }
                 auto found = ned::segment (*c, job->algorithm);
                 auto all = job->keep;
+                // lo nuevo entra con el mismo ajuste general que ya tenia la voz
+                const ned::Note* like = nullptr;
+                bool even = true;
+                for (auto& q : job->keep)
+                    if (q.pitched && ! q.hand)
+                    {
+                        if (like == nullptr) like = &q;
+                        even = even && std::abs (q.tune - like->tune) + std::abs (q.drift - like->drift) + std::abs (q.mod - like->mod) +
+                                               std::abs (q.glide - like->glide) <
+                                           1.0e-3f;
+                    }
+                if (like != nullptr && even)
+                    for (auto& q : found)
+                        if (q.pitched)
+                        {
+                            q.tune = like->tune;
+                            q.drift = like->drift;
+                            q.mod = like->mod;
+                            q.glide = like->glide;
+                        }
                 for (auto& q : found)
                 {
                     bool hit = false;

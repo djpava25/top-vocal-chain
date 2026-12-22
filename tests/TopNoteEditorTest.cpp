@@ -642,6 +642,17 @@ static int tests()
             hay64 = hay64 || (std::abs (t.notes()[(size_t) i].center - 64) < .1 && a > 5.4 && a < 5.7);
         }
         check ("Regrabar encima cambia solo ese pedazo", hay62 && hay64);
+        // lo que se transfiere despues entra con el ajuste general de la voz
+        t.tuneNotes ({}, 0.8f, 0.5f, 0.9f, 0.4f);
+        h.pos = (juce::int64) (SR * 12);
+        t.setTransfer (true);
+        run (t, h, (int) dos.size(), &dos);
+        t.setTransfer (false);
+        t.waitUntilIdle (20000);
+        {
+            const auto& ult = t.notes()[(size_t) sung (t).back()];
+            check ("Lo nuevo entra con el ajuste general de la voz", ult.tune == 0.8f && ult.drift == 0.5f && ult.mod == 0.9f && ult.glide == 0.4f);
+        }
         // fuera de lo grabado pasa la pista
         h.pos = (juce::int64) (SR * 7);
         const auto otra = run (t, h, 4096, &src);
@@ -1064,6 +1075,13 @@ int main (int argc, char** argv)
         if (modo.contains ("sel"))
         {
             for (int i = 0; i < 40; ++i) te->getView().keyPressed (juce::KeyPress ('A', juce::ModifierKeys::commandModifier, 0));
+        }
+        if (modo.contains ("mano"))
+        {
+            // sube a mano la nota de ese punto, como si se arrastrara
+            const juce::Point<float> q (a[8].getFloatValue(), a[9].getFloatValue());
+            dragOn (te->getView(), q, q.translated (0, a[11].getFloatValue()));
+            p.waitUntilIdle (20000);
         }
         if (modo.contains ("nota"))
         {

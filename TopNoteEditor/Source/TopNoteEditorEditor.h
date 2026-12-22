@@ -127,7 +127,8 @@ public:
         setWantsKeyboardFocus (false);
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
     }
-    void set (double v, bool isMixed, bool on);
+    // 'word' se lee en lugar del numero ("varias", "a mano")
+    void set (double v, bool on, const juce::String& word = {});
     double get() const { return value; }
     bool dragging() const { return held; }
     void paint (juce::Graphics&) override;
@@ -153,9 +154,9 @@ public:
 private:
     void put (double v);
     Art& art;
-    juce::String name;
+    juce::String name, word;
     double mn, mx, df, value, start = 0;
-    bool centre, mixed = false, active = true, held = false, moved = false, over = false;
+    bool centre, active = true, held = false, moved = false, over = false;
     juce::uint32 lastWheel = 0;
 };
 
