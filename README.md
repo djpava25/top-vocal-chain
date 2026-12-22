@@ -810,20 +810,23 @@ El motor (`TubeOptoCompressor`) está basado en el código de Dj Pava HM y calib
 
 ## Top Choir
 
-Crea un **coro a partir de una sola voz** (VST3 Windows/macOS + AU en macOS), diseño propio.
+Convierte **una sola voz en un coro** (VST3 Windows/macOS + AU en macOS), diseño propio. La versión 2 tiene motor, sonido y ventana nuevos.
 
-1. **Arrastra tu voz** (WAV, AIFF, FLAC o MP3) o pulsa **Buscar archivo**.
-2. Elige el **Modelo** de coro: Gospel, Pop, Clasico, Urbano, Etereo, Iglesia o **Concierto** (cuántas voces, cuánto se desafinan entre ellas, diferencia de tiempo, vibrato, formantes y sala).
-   - **Concierto** suena como el público coreando en un concierto: 24 personas por parte, cada una algo desafinada, entrando un poco tarde y desde abajo a la nota, parte del público una octava abajo o arriba (hombres y mujeres), voces gritadas y lejanas en una arena grande, más una parte de **Ambiente** con el murmullo de la gente.
-   - Cada cantante del público es **otra persona**, no una copia de tu voz: hombres graves, hombres, mujeres, mujeres agudas, voces nasales y voces roncas, cada una con su garganta, su color, su aire, su vibrato, su afinación y su momento de entrar.
-3. Elige el **Micrófono**: Tubo Clasico, Condensador Estudio, Ribbon, Dinamico Broadcast o Valvula Vintage (color de EQ).
-4. Añade **Octava Arriba / Abajo** y **Armonías**: **Tercera** y **Quinta**, arriba o abajo, **dentro de la tonalidad** (Tono + Escala; en el botón de Tono puedes **detectar la tonalidad** de tu voz).
-5. **ST / MONO** y **Crear Voces**: genera el coro y lo guarda como WAV de 24 bits en *Documentos/Top Choir*. Además guarda **cada voz por separado** (Unísono, Octava arriba, Tercera abajo…, y Ambiente en Concierto) en la carpeta *…_partes*, todas del mismo largo y empezando en el mismo punto.
-6. **Arrastra el coro a FL Studio** desde el recuadro de resultado (o **Abrir carpeta**). En **Voces separadas** arrastra cada voz a su propia pista, o **TODAS** de una vez: FL Studio pone cada archivo en su pista, alineados. Con **▶** lo escuchas en el plugin y con **M** lo escuchas junto a tu voz original.
+1. **Trae la voz.** Pon el plugin en la pista de la voz, pulsa **Transferir** y dale play a la canción: se detiene sola cuando la paras. Si transfieres otra parte, se suma a la anterior. También puedes **Importar** o soltar un archivo (WAV, AIFF, FLAC, MP3 u OGG).
+2. **Elige el estilo**: **Himno** (todos a una, con fuerza), **Gospel**, **Pop**, **Urbano**, **Clásico**, **Iglesia**, **Etéreo** o **Concierto** (el público canta contigo). Cada uno trae su gente, su forma de cantar, su color y su lugar.
+3. **Enciende las voces**: unísono, octava arriba y abajo, tercera arriba y abajo, quinta arriba y abajo, cada una con su volumen. Las armonías salen del **tono y la escala** de la canción, que se detectan con tu voz y puedes cambiar.
+4. **Ajusta a la gente**: cuántos cantan (2 a 48), soltura, más hombres o más mujeres, fuerza, vibrato y afinación. **Otra gente** los cambia a todos por otras personas. En el arrecife cada pólipo es un cantante: se abre cuando canta, y si lo **arrastras** cambia de lugar en el estéreo y en la profundidad.
+5. **Ajusta el lugar**: cinco salas (Estudio, Salón, Teatro, Templo y Estadio), ancho, brillo y cinco micrófonos.
+6. **Escucha con la canción**: con **Con la canción** encendido, el coro suena en su sitio al darle play en el DAW, sin crear nada antes. Con el DAW parado, la barra espaciadora lo escucha dentro del plugin.
+7. **Llévalo a tu programa**: arrastra el coro completo desde la caracola, o una sola voz desde los puntitos de su fila. En **Exportar**: el coro completo, cada voz en su archivo o cada cantante en el suyo, todos del mismo largo y empezando en el mismo punto (WAV de 24 bits).
 
-Cada cantante del coro se crea con PSOLA (cambia la nota sin efecto "ardilla"), con su propia afinación, tiempo, formante, vibrato y lugar en el estéreo.
+**Cómo canta cada persona.** El plugin escucha la voz (nota, sílabas, vocales y consonantes) y cada cantante la vuelve a cantar con su propia garganta, su afinación, su vibrato, sus entradas y sus finales. No son copias de tu voz con retraso, así que el coro no suena a efecto de *chorus*. Las consonantes las lleva una parte del grupo, como en un coro de verdad, para que la letra se entienda.
 
-> Top Choir no está afiliado a ningún otro producto de coros.
+**Consumo.** El coro se canta en segundo plano al cambiar un control; mientras suena la canción, el plugin solo lo reproduce.
+
+Los proyectos guardados con la versión 1 se abren en la 2. Los guardados con la 2 no se abren en la 1.
+
+> Top Choir no está afiliado a ningún otro producto de coros. Las tipografías usan la licencia SIL Open Font (ver `TopChoir/Resources/LICENCIA-tipografias.txt`).
 
 ## Top Voice MIDI
 

@@ -289,8 +289,15 @@ target_link_libraries(TopComp
 # ---------------------------------------------------------------------------
 # TOP CHOIR: genera coros (octavas y armonias) a partir de una voz
 # ---------------------------------------------------------------------------
+juce_add_binary_data(TopChoirData HEADER_NAME TopChoirData.h NAMESPACE TopChoirData SOURCES
+    TopChoir/Resources/arrecife.jpg TopChoir/Resources/polipo.jpg TopChoir/Resources/polipo_alfa.png
+    TopChoir/Resources/pie.jpg TopChoir/Resources/pie_alfa.png TopChoir/Resources/erizo.jpg TopChoir/Resources/erizo_alfa.png
+    TopChoir/Resources/conchas.jpg TopChoir/Resources/conchas_alfa.png
+    TopChoir/Resources/CoralTitulos.ttf TopChoir/Resources/AlegreyaSans-Medium.ttf TopChoir/Resources/AlegreyaSans-ExtraBold.ttf)
+set_target_properties(TopChoirData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 juce_add_plugin(TopChoir
-    COMPANY_NAME                "TopVocal"
+    VERSION                     2.0.0
+    COMPANY_NAME                "AnalogHM"
     BUNDLE_ID                   "com.topvocal.topchoir"
     PRODUCT_NAME                "Top Choir"
     PLUGIN_MANUFACTURER_CODE    Tvoc
@@ -302,19 +309,24 @@ juce_add_plugin(TopChoir
     IS_MIDI_EFFECT              FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD     FALSE
-    VST3_CATEGORIES             Fx Dynamics
+    VST3_CATEGORIES             Fx Spatial
     AU_MAIN_TYPE                kAudioUnitType_Effect
 )
 target_sources(TopChoir PRIVATE
-    TopChoir/Source/TopChoirProcessor.cpp
+    TopChoir/Source/VoiceEar.cpp
     TopChoir/Source/ChoirEngine.cpp
+    TopChoir/Source/ChoirDesk.cpp
+    TopChoir/Source/TopChoirProcessor.cpp
     TopChoir/Source/TopChoirEditor.cpp
 )
 target_include_directories(TopChoir PRIVATE Source TopChoir/Source)
 target_compile_definitions(TopChoir PUBLIC
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_USE_MP3AUDIOFORMAT=1)
+if(MSVC)
+    target_compile_options(TopChoir PRIVATE /utf-8)
+endif()
 target_link_libraries(TopChoir
-    PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PRIVATE TopChoirData juce::juce_audio_processors juce::juce_audio_formats juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
@@ -1304,11 +1316,14 @@ if(TVC_BUILD_TESTS)
     target_compile_definitions(TopCompTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Blue Comp")
     target_link_libraries(TopCompTest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopChoirTest PRODUCT_NAME "TopChoirTest")
-    target_sources(TopChoirTest PRIVATE tests/TopChoirTest.cpp TopChoir/Source/TopChoirProcessor.cpp
-                   TopChoir/Source/TopChoirEditor.cpp TopChoir/Source/ChoirEngine.cpp)
+    target_sources(TopChoirTest PRIVATE tests/TopChoirTest.cpp TopChoir/Source/VoiceEar.cpp TopChoir/Source/ChoirEngine.cpp TopChoir/Source/ChoirDesk.cpp
+                   TopChoir/Source/TopChoirProcessor.cpp TopChoir/Source/TopChoirEditor.cpp)
     target_include_directories(TopChoirTest PRIVATE Source TopChoir/Source)
-    target_compile_definitions(TopChoirTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Choir")
-    target_link_libraries(TopChoirTest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    target_compile_definitions(TopChoirTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_USE_MP3AUDIOFORMAT=1 JucePlugin_Name="Top Choir")
+    if(MSVC)
+        target_compile_options(TopChoirTest PRIVATE /utf-8)
+    endif()
+    target_link_libraries(TopChoirTest PRIVATE TopChoirData juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra juce::juce_recommended_config_flags)
     juce_add_console_app(TopVoiceMidiTest PRODUCT_NAME "TopVoiceMidiTest")
     target_sources(TopVoiceMidiTest PRIVATE tests/TopVoiceMidiTest.cpp TopVoiceMidi/Source/TopVoiceMidiProcessor.cpp
                    TopVoiceMidi/Source/TopVoiceMidiEditor.cpp)
@@ -1454,4 +1469,16 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopSpectraTest PRIVATE Source TopSpectra/Source)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+endif()
+
+# ---------------------------------------------------------------------------
+# Prueba de "quitar del mixer" (solo para GitHub Actions): carga un .vst3, abre y cierra la
+# ventana, lo borra (descarga de la DLL) y avisa si se queda congelado.
+# ---------------------------------------------------------------------------
+option(TVC_PRUEBA_DESCARGA "Compilar la prueba de quitar plugins del mixer" OFF)
+if(TVC_PRUEBA_DESCARGA)
+    juce_add_console_app(PruebaDescarga PRODUCT_NAME "PruebaDescarga")
+    target_sources(PruebaDescarga PRIVATE tests/PruebaDescarga.cpp)
+    target_compile_definitions(PruebaDescarga PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(PruebaDescarga PRIVATE juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
