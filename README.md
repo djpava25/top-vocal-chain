@@ -840,27 +840,41 @@ Para tocar un instrumento de FL Studio en vivo: en el engrane del plugin → aju
 
 ## Top Note Editor
 
-Editor de notas por "blobs": ves cada nota cantada como una forma en un piano roll y la editas a mano.
+Afinación de voz nota por nota. Cada nota cantada aparece como una **pluma**: la línea del centro es la afinación, el ancho es el volumen y el cañón desnudo de delante es su consonante. El color dice cómo está: turquesa y azul = en su sitio, verde = casi, naranja y rojo = desafinada.
 
-1. **TRANSFERIR**: pulsa y dale play en tu DAW a la pista de voz; pulsa otra vez para terminar. La toma queda anclada a la línea de tiempo y al reproducir suena con tus ediciones en su sitio. También puedes **IMPORTAR** o arrastrar un WAV/AIFF/FLAC/MP3.
-2. Algoritmo **Melódico** (voz e instrumentos de una nota) o **Percusivo** (batería: todas las notas en una línea).
-3. Herramientas:
-   - **Principal**: arriba/abajo = tono por semitonos (Alt = centésimas), izquierda/derecha = tiempo con cuadrícula (Alt = libre), bordes = duración, doble clic = afinar, doble clic justo encima = dividir (en la unión = unir).
-   - **Modulación** (vibrato 0-200 %), **Deriva**, **Formantes** (timbre sin cambiar la nota), **Amplitud** (volumen y silenciar), **Separar**.
-4. Macros: **Corregir afinación** (centro y deriva), **Cuantizar tiempo** (1/4 … 1/32 al tempo del DAW) y **Nivelar notas**.
-5. Tonalidad/escala con **Ajustar a escala**, deshacer/rehacer, PLAY interno y **EXPORTAR WAV** para arrastrar al DAW.
+**Traer la voz**
+- **Transferir**: pulsa y dale play a la pista en tu DAW. Se detiene sola cuando paras la canción y queda anclada a la línea de tiempo. Si transfieres otra parte se suma a lo que ya había, sin borrar lo editado.
+- **Importar** o soltar un archivo (WAV, AIFF, FLAC, MP3, OGG). Mono o estéreo.
+- El tono de la canción se detecta solo y se puede cambiar arriba.
 
-Atajos: Ctrl+Z / Ctrl+Y, Ctrl+A, flechas (tono y tiempo), Supr (silenciar), espacio (play), Ctrl+rueda (zoom).
+**Afinar todo de una vez**
+- Cuatro estilos: **Natural**, **Pop**, **Firme** y **Robot**. Sin nada seleccionado valen para toda la voz; con notas seleccionadas, solo para ellas.
+- Perillas: **Afinación** (cuánto se acerca cada nota a la escala), **Deriva**, **Vibrato**, **Paso** (cómo se une una nota con la siguiente), **Timbre**, **Volumen**, **Eses** (las consonantes) y **Parejo** (iguala el volumen entre notas).
+- La afinación automática no es definitiva: si cambias la escala se recoloca sola, y las notas que moviste a mano no se tocan.
+- **Ritmo**: acerca el comienzo de cada nota a la rejilla de la canción.
 
-> Top Note Editor es un diseño propio y no está afiliado a Celemony ni a Melodyne. No incluye el algoritmo polifónico (acordes) ni el editor de sonido espectral.
+**A mano**
+- **Mover**: arriba y abajo cambia la nota (cae en la escala; con Alt, libre), a los lados el tiempo, y en las puntas la duración. Las notas ligadas estiran a sus vecinas y las consonantes viajan enteras.
+- **Vibrato, Deriva, Paso, Timbre, Volumen, Eses**: arrastra sobre la nota. **Cortar** divide una nota o junta dos.
+- Doble clic afina la nota. Clic derecho: más opciones.
 
-### Motor nuevo (v2)
-- Las notas editadas se procesan en **islas continuas**, con transiciones de tono suaves entre notas. Antes cada nota se cortaba y se pegaba, y eso causaba clics y "voces dobles" en los bordes.
-- **Re-alineado**: en los bordes de cada isla, el audio procesado vuelve a coincidir en fase con el original (−42 dB de diferencia en el empalme). Lo que no editas queda idéntico.
-- **Control de volumen**: al subir o bajar el tono, la nota conserva su volumen original (antes perdía ~1.7 dB).
-- Marcas de tono alineadas por correlación, igual que el HIGH Q de Top Tune.
-- **Navegación**: barras de desplazamiento abajo y a la derecha, ← → (Shift = página), Inicio/Fin, Shift+rueda o rueda sobre la regla, Alt+arrastrar o botón central (mano). Además, la vista sigue la reproducción.
-- **Arrastrar al DAW** (botón naranja abajo a la derecha): agárralo y suéltalo en la lista de reproducción. Crea la voz afinada sola (y la reutiliza si no cambiaste nada). Con **"Empezar en el compás 1"**, el WAV trae silencio hasta donde empezaba la toma, así que al soltarlo en el compás 1 queda alineado con la voz original. Un clic sin arrastrar abre la carpeta del archivo.
+**Escuchar y exportar**
+- Suena con los cambios al reproducir el DAW, y también dentro del plugin con el DAW parado (barra espaciadora, repetición arrastrando sobre la regla). **Original** compara con la voz tal como se cantó.
+- Arrastra la voz afinada al DAW, o guárdala en WAV de 24 bits. También exporta las notas en MIDI.
+- El proyecto guarda la voz dentro, comprimida sin pérdida: no depende de archivos sueltos.
+
+Atajos: Ctrl+Z / Ctrl+Y, Ctrl+A, flechas (nota y tiempo; Shift = octava o 50 ms, Alt = fino), Supr (silenciar), espacio (escuchar), 1 a 8 (herramientas), F (ver todo), Ctrl+rueda (acercar), Shift+rueda (avanzar).
+
+**El motor (versión 2)**
+- Lo que no se toca sale idéntico al original, muestra a muestra.
+- El tono se sigue por el camino más probable entre candidatos, así no salta de octava. Las notas se separan por melodía y por sílaba.
+- Cada ciclo de la voz se recoloca separando las cuerdas vocales de la boca que les da forma: el timbre no cambia con la nota y se puede mover aparte.
+- Solo se recalcula la frase que cambió: mover una nota se oye al momento, también en tomas largas.
+- Abre los proyectos de la versión 1 con sus cambios.
+
+No separa acordes: es para una voz o un instrumento de una sola nota a la vez. Con *Material: percusión* cada golpe es una nota.
+
+> Top Note Editor es un diseño propio. Las tipografías Mukta y Shrikhand usan la SIL Open Font License (`TopNoteEditor/Resources/LICENCIA-tipografias.txt`).
 
 ## Top Smooth
 

@@ -348,10 +348,16 @@ target_link_libraries(TopVoiceMidi
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
-# TOP NOTE EDITOR: editor de notas por blobs (tono, tiempo, vibrato, deriva, formantes, volumen)
+# TOP NOTE EDITOR 2: afinacion de voz nota por nota (tono, tiempo, vibrato, deriva, paso, timbre, volumen, consonantes)
 # ---------------------------------------------------------------------------
+juce_add_binary_data(TopNoteEditorData HEADER_NAME TopNoteData.h NAMESPACE TopNoteData SOURCES
+    TopNoteEditor/Resources/selva.jpg TopNoteEditor/Resources/malaquita.jpg TopNoteEditor/Resources/nacar.jpg
+    TopNoteEditor/Resources/larimar.jpg TopNoteEditor/Resources/larimar_alfa.png
+    TopNoteEditor/Resources/Shrikhand.ttf TopNoteEditor/Resources/Mukta-Medium.ttf TopNoteEditor/Resources/Mukta-Bold.ttf)
+set_target_properties(TopNoteEditorData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 juce_add_plugin(TopNoteEditor
-    COMPANY_NAME                "TopVocal"
+    VERSION                     2.0.0
+    COMPANY_NAME                "AnalogHM"
     BUNDLE_ID                   "com.topvocal.topnoteeditor"
     PRODUCT_NAME                "Top Note Editor"
     PLUGIN_MANUFACTURER_CODE    Tvoc
@@ -374,8 +380,11 @@ target_sources(TopNoteEditor PRIVATE
 target_include_directories(TopNoteEditor PRIVATE Source TopNoteEditor/Source)
 target_compile_definitions(TopNoteEditor PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_USE_MP3AUDIOFORMAT=1)
+if(MSVC)
+    target_compile_options(TopNoteEditor PRIVATE /utf-8)
+endif()
 target_link_libraries(TopNoteEditor
-    PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra
+    PRIVATE TopNoteEditorData juce::juce_audio_processors juce::juce_audio_formats juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
@@ -1320,7 +1329,10 @@ if(TVC_BUILD_TESTS)
                    TopNoteEditor/Source/TopNoteEditorProcessor.cpp TopNoteEditor/Source/TopNoteEditorEditor.cpp)
     target_include_directories(TopNoteEditorTest PRIVATE Source TopNoteEditor/Source)
     target_compile_definitions(TopNoteEditorTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_USE_MP3AUDIOFORMAT=1 JucePlugin_Name="Top Note Editor")
-    target_link_libraries(TopNoteEditorTest PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra juce::juce_recommended_config_flags)
+    if(MSVC)
+        target_compile_options(TopNoteEditorTest PRIVATE /utf-8)
+    endif()
+    target_link_libraries(TopNoteEditorTest PRIVATE TopNoteEditorData juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_gui_basics juce::juce_gui_extra juce::juce_recommended_config_flags)
     juce_add_console_app(TopSmoothTest PRODUCT_NAME "TopSmoothTest")
     target_sources(TopSmoothTest PRIVATE tests/TopSmoothTest.cpp TopSmooth/Source/TopSmoothProcessor.cpp TopSmooth/Source/TopSmoothEditor.cpp)
     target_include_directories(TopSmoothTest PRIVATE Source TopSmooth/Source)
@@ -1454,4 +1466,16 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopSpectraTest PRIVATE Source TopSpectra/Source)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+endif()
+
+# ---------------------------------------------------------------------------
+# Prueba de "quitar del mixer" (solo para GitHub Actions): carga un .vst3, abre y cierra la
+# ventana, lo borra (descarga de la DLL) y avisa si se queda congelado.
+# ---------------------------------------------------------------------------
+option(TVC_PRUEBA_DESCARGA "Compilar la prueba de quitar plugins del mixer" OFF)
+if(TVC_PRUEBA_DESCARGA)
+    juce_add_console_app(PruebaDescarga PRODUCT_NAME "PruebaDescarga")
+    target_sources(PruebaDescarga PRIVATE tests/PruebaDescarga.cpp)
+    target_compile_definitions(PruebaDescarga PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(PruebaDescarga PRIVATE juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
