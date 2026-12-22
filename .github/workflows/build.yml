@@ -60,6 +60,9 @@ on:
       - '.github/workflows/topeq.yml'
       - '.github/workflows/plugin-build.yml'
       - 'docs/**'
+      # AnalogHM Plugin Builder (Nemotron): tiene su propia compilacion en nemotron.yml
+      - 'builder/**'
+      - '.github/workflows/nemotron.yml'
   pull_request:
   workflow_dispatch:
 
