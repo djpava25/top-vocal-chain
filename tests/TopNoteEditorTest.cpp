@@ -6,6 +6,7 @@
 #include "TopNoteEditorProcessor.h"
 #include "TopNoteEditorEditor.h"
 #include <cstdio>
+#include <thread>
 
 static int fails = 0, total = 0;
 static void check (const char* n, bool ok, const juce::String& info = {})
@@ -1005,6 +1006,77 @@ static int tests()
         ed.reset();
         std::unique_ptr<juce::AudioProcessorEditor> e2 (q.createEditor());
         check ("Cerrar y volver a abrir la ventana", e2 != nullptr);
+    }
+    // ---- el audio en su propio hilo mientras se edita, se transfiere y se cambia de proyecto ----
+    {
+        TopNoteEditorProcessor q;
+        q.prepareToPlay (SR, 256);
+        q.loadBuffer (src, SR, 0, "Voz");
+        q.waitUntilIdle (20000);
+        std::atomic<bool> stop{ false }, playing{ true }, bad{ false };
+        std::atomic<int> blocks{ 0 };
+        std::thread audio (
+            [&]
+            {
+                FakeHead h;
+                q.setPlayHead (&h);
+                juce::AudioBuffer<float> b (2, 256);
+                while (! stop.load())
+                {
+                    h.playing = playing.load();
+                    if (h.pos > N) h.pos = 0;
+                    for (int i = 0; i < 256; ++i)
+                    {
+                        const float v = src[(size_t) ((h.pos + i) % N)];
+                        b.setSample (0, i, v);
+                        b.setSample (1, i, v);
+                    }
+                    juce::MidiBuffer m;
+                    q.processBlock (b, m);
+                    if (h.playing) h.pos += 256;
+                    if (! (b.getMagnitude (0, 256) < 8.0f)) bad = true;
+                    ++blocks;
+                    std::this_thread::sleep_for (std::chrono::microseconds (300));
+                }
+                q.setPlayHead (nullptr);
+            });
+        juce::Random r (5);
+        juce::MemoryBlock estado;
+        q.getStateInformation (estado);
+        for (int k = 0; k < 160; ++k)
+        {
+            const auto s = sung (q);
+            switch (r.nextInt (9))
+            {
+                case 0: q.undo(); break;
+                case 1: q.redo(); break;
+                case 2: q.original.store (r.nextBool()); break;
+                case 3: playing = r.nextBool(); break;
+                case 4: q.startPreview (r.nextFloat() * (float) SR, -1.0); break;
+                case 5: q.setTransfer (! q.isTransferring()); break;
+                case 6: q.tuneNotes ({}, r.nextFloat(), r.nextFloat(), 1, 0.5f); break;
+                case 7:
+                    if (k % 5 == 0) q.setStateInformation (estado.getData(), (int) estado.getSize());
+                    break;
+                default:
+                    if (! s.empty())
+                    {
+                        q.beginEdit();
+                        auto& n = q.notes()[(size_t) s[(size_t) r.nextInt ((int) s.size())]];
+                        n.shift = r.nextFloat() * 8 - 4;
+                        n.hand = true;
+                        q.notesChanged();
+                    }
+            }
+            juce::Thread::sleep (r.nextInt (12));
+            q.waitUntilIdle (1);
+        }
+        q.setTransfer (false);
+        stop = true;
+        audio.join();
+        const bool idle = q.waitUntilIdle (20000);
+        check ("Editar, transferir y abrir proyectos con el audio andando", idle && ! bad.load() && blocks.load() > 100,
+               juce::String (blocks.load()) + " bloques");
     }
     {
         Buf largo;
