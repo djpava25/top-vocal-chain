@@ -175,7 +175,7 @@ private:
         choir::Singer who;
         juce::Point<float> at; // donde pisa
         float size = 1, depth = 9;
-        float open = 0, seen = -1, rest = 0.4f, glow = 0;
+        float open = 0, seen = -1, rest = 0.4f, glow = 0, tired = 0;
         bool flip = false;
     };
     void arrange (bool force);
@@ -195,7 +195,7 @@ private:
     int showSeen = -1;
     std::shared_ptr<const TopChoirProcessor::Show> show;
     juce::Image back;
-    float backScale = 0, wave = 9, wait = 0;
+    float backScale = 0, wave = 9, wait = 0, time = 0;
     float zoom = 1, offX = 0, offY = 0;
     int hover = -1, held = -1;
     bool moved = false, live = false;

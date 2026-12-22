@@ -3,6 +3,8 @@
 //   TopChoirTest --snapshot salida.png voz.wav|- ancho alto escala modos [segundo] [x y]
 //        modos: suena, abierto, mano, <estilo>, partes, consola
 //   TopChoirTest --rapidez voz.wav            cuanto cuesta cantar y dibujar
+//   TopChoirTest --pelicula carpeta voz.wav ancho alto escala corte
+//        los cuadros (30 por segundo) y el audio del plugin cantando: Himno, y desde el segundo 'corte' Gospel a cuatro voces
 #include "TopChoirProcessor.h"
 #include "TopChoirEditor.h"
 #include <cstdio>
@@ -252,6 +254,55 @@ static int snapshotMode (const juce::StringArray& a)
     return ok ? 0 : 1;
 }
 
+static int film (const juce::StringArray& a)
+{
+    TopChoirProcessor p;
+    p.prepareToPlay (SR, 512);
+    double r = SR;
+    const auto v = loadMono (a[3], r);
+    p.loadVoice ({ v }, r, 0, "Voz", true);
+    p.waitUntilIdle (120000);
+    TopChoirEditor e (p);
+    e.setSize (a[4].getIntValue(), a[5].getIntValue());
+    const auto cut = (juce::int64) (a[7].getDoubleValue() * SR);
+    for (int i = 0; i < 200; ++i) e.tickNow();
+    FakeHead h;
+    LR all;
+    const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (a[2]);
+    dir.createDirectory();
+    int frame = 0;
+    for (bool second = false; h.pos < (juce::int64) (v.size() + 1.5 * SR); ++frame)
+    {
+        if (! second && h.pos >= cut)
+        {
+            second = true;
+            p.applyStyle (0);
+            for (auto* id : { "oct_up", "third_up", "fifth_down" }) p.setValue (id, 1);
+            p.setValue ("lv_oct_up", -4);
+            p.waitUntilIdle (120000);
+        }
+        const auto o = run (p, h, 1600, &v, 0, 400);
+        all.l.insert (all.l.end(), o.l.begin(), o.l.end());
+        all.r.insert (all.r.end(), o.r.begin(), o.r.end());
+        e.tickNow();
+        const auto f = dir.getChildFile (juce::String (frame).paddedLeft ('0', 5) + ".jpg");
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::JPEGImageFormat j;
+        j.setQuality (0.95f);
+        j.writeImageToStream (e.createComponentSnapshot (e.getLocalBounds(), true, a[6].getFloatValue()), os);
+    }
+    const auto f = dir.getChildFile ("audio.wav");
+    f.deleteFile();
+    juce::WavAudioFormat w;
+    std::unique_ptr<juce::FileOutputStream> os (f.createOutputStream());
+    std::unique_ptr<juce::AudioFormatWriter> wr (w.createWriterFor (os.get(), SR, 2, 24, {}, 0));
+    os.release();
+    const float* c[2]{ all.l.data(), all.r.data() };
+    wr->writeFromFloatArrays (c, 2, (int) all.l.size());
+    std::printf ("%d cuadros\n", frame);
+    return 0;
+}
 static int speed (const juce::String& path)
 {
     double r = SR;
@@ -312,6 +363,7 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     juce::StringArray args (argv, argc);
     if (argc > 6 && args[1] == "--snapshot") return snapshotMode (args);
+    if (argc > 7 && args[1] == "--pelicula") return film (args);
     if (argc > 2 && args[1] == "--rapidez") return speed (args[2]);
 
     // La mayor: La4 (69) y Mi4 (64), con una consonante delante

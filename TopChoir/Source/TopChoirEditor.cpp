@@ -609,14 +609,18 @@ void Stage::tick (float dt)
     const bool playing = (proc.hostPlaying.load() && proc.follow.load() && ! proc.isTransferring()) || proc.previewing.load();
     const double at = proc.playPos.load();
     const bool voice = proc.hasVoice();
+    time = playing ? time + dt : 0;
     if (wave < 3) wave += dt * 1.5f;
     bool changed = false;
     for (int i = 0; i < (int) people.size(); ++i)
     {
         auto& b = people[(size_t) i];
-        float lv = 0;
-        if (playing && show != nullptr) lv = lim (proc.levelOf (*show, i, at) * 1.35f, 0.0f, 1.0f);
-        float aim = ! voice ? 0.05f + 0.16f * b.rest : playing ? 0.30f * b.rest + 1.0f * std::sqrt (lv) : b.rest;
+        // cada silaba lo abre de golpe y, si la nota se queda, se relaja un poco y se mece
+        float o = 0;
+        if (playing && show != nullptr) o = lim ((20.0f * std::log10 (proc.levelOf (*show, i, at) + 1.0e-5f) + 34.0f) / 24.0f, 0.0f, 1.0f);
+        b.tired += (o - b.tired) * (1 - std::exp (-dt / (o > b.tired ? 0.45f : 0.09f)));
+        const float sway = std::sin (6.2832f * (time * (0.75f + 0.35f * b.rest) + 5.0f * b.who.x + 3.0f * b.who.z));
+        float aim = ! voice ? 0.05f + 0.16f * b.rest : playing ? 0.25f * b.rest * (1 - o) + o * (1.0f - 0.26f * b.tired + 0.06f * sway) : b.rest;
         if (wave < 3)
         {
             const float d = (wave * 1.25f - (std::abs (b.who.x) * 0.85f + b.who.z * 0.35f)) / 0.20f;
@@ -624,8 +628,8 @@ void Stage::tick (float dt)
         }
         if (dropping) aim = 0.9f;
         aim = lim (aim, 0.0f, 1.0f);
-        b.open += (aim - b.open) * (1 - std::exp (-dt / (aim > b.open ? 0.050f : 0.170f)));
-        const float glow = playing ? std::sqrt (lv) : wave < 3 ? juce::jmax (0.0f, b.open - b.rest) : 0.0f;
+        b.open += (aim - b.open) * (1 - std::exp (-dt / (aim > b.open ? 0.045f : 0.110f)));
+        const float glow = playing ? o * (1.0f - 0.22f * b.tired) : wave < 3 ? juce::jmax (0.0f, b.open - b.rest) : 0.0f;
         b.glow += (glow - b.glow) * (1 - std::exp (-dt / (glow > b.glow ? 0.040f : 0.200f)));
         const float seen = (float) juce::roundToInt (b.open * 15) + 0.1f * std::round (b.glow * 9.0f);
         changed = changed || std::abs (seen - b.seen) > 0.05f;
@@ -675,8 +679,8 @@ void Stage::light (juce::Graphics& g)
             y0 = juce::jmin (y0, d);
             y1 = juce::jmax (y1, f);
         };
-        spot (b.at.x, mouthY - cw * 0.30f, cw * 1.15f, cw * 1.05f, 0.42f * b.glow);
-        spot (b.at.x, b.at.y - 4 * b.size, cw * 1.35f, cw * 0.46f, 0.50f * b.glow);
+        spot (b.at.x, mouthY - cw * 0.30f, cw * 1.15f, cw * 1.05f, 0.27f * b.glow);
+        spot (b.at.x, b.at.y - 4 * b.size, cw * 1.35f, cw * 0.46f, 0.36f * b.glow);
     }
     if (x1 < x0) return;
     x0 = juce::jmax (0, x0 - 1);
@@ -691,7 +695,8 @@ void Stage::light (juce::Graphics& g)
             for (int x = 0; x < nw; ++x)
             {
                 const auto* p = &glowMap[(size_t) (((y + y0) * w + x + x0) * 3)];
-                const float r = 1 - std::exp (-p[0]), gr = 1 - std::exp (-p[1]), b = 1 - std::exp (-p[2]), a = juce::jmax (r, gr, b);
+                const float r = 0.8f * (1 - std::exp (-p[0])), gr = 0.8f * (1 - std::exp (-p[1])), b = 0.8f * (1 - std::exp (-p[2])),
+                            a = juce::jmax (r, gr, b);
                 auto* d = o.getPixelPointer (x, y);
                 d[0] = (juce::uint8) (b * 255);
                 d[1] = (juce::uint8) (gr * 255);
