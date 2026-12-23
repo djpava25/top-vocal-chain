@@ -245,6 +245,7 @@ La cadena lateral sale **antes** de GANANCIA, así que mover esa perilla nunca c
 | Ataque con un pico fuerte (mitad) | 1.2 ms | 1.5 ms o menos |
 | Soltado de la mitad: golpe corto / 20 s comprimiendo | 60 / 155 ms | 60 ms, y más lento tras mucha compresión |
 | Cola del soltado | 0.4 a 3 s, según lo que comprimió | 0.5 a 5 s |
+| Reducción máxima, con la entrada a +20 dBu | 28 dB | hasta 40 dB |
 | Distorsión a +24 dBu de salida | 0.25 % | menos de 0.35 % |
 | Distorsión en 50 Hz con 15 dB de reducción | 0.5 % | 0.7 % o menos |
 
