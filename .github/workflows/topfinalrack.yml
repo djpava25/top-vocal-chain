@@ -1,4 +1,4 @@
-# Top Final Rack: compilacion propia (Windows VST3 + macOS VST3/AU) y pruebas de sonido en Windows.
+# Top Final Rack 2: compilacion propia (Windows VST3 + macOS VST3/AU) y pruebas de sonido y de la ventana en Windows.
 name: Top Final Rack
 
 on:
@@ -7,8 +7,6 @@ on:
     paths:
       - 'TopFinalRack/**'
       - 'tests/TopFinalRackTest.cpp'
-      - 'Source/Render3D.h'
-      - 'Top3A/Source/T3AParts.h'
       - 'TopMeter/Source/MeterDsp.h'
       - '.github/workflows/topfinalrack.yml'
   workflow_dispatch:
@@ -64,17 +62,16 @@ jobs:
       - name: Build
         shell: bash
         run: cmake --build build --config Release --parallel 4 --target TopFinalRackTest
-      - name: Pruebas (48 kHz y 44.1 kHz)
+      - name: Pruebas (aparatos, rack y ventana)
         shell: bash
         run: |
           exe=$(find build -name "TopFinalRackTest.exe" | head -1)
           "$exe"
-          "$exe" --sr 44100
       - name: Captura de la interfaz
         shell: bash
         run: |
           exe=$(find build -name "TopFinalRackTest.exe" | head -1)
-          "$exe" --snapshot top-final-rack-windows.png 1 1.3889
+          "$exe" --foto top-final-rack-windows.png 3 1.25 5
       - uses: actions/upload-artifact@v4
         with:
           name: TopFinalRack-captura-Windows

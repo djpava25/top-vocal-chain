@@ -1,139 +1,84 @@
 #include "TopFinalRackProcessor.h"
-#include "TopFinalRackEditor.h"
+#include "Presets.h"
+#if ! TFR_SIN_VENTANA
+ #include "TopFinalRackEditor.h"
+#endif
 
 namespace
 {
     using juce::String;
     String U (const char* s) { return String::fromUTF8 (s); }
-    String hzText (float v)
-    {
-        if (v >= 1000.0f) return String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz";
-        return String (v, 0) + " Hz";
-    }
+    String U (const std::string& s) { return String::fromUTF8 (s.c_str()); }
     String dbText (float v) { return (v > 0.05f ? "+" : "") + String (v, 1) + " dB"; }
-
-    struct Preset { const char* name; std::vector<std::pair<const char*, float>> v; };
-    // valores en unidades reales (Hz, dB, %, indices de las opciones)
-    const std::vector<Preset>& presets()
-    {
-        static const std::vector<Preset> p {
-            { "Inicio (neutral)", {} },
-            { "Reggaeton / Dembow fuerte", {
-                { "p_mono", 110 },
-                { "e_lf", 2 }, { "e_lb", 3 }, { "e_la", 2 }, { "e_mf", 3 }, { "e_mg", 1.0f }, { "e_hf", 4 }, { "e_hbw", 7 }, { "e_hb", 2 }, { "e_tube", 3 },
-                { "c_thr", -14 }, { "c_ratio", 1 }, { "c_att", 4 }, { "c_rel", 4 }, { "c_sc", 100 },
-                { "t_lvl", 2 }, { "t_spd", 0 },
-                { "k_rep", 1.5f }, { "k_knee", 30 },
-                { "l_push", 8 }, { "l_att", 1.5f }, { "l_rel", 100 }, { "l_style", 1 }, { "l_link", 80 }, { "o_target", 3 } } },
-            { "Trap 808 (graves al frente)", {
-                { "p_mono", 120 },
-                { "e_lf", 1 }, { "e_lb", 3 }, { "e_la", 1 }, { "e_haf", 2 }, { "e_ha", 1 }, { "e_tube", 4 },
-                { "c_thr", -12 }, { "c_att", 5 }, { "c_rel", 4 }, { "c_sc", 150 },
-                { "t_lvl", 1 }, { "t_spd", 0 },
-                { "k_rep", 1.0f }, { "k_knee", 60 },
-                { "l_push", 7 }, { "l_att", 3.0f }, { "l_rel", 200 }, { "l_style", 1 }, { "o_target", 2 } } },
-            { "Streaming limpio (-1 dBTP)", {
-                { "c_thr", -8 }, { "t_lvl", -3 }, { "k_rep", 3 }, { "l_push", 3 }, { "l_style", 0 }, { "l_rel", 200 }, { "o_target", 0 } } },
-            { "Club (muy fuerte)", {
-                { "p_mono", 120 }, { "e_lb", 2 }, { "e_la", 1 },
-                { "c_thr", -16 }, { "c_att", 4 }, { "c_sc", 120 },
-                { "t_lvl", 4 }, { "t_spd", 0 },
-                { "k_rep", 1.0f }, { "k_knee", 20 },
-                { "l_push", 11 }, { "l_style", 2 }, { "l_rel", 80 }, { "l_ceil", -0.5f }, { "o_target", 4 } } },
-            { "Pop / balada brillante", {
-                { "e_hf", 6 }, { "e_hb", 3 }, { "e_hbw", 8 }, { "e_mf", 2 }, { "e_mg", 0.5f },
-                { "c_thr", -10 }, { "t_spd", 1 }, { "k_rep", 3 }, { "l_push", 5 }, { "l_style", 0 }, { "o_target", 1 } } },
-            { "Salsa / merengue (calido)", {
-                { "e_lf", 3 }, { "e_lb", 2 }, { "e_mf", 1 }, { "e_mg", 0.5f }, { "e_tube", 4 },
-                { "c_thr", -10 }, { "c_att", 5 },
-                { "t_lvl", 3 }, { "t_spd", 0 }, { "t_bias", 20 },
-                { "l_push", 6 }, { "l_style", 1 }, { "o_target", 2 } } },
-            { "Solo limitador transparente", {
-                { "p_in", 0 }, { "e_in", 0 }, { "c_in", 0 }, { "t_in", 0 }, { "k_in", 0 }, { "l_style", 0 }, { "l_rel", 250 } } } };
-        return p;
-    }
+    bool esDeEspacio (const String& id) { return id.length() > 3 && id[0] == 's' && id[2] == '_'; }
+    int espacioDe (const String& id) { return (int) id[1] - (int) '1'; }
 }
 
+// ============================================================================================ controles de los espacios
+ParamEspacio::ParamEspacio (TopFinalRackProcessor& p, int e, int c)
+    : juce::RangedAudioParameter (juce::ParameterID { TopFinalRackProcessor::idCtl (e, c), 1 }, "Espacio " + String (e + 1) + " control " + String (c + 1)), espacio (e), control (c), proc (p) {}
+const tfr::Control& ParamEspacio::ficha() const { return tfr::ficha (proc.tipo (espacio)).c[(size_t) control]; }
+float ParamEspacio::getDefaultValue() const { const auto& c = ficha(); return c.forma == tfr::Control::nada ? 0.0f : (float) c.inicial(); }
+String ParamEspacio::getName (int max) const
+{
+    const auto& c = ficha(); String s = String (espacio + 1) + " ";
+    s << (c.forma == tfr::Control::nada ? U ("(libre) ") + String (control + 1) : U (tfr::ficha (proc.tipo (espacio)).nombre) + " " + U (c.nombre)); return s.substring (0, max);
+}
+String ParamEspacio::getText (float x, int) const { const auto& c = ficha(); return c.forma == tfr::Control::nada ? String ("-") : U (c.texto (x)); }
+float ParamEspacio::getValueForText (const String& t) const
+{
+    const auto& c = ficha(); const auto s = t.trim();
+    if (c.forma == tfr::Control::lista) { for (int k = 0; k < c.pasos(); ++k) if (U (c.opcion (k)).equalsIgnoreCase (s)) return (float) c.norma (k); for (int k = 0; k < c.pasos(); ++k) if (U (c.opcion (k)).startsWithIgnoreCase (s)) return (float) c.norma (k); return getValue(); }
+    if (s.startsWithIgnoreCase ("off")) return c.forma == tfr::Control::limite ? 1.0f : 0.0f;
+    if (! s.containsAnyOf ("0123456789")) return getDefaultValue();
+    double v = s.retainCharacters ("0123456789.,-").replaceCharacter (',', '.').getDoubleValue(); const String u (c.unidad);
+    if (s.containsIgnoreCase ("k") && (u == "Hz" || c.forma == tfr::Control::corte)) v *= 1000.0; if (u == "%") v *= 0.01; if (u == "LR" && s.startsWithIgnoreCase ("L")) v = -std::abs (v); return (float) c.norma (v);
+}
+int ParamEspacio::getNumSteps() const { const auto& c = ficha(); return c.forma == tfr::Control::lista ? c.pasos() : juce::AudioProcessor::getDefaultNumParameterSteps(); }
+bool ParamEspacio::isDiscrete() const { return ficha().forma == tfr::Control::lista; }
+
+// ============================================================================================ textos fijos
 float TopFinalRackProcessor::targetLufs (int k) { static const float t[5] { -14, -11, -9, -8, -6 }; return t[juce::jlimit (0, 4, k)]; }
-const juce::StringArray& TopFinalRackProcessor::targetNames()
-{
-    static const juce::StringArray n { "-14 Streaming", "-11 Pop", "-9 Urbano", "-8 Urbano fuerte", "-6 Club" };
-    return n;
-}
+const juce::StringArray& TopFinalRackProcessor::targetNames() { static const juce::StringArray n { "-14 Streaming", "-11 Pop", "-9 Urbano", "-8 Urbano fuerte", "-6 Club" }; return n; }
+double TopFinalRackProcessor::calDb (int k) { static const double c[7] { -20, -18, -16, -14, -12, -10, -8 }; return c[juce::jlimit (0, 6, k)]; }
+const juce::StringArray& TopFinalRackProcessor::calNames() { static const juce::StringArray n { "-20 dBFS", "-18 dBFS", "-16 dBFS", "-14 dBFS", "-12 dBFS", "-10 dBFS", "-8 dBFS" }; return n; }
 
-juce::AudioProcessorValueTreeState::ParameterLayout TopFinalRackProcessor::createLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout TopFinalRackProcessor::crea()
 {
-    using namespace juce;
+    using namespace juce; for (auto& t : tipoAhora) t = 0;
     std::vector<std::unique_ptr<RangedAudioParameter>> ps;
-    auto F = [&] (const char* id, const char* name, NormalisableRange<float> r, float def, std::function<String (float, int)> txt)
-    { ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, U (name), r, def, AudioParameterFloatAttributes().withStringFromValueFunction (txt))); };
-    auto Fs = [&] (const char* id, const char* name, float lo, float hi, float centre, float def, std::function<String (float, int)> txt)
-    { NormalisableRange<float> r (lo, hi); r.setSkewForCentre (centre); F (id, name, r, def, txt); };
-    auto C = [&] (const char* id, const char* name, StringArray items, int def)
-    { ps.push_back (std::make_unique<AudioParameterChoice> (ParameterID { id, 1 }, U (name), items, def)); };
-    auto B = [&] (const char* id, const char* name, bool def)
-    { ps.push_back (std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, U (name), def)); };
-    auto dB = [] (float v, int) { return dbText (v); };
-    auto steps = [] (float v, int) { return String (v, 1); };
-    auto pct = [] (float v, int) { return String (v, 0) + " %"; };
-
-    B ("rackIn", "Rack encendido", true);
-    // 01 PREP-1
-    B ("p_in", "PREP-1 encendido", true);
-    F ("p_trim", "Entrada", { -12.0f, 12.0f, 0.1f }, 0.0f, dB);
-    Fs ("p_mono", "Graves en mono", 20.0f, 300.0f, 100.0f, 20.0f, [] (float v, int) { return v <= 20.5f ? U ("Apagado") : U ("debajo de ") + hzText (v); });
-    F ("p_width", "Ancho", { 0.0f, 200.0f, 1.0f }, 100.0f, pct);
-    // 02 PEQ-2
-    B ("e_in", "PEQ-2 encendido", true);
-    C ("e_lf", "Graves frecuencia", { "20 Hz", "30 Hz", "60 Hz", "100 Hz" }, 2);
-    F ("e_lb", "Graves boost", { 0.0f, 10.0f, 0.1f }, 0.0f, steps);
-    F ("e_la", "Graves atten", { 0.0f, 10.0f, 0.1f }, 0.0f, steps);
-    C ("e_mf", "Medios frecuencia", { "300 Hz", "700 Hz", "1.5 kHz", "3 kHz", "5 kHz" }, 2);
-    F ("e_mg", "Medios", { -6.0f, 6.0f, 0.1f }, 0.0f, dB);
-    C ("e_hf", "Agudos frecuencia", { "3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz" }, 4);
-    F ("e_hbw", "Agudos ancho", { 1.0f, 10.0f, 0.1f }, 5.0f, steps);
-    F ("e_hb", "Agudos boost", { 0.0f, 10.0f, 0.1f }, 0.0f, steps);
-    C ("e_haf", "Atten frecuencia", { "5 kHz", "10 kHz", "20 kHz" }, 2);
-    F ("e_ha", "Agudos atten", { 0.0f, 10.0f, 0.1f }, 0.0f, steps);
-    F ("e_tube", "Tubo", { 0.0f, 10.0f, 0.1f }, 3.0f, steps);
-    // 03 BC-2
-    B ("c_in", "BC-2 encendido", true);
-    F ("c_thr", "Umbral", { -30.0f, 0.0f, 0.1f }, -10.0f, [] (float v, int) { return String (v, 1) + " dB"; });
-    C ("c_ratio", "Relacion", { "1.5:1", "2:1", "4:1", "10:1" }, 1);
-    C ("c_att", "Ataque", { "0.1 ms", "0.3 ms", "1 ms", "3 ms", "10 ms", "30 ms" }, 4);
-    C ("c_rel", "Soltado", { "0.1 s", "0.3 s", "0.6 s", "1.2 s", "Auto" }, 4);
-    Fs ("c_sc", "Filtro de cadena lateral", 20.0f, 300.0f, 90.0f, 90.0f, [] (float v, int) { return v <= 20.5f ? U ("Apagado") : hzText (v); });
-    F ("c_mk", "Make-up", { 0.0f, 12.0f, 0.1f }, 0.0f, dB);
-    F ("c_mix", "Mezcla", { 0.0f, 100.0f, 1.0f }, 100.0f, pct);
-    // 04 TM-30
-    B ("t_in", "TM-30 encendido", true);
-    F ("t_lvl", "Nivel de cinta", { -6.0f, 12.0f, 0.1f }, 0.0f, dB);
-    C ("t_spd", "Velocidad", { "15 ips", "30 ips" }, 1);
-    F ("t_bias", "Bias", { -100.0f, 100.0f, 1.0f }, 0.0f, [] (float v, int) { return (v > 0.5f ? "+" : "") + String (v, 0) + " %"; });
-    // 05 CL-1
-    B ("k_in", "CL-1 encendido", true);
-    F ("k_rep", "Reparto", { 0.0f, 6.0f, 0.1f }, 2.0f, [] (float v, int) { return String (v, 1) + U (" dB al limitador"); });
-    F ("k_knee", "Rodilla", { 0.0f, 100.0f, 1.0f }, 40.0f, pct);
-    // 06 LM-4
-    B ("l_in", "LM-4 encendido", true);
-    F ("l_push", "Empuje", { 0.0f, 24.0f, 0.1f }, 0.0f, dB);
-    F ("l_ceil", "Techo", { -3.0f, -0.1f, 0.1f }, -1.0f, [] (float v, int) { return String (v, 1) + " dBTP"; });
-    F ("l_att", "Ataque", { 0.5f, 5.0f, 0.1f }, 1.5f, [] (float v, int) { return String (v, 1) + " ms"; });
-    Fs ("l_rel", "Soltado", 10.0f, 1000.0f, 150.0f, 120.0f, [] (float v, int) { return String (v, 0) + " ms"; });
-    F ("l_link", "Enlace", { 0.0f, 100.0f, 1.0f }, 80.0f, pct);
-    C ("l_style", "Estilo", { "Transparente", "Golpe", "Denso" }, 1);
-    // salida
-    B ("o_match", "Igualar volumen", false);
-    C ("o_dither", "Dither", { "Apagado", "24 bits", "16 bits" }, 0);
-    C ("o_target", "Objetivo", targetNames(), 2);
+    auto F = [&] (const char* id, const char* name, NormalisableRange<float> r, float def, std::function<String (float, int)> txt) { ps.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, U (name), r, def, AudioParameterFloatAttributes().withStringFromValueFunction (txt))); };
+    auto C = [&] (const String& id, const String& name, StringArray items, int def, bool automatiza = true) { ps.push_back (std::make_unique<AudioParameterChoice> (ParameterID { id, 1 }, name, items, def, AudioParameterChoiceAttributes().withAutomatable (automatiza))); };
+    auto B = [&] (const String& id, const String& name, bool def) { ps.push_back (std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, name, def)); };
+    auto dB = [] (float v, int) { return dbText (v); }; auto pct = [] (float v, int) { return String (v, 0) + " %"; };
+    B ("rackIn", "Rack encendido", true); C ("cal", "Calibre: 0 VU", calNames(), 3);
+    B ("k_in", "Recortador encendido", true);
+    F ("k_rep", "Reparto", { 0.0f, 6.0f, 0.1f }, 2.0f, [] (float v, int) { return String (v, 1) + " dB"; }); F ("k_knee", "Rodilla", { 0.0f, 100.0f, 1.0f }, 40.0f, pct);
+    B ("l_in", "Limitador encendido", true); F ("l_push", "Empuje", { 0.0f, 24.0f, 0.1f }, 0.0f, dB); { NormalisableRange<float> r (-3.0f, -0.1f, 0.1f); r.setSkewForCentre (-1.0f); F ("l_ceil", "Techo", r, -1.0f, [] (float v, int) { return String (v, 1) + " dBTP"; }); }
+    F ("l_att", "Ataque", { 0.5f, 5.0f, 0.1f }, 1.5f, [] (float v, int) { return String (v, 1) + " ms"; }); { NormalisableRange<float> r (10.0f, 1000.0f); r.setSkewForCentre (100.0f); F ("l_rel", "Soltado", r, 120.0f, [] (float v, int) { return String (v, 0) + " ms"; }); }
+    F ("l_link", "Enlace", { 0.0f, 100.0f, 1.0f }, 80.0f, pct); C ("l_style", "Estilo", { "Claro", "Golpe", "Denso" }, 1);
+    B ("o_match", "Igualar volumen", false); C ("o_dither", "Dither", { "Apagado", "24 bits", "16 bits" }, 0); C ("o_target", "Objetivo", targetNames(), 2);
+    StringArray tipos; tipos.add (U ("(vacío)")); for (int t = 1; t < tfr::kTipos; ++t) tipos.add (U (tfr::ficha (t).nombre) + "  " + U (tfr::ficha (t).titulo));
+    for (int e = 0; e < tfr::kEspacios; ++e)
+    {
+        const String n ("Espacio " + String (e + 1)); C (idTipo (e), n + " aparato", tipos, 0, false); B (idOn (e), n + " encendido", true);
+        for (int c = 0; c < tfr::kControles; ++c) { auto p = std::make_unique<ParamEspacio> (*this, e, c); ctl[(size_t) e][(size_t) c] = p.get(); ps.push_back (std::move (p)); }
+    }
     return { ps.begin(), ps.end() };
 }
 
 TopFinalRackProcessor::TopFinalRackProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true).withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "TopFinalRack", createLayout())
+      apvts (*this, nullptr, "TopFinalRack", crea())
 {
+    for (int e = 0; e < tfr::kEspacios; ++e) { pTipo[(size_t) e] = apvts.getRawParameterValue (idTipo (e)); pOn[(size_t) e] = apvts.getRawParameterValue (idOn (e)); apvts.addParameterListener (idTipo (e), this); }
+    tfr::TablaValvula::ax7(); tfr::TablaValvula::linea(); tfr::TablaValvula::pent(); tfr::Remoto::una();      // las curvas se calculan aqui, no tocando
+    setCurrentProgram (0);
 }
+TopFinalRackProcessor::~TopFinalRackProcessor() { for (int e = 0; e < tfr::kEspacios; ++e) apvts.removeParameterListener (idTipo (e), this); cancelPendingUpdate(); }
+
+void TopFinalRackProcessor::parameterChanged (const String& id, float v) { if (esDeEspacio (id)) { tipoAhora[(size_t) espacioDe (id)] = juce::jlimit (0, tfr::kTipos - 1, (int) std::lround (v)); triggerAsyncUpdate(); } }
+void TopFinalRackProcessor::handleAsyncUpdate() { updateHostDisplay (ChangeDetails().withParameterInfoChanged (true)); }
 
 bool TopFinalRackProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
@@ -141,81 +86,172 @@ bool TopFinalRackProcessor::isBusesLayoutSupported (const BusesLayout& l) const
     return in == out && (in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo());
 }
 
-void TopFinalRackProcessor::setParam (const char* id, float v)
+void TopFinalRackProcessor::setParam (const String& id, float v, bool gesto)
 {
-    if (auto* r = apvts.getParameter (id)) { r->beginChangeGesture(); r->setValueNotifyingHost (r->convertTo0to1 (v)); r->endChangeGesture(); }
+    if (auto* r = apvts.getParameter (id)) { const float n = r->convertTo0to1 (v); if (gesto) r->beginChangeGesture(); r->setValueNotifyingHost (n); if (gesto) r->endChangeGesture(); }
 }
 
-void TopFinalRackProcessor::readParams()
+// ============================================================================================ el rack
+void TopFinalRackProcessor::tipoDirecto (int e, int t)
 {
-    { tfr::prep::Params p; p.trimDb = f ("p_trim"); p.monoHz = f ("p_mono"); p.width = f ("p_width") * 0.01; s1.set (p); }
+    if (auto* p = apvts.getParameter (idTipo (e))) p->setValueNotifyingHost (p->convertTo0to1 ((float) t));
+    const auto& f_ = tfr::ficha (t); for (int c = 0; c < tfr::kControles; ++c) { const auto& k = f_.c[(size_t) c]; ctl[(size_t) e][(size_t) c]->setValueNotifyingHost (k.forma == tfr::Control::nada ? 0.0f : (float) k.inicial()); }
+}
+void TopFinalRackProcessor::ponAparato (int e, int t) { recuerda(); Quieto q (quietos); tipoDirecto (e, t); setParam (idOn (e), 1.0f, false); if (enSolo (e)) soloM = 0; }
+void TopFinalRackProcessor::cambia (int a, int b_) { if (a == b_) return; mueve (a, b_); if (std::abs (a - b_) > 1) mueve (b_ > a ? b_ - 1 : b_ + 1, a); }
+void TopFinalRackProcessor::mueve (int de, int a)
+{
+    if (de == a || ! juce::isPositiveAndBelow (de, tfr::kEspacios) || ! juce::isPositiveAndBelow (a, tfr::kEspacios)) return;
+    recuerda();
+    struct E { float tipo, on; std::array<float, tfr::kControles> n; bool cand, solo_; }; std::vector<E> v;
+    for (int e = 0; e < tfr::kEspacios; ++e) { E x; x.tipo = pTipo[(size_t) e]->load(); x.on = pOn[(size_t) e]->load(); for (int c = 0; c < tfr::kControles; ++c) x.n[(size_t) c] = ctl[(size_t) e][(size_t) c]->getValue(); x.cand = candado (e); x.solo_ = enSolo (e); v.push_back (x); }
+    const E m = v[(size_t) de]; v.erase (v.begin() + de); v.insert (v.begin() + a, m);
+    Quieto q (quietos); int cs = 0, ss = 0;
+    for (int e = 0; e < tfr::kEspacios; ++e)
     {
-        tfr::peq::Params p;
-        p.lf = i ("e_lf"); p.lb = f ("e_lb"); p.la = f ("e_la"); p.mf = i ("e_mf"); p.mg = f ("e_mg");
-        p.hf = i ("e_hf"); p.hbw = f ("e_hbw"); p.hb = f ("e_hb"); p.haf = i ("e_haf"); p.ha = f ("e_ha"); p.tube = f ("e_tube");
-        s2.set (p);
+        const auto& x = v[(size_t) e]; if (x.cand) cs |= 1 << e; if (x.solo_) ss |= 1 << e;
+        if (e < std::min (de, a) || e > std::max (de, a)) continue;
+        setParam (idTipo (e), x.tipo, false); setParam (idOn (e), x.on, false); for (int c = 0; c < tfr::kControles; ++c) if (ctl[(size_t) e][(size_t) c]->getValue() != x.n[(size_t) c]) ctl[(size_t) e][(size_t) c]->setValueNotifyingHost (x.n[(size_t) c]);
     }
+    candados = cs; soloM = ss;
+}
+
+juce::ValueTree TopFinalRackProcessor::foto() const { auto t = const_cast<juce::AudioProcessorValueTreeState&> (apvts).copyState(); return t; }
+void TopFinalRackProcessor::aplica (const juce::ValueTree& t, bool resp)
+{
+    Quieto q (quietos);
+    for (int vuelta = 0; vuelta < 2; ++vuelta)      // primero los aparatos, luego sus perillas
+        for (const auto& c : t)
+        {
+            const auto id = c.getProperty ("id").toString(); if (! c.hasProperty ("value") || id == "rackIn" || id == "o_match") continue; const bool esTipo = id.endsWith ("_type"); if (esTipo != (vuelta == 0)) continue;
+            if (resp && esDeEspacio (id) && candado (espacioDe (id))) continue;
+            if (auto* p = apvts.getParameter (id)) { const float n = p->convertTo0to1 ((float) (double) c.getProperty ("value")); if (n != p->getValue()) p->setValueNotifyingHost (n); }
+        }
+}
+void TopFinalRackProcessor::eligeAB (bool b_) { if (b_ == enB) return; auto ahora = foto(); if (otro.isValid()) aplica (otro, false); otro = ahora; enB = b_; }
+void TopFinalRackProcessor::copiaAB() { otro = foto(); }
+void TopFinalRackProcessor::deshace() { if (! atras.isValid()) return; const auto ahora = foto(); const auto n = presetActual; aplica (atras, false); presetActual = atrasNombre; atras = ahora; atrasNombre = n; }
+
+// ============================================================================================ presets
+juce::File TopFinalRackProcessor::carpetaPresets() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("AnalogHM").getChildFile ("Top Final Rack").getChildFile ("Presets"); }
+std::vector<TopFinalRackProcessor::Entrada> TopFinalRackProcessor::listaPresets() const
+{
+    std::vector<Entrada> v; int k = 0; for (auto& p : tfr::presetsFabrica()) v.push_back ({ U (p.nombre), U (p.grupo), {}, k++ });
+    auto fs = carpetaPresets().findChildFiles (juce::File::findFiles, false, "*.hmrack"); fs.sort(); for (auto& f_ : fs) v.push_back ({ f_.getFileNameWithoutExtension(), U ("MIS PRESETS"), f_, -1 }); return v;
+}
+void TopFinalRackProcessor::carga (const Entrada& e)
+{
+    recuerda();
+    if (e.fabrica >= 0) { setCurrentProgram (e.fabrica); return; }
+    if (auto xml = juce::parseXML (e.archivo)) { auto t = juce::ValueTree::fromXml (*xml); if (t.hasType (apvts.state.getType())) { aplica (t, true); presetActual = e.nombre; } }
+}
+bool TopFinalRackProcessor::guarda (const String& nombre, juce::File& f_)
+{
+    const auto limpio = juce::File::createLegalFileName (nombre.trim()); if (limpio.isEmpty()) return false;
+    carpetaPresets().createDirectory(); f_ = carpetaPresets().getChildFile (limpio + ".hmrack"); auto t = foto(); t.setProperty ("nombre", limpio, nullptr); if (auto xml = t.createXml()) if (xml->writeTo (f_)) { presetActual = limpio; return true; } return false;
+}
+int TopFinalRackProcessor::getNumPrograms() { return (int) tfr::presetsFabrica().size(); }
+const String TopFinalRackProcessor::getProgramName (int k) { return juce::isPositiveAndBelow (k, getNumPrograms()) ? U (tfr::presetsFabrica()[(size_t) k].nombre) : String(); }
+void TopFinalRackProcessor::setCurrentProgram (int k)
+{
+    if (! juce::isPositiveAndBelow (k, getNumPrograms())) return;
+    programa = k; const auto& P = tfr::presetsFabrica()[(size_t) k]; presetActual = U (P.nombre); Quieto q (quietos);
+    for (const char* id : { "k_in", "k_rep", "k_knee", "l_in", "l_push", "l_ceil", "l_att", "l_rel", "l_link", "l_style", "o_dither", "o_target" }) if (auto* r = apvts.getParameter (id)) r->setValueNotifyingHost (r->getDefaultValue());
+    for (auto& [id, v] : P.fin) setParam (id, (float) v, false);
+    // los espacios con candado se quedan; los aparatos del preset ocupan los demas en orden
+    size_t n = 0;
+    for (int e = 0; e < tfr::kEspacios; ++e)
     {
-        tfr::bc::Params p;
-        p.thrDb = f ("c_thr"); p.ratio = i ("c_ratio"); p.att = i ("c_att"); p.rel = i ("c_rel"); p.scHz = f ("c_sc");
-        p.makeupDb = f ("c_mk"); p.mix = f ("c_mix") * 0.01;
-        s3.set (p);
+        if (candado (e)) continue;
+        if (n >= P.rack.size()) { tipoDirecto (e, 0); continue; }
+        const auto& a = P.rack[n++]; tipoDirecto (e, a.tipo); setParam (idOn (e), a.on ? 1.0f : 0.0f, false); for (auto& [c, v] : a.v) ctl[(size_t) e][(size_t) c]->setValueNotifyingHost ((float) tfr::ficha (a.tipo).c[(size_t) c].norma (v));
     }
-    { tfr::tape::Params p; p.levelDb = f ("t_lvl"); p.speed = i ("t_spd"); p.bias = f ("t_bias") * 0.01; s4.set (p); }
-    const bool limOn = b ("l_in");
+}
+
+// ============================================================================================ guardar y abrir
+void TopFinalRackProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    auto st = foto(); st.setProperty ("version", 2, nullptr); st.setProperty ("program", programa, nullptr); st.setProperty ("preset", presetActual, nullptr);
+    st.setProperty ("uiScale", (double) uiScale.load(), nullptr); st.setProperty ("uiEspacios", uiEspacios.load(), nullptr); st.setProperty ("uiBiblioteca", uiBiblioteca.load(), nullptr); st.setProperty ("candados", candados.load(), nullptr); st.setProperty ("enB", enB, nullptr);
+    if (otro.isValid()) { juce::ValueTree o ("OTRO"); o.appendChild (otro.createCopy(), nullptr); st.appendChild (o, nullptr); }
+    if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
+}
+void TopFinalRackProcessor::setStateInformation (const void* data, int size)
+{
+    if (auto xml = getXmlFromBinary (data, size))
     {
-        tfr::lim::Params p;
-        p.pushDb = limOn ? f ("l_push") : 0.0; p.ceilDb = f ("l_ceil"); p.attMs = f ("l_att"); p.relMs = f ("l_rel");
-        p.link = f ("l_link") * 0.01; p.style = i ("l_style");
-        if (! limOn) p.ceilDb = 0.0;
-        s6.set (p);
-        if (! limOn) s6.bypass (true); else s6.bypass (false);
+        auto t = juce::ValueTree::fromXml (*xml); if (! t.isValid() || ! t.hasType (apvts.state.getType())) return;
+        if ((int) t.getProperty ("version", 1) < 2) t = deV1 (t);
+        programa = juce::jlimit (0, getNumPrograms() - 1, (int) t.getProperty ("program", 0)); presetActual = t.getProperty ("preset", "").toString(); uiScale = (float) (double) t.getProperty ("uiScale", 0.0); uiEspacios = (int) t.getProperty ("uiEspacios", 0); uiBiblioteca = (bool) t.getProperty ("uiBiblioteca", true); candados = (int) t.getProperty ("candados", 0); enB = (bool) t.getProperty ("enB", false); soloM = 0;
+        if (auto o = t.getChildWithName ("OTRO"); o.isValid()) { otro = o.getChild (0).createCopy(); t.removeChild (o, nullptr); } else otro = {};
+        { Quieto q (quietos); apvts.replaceState (t);
+          for (auto* x : getParameters()) if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (x)) { const float n = r->convertTo0to1 (apvts.getRawParameterValue (r->paramID)->load()); if (n != r->getValue()) r->setValueNotifyingHost (n); }      // las palancas guardan 0.6 o 1 segun el anfitrion: se dejan en su sitio
+          for (int e = 0; e < tfr::kEspacios; ++e) tipoAhora[(size_t) e] = juce::jlimit (0, tfr::kTipos - 1, (int) std::lround (pTipo[(size_t) e]->load())); }
+        triggerAsyncUpdate();
     }
-    { tfr::clip::Params p; p.shareDb = f ("k_rep"); p.knee = f ("k_knee") * 0.01; s5.set (p, s6.ceilingGain()); }
-    guard.setCeiling (limOn ? tfr::dbToGain (f ("l_ceil")) : 1.0e6);
-    const char* ins[] { "p_in", "e_in", "c_in", "t_in", "k_in" };
-    for (int k = 0; k < 5; ++k) ramp[(size_t) k].set (b (ins[k]));
-    rackRamp.set (b ("rackIn"));
-    match = b ("o_match"); matchRamp.set (match);
-    ditherBits = i ("o_dither") == 1 ? 24 : (i ("o_dither") == 2 ? 16 : 0);
+}
+// los proyectos hechos con la version 1 (rack fijo) se abren con los mismos aparatos en el mismo orden
+juce::ValueTree TopFinalRackProcessor::deV1 (const juce::ValueTree& v)
+{
+    std::map<String, float> m; for (const auto& c : v) if (c.hasProperty ("id")) m[c.getProperty ("id").toString()] = (float) (double) c.getProperty ("value");
+    auto g = [&m] (const char* id, float d) { auto it = m.find (id); return it == m.end() ? d : it->second; };
+    juce::ValueTree t (v.getType()); t.setProperty ("version", 2, nullptr); t.setProperty ("program", 0, nullptr); t.setProperty ("preset", U ("Proyecto anterior"), nullptr); t.setProperty ("uiScale", 0.0, nullptr);
+    auto pon = [&t] (const String& id, float x) { juce::ValueTree p ("PARAM"); p.setProperty ("id", id, nullptr); p.setProperty ("value", x, nullptr); t.appendChild (p, nullptr); };
+    for (auto [id, d] : { std::pair<const char*, float> { "rackIn", 1 }, { "k_in", 1 }, { "k_rep", 2 }, { "k_knee", 40 }, { "l_in", 1 }, { "l_push", 0 }, { "l_ceil", -1 }, { "l_att", 1.5f }, { "l_rel", 120 }, { "l_link", 80 }, { "l_style", 1 }, { "o_match", 0 }, { "o_dither", 0 }, { "o_target", 2 } }) pon (id, g (id, d));
+    int e = 0; auto mete = [&] (int tipo, bool on, std::initializer_list<std::pair<int, float>> vals)
+    {
+        const auto& f_ = tfr::ficha (tipo); pon (idTipo (e), (float) tipo); pon (idOn (e), on ? 1.0f : 0.0f); std::array<float, tfr::kControles> n {}; for (int c = 0; c < tfr::kControles; ++c) n[(size_t) c] = f_.c[(size_t) c].forma == tfr::Control::nada ? 0.0f : (float) f_.c[(size_t) c].inicial();
+        for (auto [c, x] : vals) n[(size_t) c] = (float) f_.c[(size_t) c].norma (x); for (int c = 0; c < tfr::kControles; ++c) pon (idCtl (e, c), n[(size_t) c]); ++e;
+    };
+    const float mono = g ("p_mono", 20), sc = g ("c_sc", 90); static const float mf[5] { 300, 700, 1500, 3000, 5000 };
+    mete (tfr::tMid, g ("p_in", 1) > 0.5f, { { 0, g ("p_trim", 0) }, { 2, mono <= 20.5f ? 0.0f : mono }, { 3, g ("p_width", 100) * 0.01f }, { 6, 0 } });
+    mete (tfr::tPeq, g ("e_in", 1) > 0.5f, { { 0, g ("e_lf", 2) }, { 1, g ("e_lb", 0) * 0.62f }, { 2, g ("e_la", 0) * 0.75f }, { 3, g ("e_hf", 4) }, { 4, g ("e_hbw", 5) }, { 5, g ("e_hb", 0) * 0.75f }, { 6, g ("e_haf", 2) }, { 7, g ("e_ha", 0) * 0.55f }, { 8, g ("e_tube", 3) } });
+    if (std::abs (g ("e_mg", 0)) > 0.05f) mete (tfr::tSeq, g ("e_in", 1) > 0.5f, { { 3, juce::jlimit (600.0f, 9000.0f, mf[juce::jlimit (0, 4, (int) g ("e_mf", 2))]) }, { 4, g ("e_mg", 0) }, { 5, 0.8f } });
+    mete (tfr::tBus, g ("c_in", 1) > 0.5f, { { 0, g ("c_thr", -10) }, { 1, g ("c_ratio", 1) }, { 2, g ("c_att", 4) }, { 3, g ("c_rel", 4) }, { 4, sc <= 20.5f ? 0.0f : std::max (40.0f, sc) }, { 5, g ("c_mk", 0) }, { 6, g ("c_mix", 100) * 0.01f } });
+    mete (tfr::tCin, g ("t_in", 1) > 0.5f, { { 0, g ("t_lvl", 0) }, { 2, g ("t_spd", 1) > 0.5f ? 2.0f : 1.0f }, { 4, g ("t_bias", 0) * 0.01f } });
+    while (e < tfr::kEspacios) mete (0, true, {});
+    return t;
+}
+
+// ============================================================================================ audio
+void TopFinalRackProcessor::leeParametros()
+{
+    if (quietos.load() > 0) return;
+    motor.calibre (calDb (i ("cal"))); motor.solo (soloM.load());
+    for (int e = 0; e < tfr::kEspacios; ++e)
+    {
+        auto& c = cache[(size_t) e]; const int t = tipoAhora[(size_t) e].load(); const auto& f_ = tfr::ficha (t); const bool nuevo = t != c.tipo; c.tipo = t;
+        for (int k = 0; k < tfr::kControles; ++k) { const float n = ctl[(size_t) e][(size_t) k]->getValue(); if (nuevo || n != c.n[(size_t) k]) { c.n[(size_t) k] = n; c.real[(size_t) k] = (float) f_.c[(size_t) k].real (n); } }
+        motor.espacio (e, t, pOn[(size_t) e]->load() > 0.5f, c.real);
+    }
+    const bool limOn = b ("l_in"); tfr::lim::Params l; l.pushDb = limOn ? f ("l_push") : 0.0; l.ceilDb = limOn ? f ("l_ceil") : 0.0; l.attMs = f ("l_att"); l.relMs = f ("l_rel"); l.link = f ("l_link") * 0.01; l.style = i ("l_style");
+    tfr::clip::Params k; k.shareDb = f ("k_rep"); k.knee = f ("k_knee") * 0.01; motor.final (b ("k_in"), k, limOn, l); guard.setCeiling (limOn ? tfr::dbToGain (f ("l_ceil")) : 1.0e6);
+    rackRamp.pon (b ("rackIn")); match = b ("o_match"); matchRamp.pon (match); ditherBits = i ("o_dither") == 1 ? 24 : (i ("o_dither") == 2 ? 16 : 0);
 }
 
 void TopFinalRackProcessor::prepareToPlay (double sr, int block)
 {
     if (! (sr > 1000.0)) sr = 44100.0;
-    maxBlock = std::max (1, block);
-    os.reset(); os.initProcessing ((size_t) maxBlock);
-    const double fsO = sr * osFactor;
-    s1.prepare (fsO); s2.prepare (fsO); s3.prepare (fsO); s4.prepare (fsO); s5.prepare (fsO); s6.prepare (fsO, osFactor);
-    guard.prepare (sr);
-    latency = (int) std::lround (os.getLatencyInSamples()) + s6.latency() / osFactor + guard.latency();
-    setLatencySamples (latency);
-    for (auto& r : ramp) r.prepare (fsO);
-    rackRamp.prepare (sr); matchRamp.prepare (sr);
-    readParams();
-    for (auto& r : ramp) r.v = r.tgt;
-    rackRamp.v = rackRamp.tgt; matchRamp.v = matchRamp.tgt;
-    s6.snapPush();
-    dry.setSize (2, maxBlock);
-    for (auto& d : delay) d.assign ((size_t) std::max (1, latency), 0.0f);
-    delayPos = 0;
-    inMeter.prepare (sr); outMeter.prepare (sr);
-    matchGain = 1.0; matchCoef = 1.0 - std::exp (-1.0 / (0.6 * sr));
-    tapeV[0] = tapeV[1] = 0;
-    prepared = true;
+    maxBlock = std::max (1, block); factor = sr < 80000 ? 4 : (sr < 160000 ? 2 : 1);
+    os = std::make_unique<juce::dsp::Oversampling<float>> ((size_t) 2, (size_t) (factor == 4 ? 2 : factor == 2 ? 1 : 0), juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true); os->initProcessing ((size_t) maxBlock);
+    trabajo.assign ((size_t) (maxBlock * factor), tfr::V2 (0.0)); motor.prepara (sr, factor); guard.prepare (sr);
+    latency = (int) std::lround (os->getLatencyInSamples()) + motor.demoraInterna() / factor + guard.latency(); setLatencySamples (latency);
+    rackRamp.prepara (sr, 30); matchRamp.prepara (sr, 30); for (auto& c : cache) c.tipo = -1; leeParametros(); rackRamp.salta (rackRamp.to > 0.5); matchRamp.salta (matchRamp.to > 0.5);
+    dry.setSize (2, maxBlock); for (auto& d : delay) d.assign ((size_t) std::max (1, latency), 0.0f); delayPos = 0;
+    inMeter.prepare (sr); outMeter.prepare (sr); matchGain = 1.0; matchCoef = 1.0 - std::exp (-1.0 / (0.6 * sr)); prepared = true;
 }
 
+// un tono a 0 VU tiene su energia 3 dB por debajo de su pico: por eso el calibre es LUFS + 3
+int TopFinalRackProcessor::calibreIdeal() const
+{
+    const float I = inMeter.integrated.load(), s = inMeter.stMax.load(), l = I > -60.0f ? I : s; if (l < -60.0f || inMeter.histCount.load() < 30) return -1;
+    int mejor = 0; for (int k = 1; k < calNames().size(); ++k) if (std::abs (calDb (k) - (l + 3.0)) < std::abs (calDb (mejor) - (l + 3.0))) mejor = k; return mejor;
+}
 float TopFinalRackProcessor::nudgeToTarget()
 {
-    const float I = outMeter.integrated.load();
-    if (! (I > -70.0f)) return std::numeric_limits<float>::quiet_NaN();
-    const float tgt = targetLufs ((int) std::lround (param ("o_target")));
-    const float push = param ("l_push");
-    const float np = juce::jlimit (0.0f, 24.0f, push + (tgt - I));
-    setParam ("l_push", np);
-    if (param ("l_in") < 0.5f) setParam ("l_in", 1.0f);
-    resetMeters = true;
-    return np - push;
+    const float I = outMeter.integrated.load(); if (! (I > -70.0f)) return std::numeric_limits<float>::quiet_NaN();
+    const float tgt = targetLufs ((int) std::lround (param ("o_target"))), push = param ("l_push"), np = juce::jlimit (0.0f, 24.0f, push + (tgt - I));
+    setParam ("l_push", np); if (param ("l_in") < 0.5f) setParam ("l_in", 1.0f); resetMeters = true; return np - push;
 }
 
 void TopFinalRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -224,152 +260,52 @@ void TopFinalRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const int n = buffer.getNumSamples(), chs = std::min ({ 2, getTotalNumInputChannels(), buffer.getNumChannels() });
     for (int c = chs; c < buffer.getNumChannels(); ++c) buffer.clear (c, 0, n);
     if (! prepared || n == 0 || chs == 0) return;
-    if (n > maxBlock) { maxBlock = n; os.initProcessing ((size_t) n); dry.setSize (2, n, false, false, true); }
+    if (n > maxBlock) { maxBlock = n; os->initProcessing ((size_t) n); dry.setSize (2, n, false, false, true); trabajo.assign ((size_t) (n * factor), tfr::V2 (0.0)); }
     if (resetMeters.exchange (false)) { inMeter.reset(); outMeter.reset(); }
 
-    // medidor de entrada (la mezcla tal cual llega)
     inMeter.process (buffer.getReadPointer (0), chs > 1 ? buffer.getReadPointer (1) : nullptr, n, true);
-    float pin[2] { 0, 0 };
-    for (int c = 0; c < chs; ++c) pin[c] = buffer.getMagnitude (c, 0, n);
-    if (chs == 1) pin[1] = pin[0];
+    float pin[2] { 0, 0 }; for (int c = 0; c < chs; ++c) pin[c] = buffer.getMagnitude (c, 0, n); if (chs == 1) pin[1] = pin[0];
 
-    // copia seca alineada con la latencia (APAGADO general sin desfase)
+    // copia seca con la misma latencia: el apagado general no cambia de tiempo
     for (int c = 0; c < chs; ++c)
     {
-        auto* x = buffer.getReadPointer (c); auto* d = dry.getWritePointer (c); auto& dl = delay[(size_t) c];
-        int pos = delayPos;
-        for (int k = 0; k < n; ++k)
-        {
-            if (latency > 0) { d[k] = dl[(size_t) pos]; dl[(size_t) pos] = x[k]; if (++pos >= latency) pos = 0; }
-            else d[k] = x[k];
-        }
+        auto* x = buffer.getReadPointer (c); auto* d = dry.getWritePointer (c); auto& dl = delay[(size_t) c]; int pos = delayPos;
+        for (int k = 0; k < n; ++k) { if (latency > 0) { d[k] = dl[(size_t) pos]; dl[(size_t) pos] = x[k]; if (++pos >= latency) pos = 0; } else d[k] = x[k]; }
     }
     if (latency > 0) delayPos = (delayPos + n) % latency;
 
-    readParams();
-    float gComp = 0, gClip = 0;
-    double tq[2] { 0, 0 };
-    bool bad = false;
+    leeParametros(); bool mal = false;
     {
-        juce::dsp::AudioBlock<float> blk (buffer.getArrayOfWritePointers(), (size_t) chs, (size_t) n);
-        auto up = os.processSamplesUp (blk);
-        float* p0 = up.getChannelPointer (0);
-        float* p1 = chs > 1 ? up.getChannelPointer (1) : nullptr;
-        const size_t N = up.getNumSamples();
-        double v[2], d[2];
-        auto run = [&] (int k, auto& st)
-        {
-            auto& r = ramp[(size_t) k];
-            const double a = r.next();
-            if (a <= 0.0) return;
-            d[0] = v[0]; d[1] = v[1];
-            st.process (v);
-            if (a < 1.0) { v[0] = d[0] + (v[0] - d[0]) * a; v[1] = d[1] + (v[1] - d[1]) * a; }
-        };
-        for (size_t k = 0; k < N; ++k)
-        {
-            v[0] = (double) p0[k]; v[1] = p1 != nullptr ? (double) p1[k] : v[0];
-            run (0, s1);
-            run (1, s2);
-            run (2, s3); gComp = std::max (gComp, (float) s3.grDb());
-            run (3, s4); tq[0] += v[0] * v[0]; tq[1] += v[1] * v[1];
-            s6.applyPush (v);
-            run (4, s5);
-            s6.process (v);
-            for (auto& x : v) if (! std::isfinite (x)) { x = 0; bad = true; }
-            p0[k] = (float) v[0]; if (p1 != nullptr) p1[k] = (float) v[1];
-        }
-        if (N > 0) { tq[0] /= (double) N; tq[1] /= (double) N; }
-        os.processSamplesDown (blk);
+        juce::dsp::AudioBlock<float> blk (buffer.getArrayOfWritePointers(), (size_t) chs, (size_t) n); auto up = os->processSamplesUp (blk);
+        float* p0 = up.getChannelPointer (0); float* p1 = chs > 1 ? up.getChannelPointer (1) : p0; const int N = (int) up.getNumSamples(); auto* w = trabajo.data();
+        for (int k = 0; k < N; ++k) w[k] = tfr::V2 ((double) p0[k], (double) p1[k]);
+        motor.procesa (w, N);
+        for (int k = 0; k < N; ++k) { double a = w[k].l(), c = w[k].r(); if (! std::isfinite (a + c)) { a = c = 0; mal = true; } p0[k] = (float) a; if (chs > 1) p1[k] = (float) c; }
+        os->processSamplesDown (blk);
     }
-    gClip = (float) s5.takeShavedDb();
-    const float gLim = (float) s6.takeGrDb();
-    if (bad) { s1.reset(); s2.reset(); s3.reset(); s4.reset(); s5.reset(); s6.reset(); guard.reset(); }
-
-    // frecuencia original: guardia de true peak + dither
-    {
-        float* L = buffer.getWritePointer (0);
-        float* R = chs > 1 ? buffer.getWritePointer (1) : nullptr;
-        double v[2];
-        for (int k = 0; k < n; ++k)
-        {
-            v[0] = L[k]; v[1] = R != nullptr ? R[k] : v[0];
-            guard.process (v);
-            if (ditherBits > 0) { v[0] = dither[0].process (v[0], ditherBits); v[1] = dither[1].process (v[1], ditherBits); }
-            L[k] = (float) v[0]; if (R != nullptr) R[k] = (float) v[1];
-        }
+    const float gClip = (float) motor.recorteDb(), gLim = (float) motor.limiteDb(); if (mal) { motor.limpia(); guard.reset(); }
+    {   // a la frecuencia original: guardia de true peak y dither
+        float* L = buffer.getWritePointer (0); float* R = chs > 1 ? buffer.getWritePointer (1) : nullptr; double v[2];
+        for (int k = 0; k < n; ++k) { v[0] = L[k]; v[1] = R != nullptr ? R[k] : v[0]; guard.process (v); if (ditherBits > 0) { v[0] = dither[0].process (v[0], ditherBits); v[1] = dither[1].process (v[1], ditherBits); } L[k] = (float) v[0]; if (R != nullptr) R[k] = (float) v[1]; }
     }
     const float gGuard = (float) guard.takeGrDb();
-
-    // medidor del master (antes de igualar volumen: es lo que se va a exportar)
     outMeter.process (buffer.getReadPointer (0), chs > 1 ? buffer.getReadPointer (1) : nullptr, n, true);
-    float pout[2] { 0, 0 };
-    for (int c = 0; c < chs; ++c) pout[c] = buffer.getMagnitude (c, 0, n);
-    if (chs == 1) pout[1] = pout[0];
+    float pout[2] { 0, 0 }; for (int c = 0; c < chs; ++c) pout[c] = buffer.getMagnitude (c, 0, n); if (chs == 1) pout[1] = pout[0];
 
-    // IGUALAR VOLUMEN: baja el master a la sonoridad de la mezcla original (para juzgar el sonido, no el volumen)
-    {
-        const float si = inMeter.shortTerm.load(), so = outMeter.shortTerm.load();
-        const double want = (si > -70.0f && so > -70.0f) ? tfr::dbToGain (juce::jlimit (-30.0, 6.0, (double) (si - so))) : 1.0;
-        for (int k = 0; k < n; ++k)
-        {
-            matchGain += (want - matchGain) * matchCoef;
-            const double a = matchRamp.next();
-            const float g = (float) (1.0 + (matchGain - 1.0) * a);
-            for (int c = 0; c < chs; ++c) buffer.getWritePointer (c)[k] *= g;
-        }
+    {   // IGUALAR: baja el master a la sonoridad de la mezcla, para juzgar el sonido y no el volumen
+        const float si = inMeter.shortTerm.load(), so = outMeter.shortTerm.load(); const double want = (si > -70.0f && so > -70.0f) ? tfr::dbToGain (juce::jlimit (-30.0, 6.0, (double) (si - so))) : 1.0;
+        for (int k = 0; k < n; ++k) { matchGain += (want - matchGain) * matchCoef; const float g = (float) (1.0 + (matchGain - 1.0) * matchRamp.paso()); for (int c = 0; c < chs; ++c) buffer.getWritePointer (c)[k] *= g; }
         matchDb = match ? (float) tfr::gainToDb (matchGain) : 0.0f;
     }
+    if (! (rackRamp.v == 1.0 && rackRamp.to == 1.0)) for (int k = 0; k < n; ++k) { const float a = (float) rackRamp.paso(); for (int c = 0; c < chs; ++c) { auto* y = buffer.getWritePointer (c); y[k] = dry.getSample (c, k) + (y[k] - dry.getSample (c, k)) * a; } }
 
-    // apagado general (con la copia seca alineada)
-    for (int k = 0; k < n; ++k)
-    {
-        const float a = (float) rackRamp.next();
-        if (a >= 1.0f) continue;
-        for (int c = 0; c < chs; ++c) { auto* y = buffer.getWritePointer (c); y[k] = dry.getSample (c, k) + (y[k] - dry.getSample (c, k)) * a; }
-    }
-
-    // medidores con caida
-    const float sr = (float) getSampleRate();
-    const float decay = std::exp (-(float) n / (0.30f * sr + 1.0f));
-    const float vals[] { pin[0], pin[1], pout[0], pout[1], gComp, gClip, gLim, gGuard };
-    for (int k = 0; k < 8; ++k) hold[k] = std::max (vals[k], hold[k] * decay);
-    inPk[0] = hold[0]; inPk[1] = hold[1]; outPk[0] = hold[2]; outPk[1] = hold[3];
-    compGr = hold[4]; clipDb = hold[5]; limGr = hold[6]; guardGr = hold[7];
-    const double vk = 1.0 - std::exp (-(double) n / (0.3 * (double) sr + 1.0));
-    for (int c = 0; c < 2; ++c) { tapeV[c] += (std::sqrt (std::max (0.0, tq[chs > 1 ? c : 0])) - tapeV[c]) * vk; tapeVu[c] = (float) tapeV[c]; }
+    const float sr = (float) getSampleRate(), caida = std::exp (-(float) n / (0.30f * sr + 1.0f)); const float vals[] { pin[0], pin[1], pout[0], pout[1], 0.0f, gClip, gLim, gGuard };
+    for (int k = 0; k < 8; ++k) hold[k] = std::max (vals[k], hold[k] * caida); inPk[0] = hold[0]; inPk[1] = hold[1]; outPk[0] = hold[2]; outPk[1] = hold[3]; clipDb = hold[5]; limGr = hold[6]; guardGr = hold[7]; sonando = std::max (hold[0], hold[1]) > 0.0006f;
 }
 
-int TopFinalRackProcessor::getNumPrograms() { return (int) presets().size(); }
-const juce::String TopFinalRackProcessor::getProgramName (int k) { return juce::isPositiveAndBelow (k, getNumPrograms()) ? U (presets()[(size_t) k].name) : juce::String(); }
-void TopFinalRackProcessor::setCurrentProgram (int k)
-{
-    if (! juce::isPositiveAndBelow (k, getNumPrograms())) return;
-    currentProgram = k;
-    for (auto* prm : getParameters())
-        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm))
-            if (r->getParameterID() != "rackIn" && r->getParameterID() != "o_match") r->setValueNotifyingHost (r->getDefaultValue());
-    for (auto& [id, v] : presets()[(size_t) k].v) setParam (id, v);
-}
-void TopFinalRackProcessor::getStateInformation (juce::MemoryBlock& dest)
-{
-    auto st = apvts.copyState();
-    st.setProperty ("program", currentProgram, nullptr);
-    st.setProperty ("uiScale", (double) uiScale.load(), nullptr);
-    if (auto xml = st.createXml()) copyXmlToBinary (*xml, dest);
-}
-void TopFinalRackProcessor::setStateInformation (const void* data, int size)
-{
-    if (auto xml = getXmlFromBinary (data, size))
-    {
-        auto t = juce::ValueTree::fromXml (*xml);
-        if (t.isValid() && t.hasType (apvts.state.getType()))
-        {
-            currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) t.getProperty ("program", 0));
-            uiScale = (float) (double) t.getProperty ("uiScale", 0.0);
-            apvts.replaceState (t);
-        }
-    }
-}
+#if TFR_SIN_VENTANA
+juce::AudioProcessorEditor* TopFinalRackProcessor::createEditor() { return new juce::GenericAudioProcessorEditor (*this); }
+#else
 juce::AudioProcessorEditor* TopFinalRackProcessor::createEditor() { return new TopFinalRackEditor (*this); }
+#endif
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new TopFinalRackProcessor(); }
