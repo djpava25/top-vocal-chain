@@ -235,13 +235,14 @@ private:
 } // namespace lim
 
 // ============================================================================================================
-// Guardia de true peak (a la frecuencia original, despues del filtro de bajada): interpola x4 cada muestra con
-// un FIR polifasico (el metodo de BS.1770) y baja la ganancia con el mismo motor de pared, ventana corta.
+// Guardia de true peak (a la frecuencia original, despues del filtro de bajada): interpola x8 cada muestra con
+// un FIR polifasico (la norma pide x4, pero con muchos agudos se le escapan hasta 0.6 dB) y baja la ganancia con el
+// mismo motor de pared, ventana corta.
 // ============================================================================================================
 class TruePeakGuard
 {
 public:
-    static constexpr int taps = 28, phases = 4, center = 14;   // el FIR mira 'center' muestras hacia atras
+    static constexpr int taps = 28, phases = 8, center = 14;   // el FIR mira 'center' muestras hacia atras
     void prepare (double sr)
     {
         fs = sr;
@@ -267,30 +268,22 @@ public:
         reset();
     }
     int latency() const { return bw.latency() + center + 1; }
-    void reset() { for (auto& b : buf) b.fill (0); pos = 0; bw.reset(); for (auto& d : pre) std::fill (d.begin(), d.end(), 0.0); ppos = 0; for (auto& q : last) q.fill (0); }
-    void setCeiling (double g) { ceil = g * 0.9886; }      // 0.1 dB de margen: entre los cuatro puntos interpolados aun cabe un pelo
-    inline double tpOf (int c, double x)
+    void reset() { buf.fill (V2 (0.0)); pos = 0; bw.reset(); for (auto& d : pre) std::fill (d.begin(), d.end(), 0.0); ppos = 0; for (auto& q : last) q.fill (0); }
+    void setCeiling (double g) { ceil = g * 0.9886; }      // 0.1 dB de margen: entre los ocho puntos interpolados aun cabe un pelo
+    inline V2 pico (V2 x)      // los dos canales a la vez
     {
-        auto& b = buf[(size_t) c];
-        b[(size_t) pos] = b[(size_t) (pos + taps)] = x;
-        double pk = 0;
-        for (int p = 0; p < phases; ++p)
-        {
-            double y = 0;
-            for (int k = 0; k < taps; ++k) y += h[(size_t) p][(size_t) k] * b[(size_t) (pos + taps - k)];
-            pk = std::max (pk, std::abs (y));
-        }
-        // la muestra misma (t - center): los 4 puntos interpolados caen entre muestras, no encima
-        return std::max (pk, std::abs (b[(size_t) (pos + taps - center)]));
+        buf[(size_t) pos] = buf[(size_t) (pos + taps)] = x; const V2* b = &buf[(size_t) (pos + taps)]; V2 pk = vabs (b[-center]);      // la muestra misma, y los puntos entre ella y la siguiente
+        for (const auto& f : h) { V2 y (0.0); for (int k = 0; k < taps; ++k) y += b[-k] * V2 (f[(size_t) k]); pk = vmax (pk, vabs (y)); }
+        return pk;
     }
     inline void process (double* v)
     {
-        double need[2];
+        double need[2]; const V2 pv = pico (V2 (v[0], v[1])); const double pn[2] { pv.l(), pv.r() };
         for (int c = 0; c < 2; ++c)
         {
             // pico verdadero alrededor de la muestra que sale de la demora 'center' (y sus vecinas)
             auto& L = last[(size_t) c];
-            L[2] = L[1]; L[1] = L[0]; L[0] = tpOf (c, v[c]);
+            L[2] = L[1]; L[1] = L[0]; L[0] = pn[c];
             const double pk = std::max ({ L[0], L[1], L[2] });
             need[c] = std::min (1.0, ceil / std::max (1.0e-12, pk));
             auto& d = pre[(size_t) c];
@@ -308,7 +301,7 @@ private:
     double fs = 48000, ceil = 1;
     int win = 16, pos = 0, ppos = 0;
     std::array<std::array<double, taps>, phases> h {};
-    std::array<std::array<double, taps * 2 + 1>, 2> buf {};
+    std::array<V2, taps * 2 + 1> buf {};
     std::array<std::vector<double>, 2> pre;
     std::array<std::array<double, 3>, 2> last {};
     Brickwall bw;
