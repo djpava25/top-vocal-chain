@@ -249,6 +249,7 @@ public:
         ratio = ratioOf (p.ratio);
         knee = ratio <= 1.6 ? 8.0 : (ratio <= 2.1 ? 6.0 : (ratio <= 4.1 ? 4.0 : 2.0));
         mk = dbToGain (p.makeupDb);
+        kneeLin = dbToGain (p.thrDb - knee * 0.5);
         if (fch)
         {
             scOn = p.scHz > 20.5;
@@ -271,7 +272,7 @@ public:
         if (scOn) { d0 = sc[0].process (d0); d1 = sc[1].process (d1); }
         const double pk = std::max (std::abs (d0), std::abs (d1));           // canal dominante
         env = pk > env ? pk : env + (pk - env) * aEnv;
-        const double tgt = staticGr (gainToDb (env + 1.0e-12), p.thrDb, ratio, knee);
+        const double tgt = env <= kneeLin ? 0.0 : staticGr (gainToDb (env + 1.0e-12), p.thrDb, ratio, knee);
         // etapa rapida (ataque de la perilla, soltado de la perilla o 100 ms en AUTO)
         grF += (tgt - grF) * (tgt > grF ? aA : aR);
         double g = grF;
@@ -288,7 +289,7 @@ public:
     }
     double grDb() const { return gr; }
 private:
-    double fs = 192000, ratio = 2, knee = 6, mk = 1;
+    double fs = 192000, ratio = 2, knee = 6, mk = 1, kneeLin = 0.1;
     double aA = 0, aR = 0, aSA = 0, aSR = 0, aEnv = 0, env = 0, grF = 0, grS = 0, gr = 0;
     bool scOn = false, autoRel = true;
     Params p;
@@ -495,7 +496,7 @@ public:
         {
             const double nd = link * lk + (1.0 - link) * need[c];
             const double h = mins[(size_t) c].push (nd, N);
-            const double hd = -gainToDb (h);                                  // dB de reduccion necesaria (>= 0)
+            const double hd = h >= 1.0 ? 0.0 : -gainToDb (h);                 // dB de reduccion necesaria (>= 0)
             double& f = fast[(size_t) c]; double& s = slow[(size_t) c];
             f = hd > f ? hd : f + (hd - f) * aFast;
             s += (hd - s) * (hd > s ? aSlowA : aSlowR);

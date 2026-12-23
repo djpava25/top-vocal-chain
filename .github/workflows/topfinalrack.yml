@@ -1,0 +1,53 @@
+# Top Final Rack: compilacion propia (Windows VST3 + macOS VST3/AU) y pruebas de sonido en Windows.
+name: Top Final Rack
+
+on:
+  push:
+    branches: [ main, topfinalrack ]
+    paths:
+      - 'TopFinalRack/**'
+      - 'tests/TopFinalRackTest.cpp'
+      - 'Source/Render3D.h'
+      - 'Top3A/Source/T3AParts.h'
+      - 'TopMeter/Source/MeterDsp.h'
+      - '.github/workflows/topfinalrack.yml'
+  workflow_dispatch:
+
+jobs:
+  topfinalrack:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopFinalRack
+      product: Top Final Rack
+
+  pruebas:
+    name: Pruebas en Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-tests-${{ runner.os }}
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTVC_BUILD_TESTS=ON
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --parallel 4 --target TopFinalRackTest
+      - name: Pruebas (48 kHz y 44.1 kHz)
+        shell: bash
+        run: |
+          exe=$(find build -name "TopFinalRackTest.exe" | head -1)
+          "$exe"
+          "$exe" --sr 44100
+      - name: Captura de la interfaz
+        shell: bash
+        run: |
+          exe=$(find build -name "TopFinalRackTest.exe" | head -1)
+          "$exe" --snapshot top-final-rack-windows.png 1 1.3889
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TopFinalRack-captura-Windows
+          path: top-final-rack-windows.png
