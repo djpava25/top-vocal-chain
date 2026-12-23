@@ -269,7 +269,7 @@ public:
     }
     int latency() const { return bw.latency() + center + 1; }
     void reset() { buf.fill (V2 (0.0)); pos = 0; bw.reset(); for (auto& d : pre) std::fill (d.begin(), d.end(), 0.0); ppos = 0; for (auto& q : last) q.fill (0); }
-    void setCeiling (double g) { ceil = g * 0.9886; }      // 0.1 dB de margen: entre los ocho puntos interpolados aun cabe un pelo
+    void setCeiling (double g) { ceil = g * 0.9795; }      // 0.18 dB de margen: al multiplicar por una ganancia que se mueve, el pico entre muestras aun puede crecer un pelo
     inline V2 pico (V2 x)      // los dos canales a la vez
     {
         buf[(size_t) pos] = buf[(size_t) (pos + taps)] = x; const V2* b = &buf[(size_t) (pos + taps)]; V2 pk = vabs (b[-center]);      // la muestra misma, y los puntos entre ella y la siguiente
