@@ -294,7 +294,7 @@ inline ElecSpec elecSpec (int mic)
         { 0.0028f, 0.0004f, 0.004f },     // Terciopelo: 0.5 % a 125 dB
         { 0.0055f, 0.0050f, 0.012f },     // Estudio:    0.5 % a 117 dB (transistor y transformador)
         { 0.0100f, 0.0012f, 0.014f },     // Calido:     0.5 % a 114 dB, "caracteristica de valvula": crece igual que el nivel
-        { 0.0100f, 0.0016f, 0.012f },     // Gigante:    0.5 % a 114 dB (la hoja del microfono de la misma capsula)
+        { 0.0044f, 0.0006f, 0.0050f },    // Gigante:    1 % a 127 dB (hoja de la reedicion actual de su fabricante); transformador grande
         { 0.0007f, 0.00002f, 0.003f },    // Golpe:      0.5 % a 137 dB
         { 0.0080f, 0.0010f, 0.007f },     // Seda:       valvula fina, tope 128 dB
         { 0.0f,    0.0f,    0.0f },       // Brillo:     0.5 % a 140 dB: a estos niveles no colorea nada

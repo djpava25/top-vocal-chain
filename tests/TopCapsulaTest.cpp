@@ -143,7 +143,9 @@ int main (int argc, char** argv)
     // 2. las curvas oficiales estan en su lugar (valores leidos de las graficas de los fabricantes, contra 1 kHz)
     {
         struct V { int m, p; float f, db; }; const V v[] { { 1, 0, 9000, 2.3f }, { 1, 0, 16000, -4.5f }, { 1, 1, 9000, 4.2f }, { 1, 2, 5000, 2.1f }, { 2, 0, 10000, 1.4f }, { 2, 0, 100, -2.2f }, { 0, 0, 4000, 2.2f }, { 0, 1, 10000, 5.2f },
-            { 4, 0, 4000, 2.8f }, { 4, 0, 9000, 2.8f }, { 5, 0, 8000, 6.3f }, { 5, 0, 2000, -1.2f }, { 6, 0, 6000, 4.5f }, { 7, 0, 11000, 3.5f }, { 7, 0, 5000, 0.7f } };
+            { 4, 0, 4000, 2.8f }, { 4, 0, 9000, 2.8f }, { 5, 0, 8000, 6.3f }, { 5, 0, 2000, -1.2f }, { 6, 0, 6000, 4.5f }, { 7, 0, 11000, 3.5f }, { 7, 0, 5000, 0.7f },
+            { 3, 0, 50, -6.1f }, { 3, 0, 100, -3.9f }, { 3, 0, 200, -0.9f }, { 3, 0, 630, -2.1f }, { 3, 0, 1600, 0.7f }, { 3, 0, 3500, 2.1f }, { 3, 0, 6500, 0.2f }, { 3, 0, 10000, 0.4f }, { 3, 0, 16000, -2.8f },
+            { 3, 1, 50, 0.4f }, { 3, 1, 500, -1.0f }, { 3, 1, 6000, -0.9f }, { 3, 1, 11500, 1.5f }, { 3, 1, 16000, -1.0f } };
         float w = 0; for (const auto& q : v) w = std::max (w, std::abs (cap::micDb (q.m, q.p, q.f) - q.db)); float ref = 0; for (int m = 0; m < 8; ++m) for (int p = 0; p < 3; ++p) ref = std::max (ref, std::abs (cap::micDb (m, p, 1000.0f)));
         report ("Curvas oficiales de los 8 microfonos", w < 0.35f && ref < 0.15f, txt ("peor diferencia %.2f dB, en 1 kHz %.2f dB", w, ref));
     }
@@ -164,7 +166,7 @@ int main (int argc, char** argv)
     {
         float worst = 0; juce::String peor; cap::Designer d; d.prepare (48000);
         for (int src : { 1, 2, 3, 5 })
-            for (int m : { 0, 1, 2, 4, 5, 6, 7 })
+            for (int m = 0; m < 8; ++m)
             {
                 // el "microfono" con que se grabo: un filtro con su curva oficial (se obtiene del propio disenador, con la correccion al reves)
                 cap::Settings s; s.src = 0; s.mic = m; s.autoLevel = false; auto p = make ({ { "src", (float) src }, { "mic", (float) m }, { "auto", 0 } }); const auto r = response (*p, 48000.0);
@@ -200,7 +202,9 @@ int main (int argc, char** argv)
         const double u87 = thd (1, 100, 1000, 117), u67 = thd (2, 100, 1000, 114), u67b = thd (2, 100, 1000, 134), m49 = thd (0, 100, 1000, 125), fet = thd (4, 100, 1000, 137), sony = thd (7, 100, 1000, 131), c414 = thd (6, 100, 1000, 120);
         report ("Distorsion publicada: 0.5 % en el nivel maximo", std::abs (u87 - 0.5) < 0.12 && std::abs (u67 - 0.5) < 0.1 && std::abs (m49 - 0.5) < 0.1 && std::abs (fet - 0.5) < 0.15, txt ("U87 %.2f, U67 %.2f, M49 %.2f, 47FET %.2f %%", u87, u67, m49, fet));
         report ("Valvula: 5 % veinte dB mas arriba; C-800G 1 % a 131 dB", u67b > 4.0 && u67b < 7.5 && std::abs (sony - 1.0) < 0.25 && c414 < 0.002, txt ("U67 a 134 dB %.1f %%, C-800G %.2f %%, C414 %.4f %%", u67b, sony, c414));
-        const double g = thd (3, 100, 45, 114), g1 = thd (3, 100, 1000, 114), g2 = thd (3, 200, 1000, 108); report ("Transformador: los graves se saturan antes", g > g1 * 1.15 && g2 > 1.0, txt ("Gigante 45 Hz %.2f %%, 1 kHz %.2f %%; perilla a 200 %%: %.1f %%", g, g1, g2));
+        const double g = thd (3, 100, 45, 127), g1 = thd (3, 100, 1000, 127), g94 = thd (3, 100, 1000, 94), g2 = thd (3, 200, 1000, 110);
+        report ("U 47: 1 % a 127 dB y menos de 0.3 % a 94 dB", std::abs (g1 - 1.0) < 0.12 && g94 < 0.3, txt ("%.2f %% y %.3f %%", g1, g94));
+        report ("Transformador: los graves se saturan antes", g > g1 * 1.15 && g2 > 1.0, txt ("Gigante 45 Hz %.2f %%, 1 kHz %.2f %%; perilla a 200 %%: %.1f %%", g, g1, g2));
         auto p = make ({ { "mic", 6 }, { "amt", 0 }, { "sat", 200 }, { "auto", 0 } }); const auto x = vozDeRuido (0.5), y = run (*p, x); float w = 0; for (size_t i = 0; i < x.size(); ++i) w = std::max (w, std::abs (y[i] - x[i]));
         report ("Todo plano: sale identico a la entrada", w < 2.0e-6f, txt ("diferencia %.1e", w));
     }

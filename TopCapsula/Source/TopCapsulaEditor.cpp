@@ -290,8 +290,8 @@ void Ficha::paint (Graphics& g)
     }
     else { g.setColour (tinta::sepia); g.setFont (cx.art.fm (13.5f)); g.drawText (u8 (cap::profileText (m)), Rectangle<float> (20, 216, 478, 18), Justification::centred, true); }
     // leyenda
-    struct L { Colour c; const char* t; bool guion; }; const bool est = m == 3 && visto.engine == 2;
-    const L l[] { { tinta::azul, "tu micr\xc3\xb3" "fono", true }, { tinta::sepia, est ? "el elegido (curva estimada)" : "el elegido", false }, { tinta::rojo, "lo que hace Top C\xc3\xa1psula", false } };
+    struct L { Colour c; const char* t; bool guion; };
+    const L l[] { { tinta::azul, "tu micr\xc3\xb3" "fono", true }, { tinta::sepia, "el elegido", false }, { tinta::rojo, "lo que hace Top C\xc3\xa1psula", false } };
     g.setFont (cx.art.fm (12.0f)); float an = 0; for (const auto& q : l) an += 24.0f + GlyphArrangement::getStringWidth (cx.art.fm (12.0f), u8 (q.t)) + 20.0f;
     float x = 259.0f - (an - 20.0f) / 2;
     for (const auto& q : l)
