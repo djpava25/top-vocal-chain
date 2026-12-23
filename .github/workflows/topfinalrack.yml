@@ -20,6 +20,34 @@ jobs:
       target: TopFinalRack
       product: Top Final Rack
 
+  # los Mac Apple Silicon de GitHub a veces no tienen turno: este Mac Intel compila el mismo Universal (Intel + M1/M2/M3)
+  mac-intel:
+    name: Top Final Rack - macOS (runner Intel)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-intel-${{ runner.os }}
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build
+        run: for t in TopFinalRack_VST3 TopFinalRack_AU; do cmake --build build --config Release --parallel 4 --target "$t"; done
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp -R "build/TopFinalRack_artefacts/Release/VST3/Top Final Rack.vst3" dist/
+          cp -R "build/TopFinalRack_artefacts/Release/AU/Top Final Rack.component" dist/
+          for b in dist/*.vst3 dist/*.component; do codesign --force --deep --sign - "$b"; done
+          lipo -info "dist/Top Final Rack.vst3/Contents/MacOS/Top Final Rack"
+          cd dist && ditto -c -k --sequesterRsrc . "../TopFinalRack-macOS-VST3-AU.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TopFinalRack-macOS-Universal
+          path: TopFinalRack-*.zip
+
   pruebas:
     name: Pruebas en Windows
     runs-on: windows-latest
