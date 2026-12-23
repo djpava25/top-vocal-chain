@@ -416,6 +416,7 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
         <a class="btn red" id="pack-mac"><svg><use href="#mac"/></svg>Paquete macOS (.zip)</a>
       </div>
     </div>
+    <p class="small rv" id="pack-off" style="display:none">El paquete completo vuelve pronto, con los plugins arreglados. Mientras tanto, cada plugin se baja desde su tarjeta en el catálogo.</p>
     <p class="small rv">Las descargas salen de las versiones publicadas en GitHub. <a href="https://github.com/djpava25/top-vocal-chain/releases">Ver todas las versiones y notas de cambios</a>.</p>
   </div>
 </section>
@@ -495,6 +496,9 @@ const BUY_HMC='https://buy.polar.sh/polar_cl_jTyhtoMTWzbIQjTKOfY4iRXlBN2EB1iI7AR
 const BUY_CH='https://buy.polar.sh/polar_cl_vjnDEKF3COVrxgLeFiTY9Yda3gTZAunC0XXpJ2wSUV8';
 const BUY_VR='https://buy.polar.sh/polar_cl_E8sKjXL2Pr8kKPU3cNbmIgMJ7xA3qdaJlheJz4YMQJg';
 const BUY_TF='https://buy.polar.sh/polar_cl_CRYd2Zh2UFzIppaG95VR17OAspZbPtrfb6aFP1lYL9Y';
+// Ocultos mientras se arregla el congelado al quitarlos del mixer de FL Studio (18 dic 2026).
+// Para volver a mostrarlos, borra su id de esta lista (o deja la lista vacía).
+const OCULTOS=new Set(['top-3a','top-73','top-76','eq-1a','top-furia','mic-collection','mini-ch','rack','strip-737','strip-737-v2','strip-737-v3','voxstrips','chain','hm-console']);
 const P=[
 {id:'supernova',n:'Top Supernova',c:'mez',img:'supernova',nw:1,sp:1,soon:1,d:'Saturador de 5 estilos con diseño espacial: el núcleo de una estrella marca cuánto lo empujas. Desde un calor suave de tubo hasta la distorsión de pentodo, con filtros antes y después de saturar.',f:['5 estilos: Luna (tubo suave), Cometa, Saturno (germanio), Púlsar (triodo) y Quásar (pentodo)','Big Bang: 20 dB más de Drive','Corte bajo con Gravedad y Tono antes de saturar','Corte alto de 6 o 30 dB/oct (Horizonte) después','Auto para que el volumen no cambie y Mezcla en paralelo','Sobremuestreo 4x y 11 presets']},
 {id:'expansion',n:'Top Expansion',c:'mez',img:'expansion',nw:1,sp:1,soon:1,d:'Realzador de volumen con diseño espacial: una singularidad muestra la forma de la curva y cuántos dB más fuerte suena tu mezcla, sin que el pico pase de 0 dBFS.',f:['Expansión: mezcla la señal original con la curva','Curva: de transparente (solo redondea picos) a más cuerpo','Techo 0 dB o hasta +6 dB de margen','Tres bandas: graves, medios y agudos por separado','Sobremuestreo 4x y 7 presets']},
@@ -532,7 +536,7 @@ const P=[
 {id:'drums',n:'Top Drums',c:'mez',img:'drums',d:'Procesador de bus de batería: moldeador de transientes, color, compresor de bus y asistente de mezcla.',f:['Attack, Sustain y foco en bombo, caja o platillos','Weight, Drive, Tone y Clip','Compresor de bus con filtro de sidechain y mezcla paralela','16 presets por género']},
 {id:'smooth',n:'Top Smooth',c:'mez',img:'smooth',d:'Supresor de resonancias: encuentra las frecuencias que pican y las baja solo mientras suenan.',f:['Modos Suave y Duro','Fase lineal o 0 ms de latencia','5 puntos de foco en la gráfica','Estéreo, L/R o Mid/Side, y escucha Delta']},
 {id:'meter',n:'Top Meter',c:'mez',img:'meter',d:'Medidor de sonoridad y nivel: LUFS integrado, corto y momentáneo, true peak, rango dinámico y goniómetro.',f:['Norma ITU-R BS.1770-4 / EBU R128, verificado a ±0.02 LU','True peak con sobremuestreo x4','Objetivos de -9 a -24 LUFS','Historial, histograma y correlación']}
-];
+].filter(p=>!OCULTOS.has(p.id));
 const slug=p=>p.n.replace(/ /g,'-');
 // el paquete de Windows se llama asi por el nombre de la carpeta del plugin (ej. Top-3A.vst3-Windows-VST3.zip)
 const win=p=>REL+slug(p)+'.vst3-Windows-VST3.zip';
@@ -544,6 +548,10 @@ const dlBtns=p=>p.buy?`<a class="btn red" href="${p.buy}" target="_blank" rel="n
 const $=id=>document.getElementById(id);
 $('hero-win').href=$('pack-win').href=REL+'TopVocal-Plugins-Windows-VST3.zip';
 $('hero-mac').href=$('pack-mac').href=REL+'TopVocal-Plugins-macOS-VST3-AU.zip';
+// Paquete gratis oculto mientras se arregla el congelado en FL Studio (18 dic 2026): trae plugins de la lista OCULTOS.
+// Para volver a mostrarlo, cambia true por false.
+const PAQUETE_OCULTO=true;
+if(PAQUETE_OCULTO){document.querySelectorAll('#inicio .cta,#inicio .note,#descargas .packs').forEach(el=>el.style.display='none');$('pack-off').style.display=''}
 let cat='all',q='',first=true;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const io='IntersectionObserver' in window&&!still?new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px',threshold:.08}):null;
