@@ -1019,11 +1019,19 @@ target_link_libraries(TopBusBot
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
-# Top Final Rack: rack de masterizacion final para el volumen final (AnalogHM)
-# PREP-1 -> PEQ-2 -> BC-2 -> TM-30 -> CL-1 -> LM-4 a 4x, guardia true peak, medicion LUFS
+# Top Final Rack 2: rack modular de masterizacion (AnalogHM)
+# ocho espacios con doce aparatos a elegir -> recortador -> limitador -> guardia true peak -> dither, a 4x
 # ---------------------------------------------------------------------------
+file(GLOB TFR_ARTE CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/TopFinalRack/Resources/arte/*)
+juce_add_binary_data(TopFinalRackArte HEADER_NAME TopFinalRackArte.h NAMESPACE rackarte SOURCES ${TFR_ARTE})
+set_target_properties(TopFinalRackArte PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set(TFR_FUENTES
+    TopFinalRack/Source/TopFinalRackProcessor.cpp
+    TopFinalRack/Source/TopFinalRackEditor.cpp
+    TopFinalRack/Source/interfaz/PanelFoto.cpp
+    TopFinalRack/Source/interfaz/Arte.cpp)
 juce_add_plugin(TopFinalRack
-    VERSION                     1.0.0
+    VERSION                     2.0.0
     COMPANY_NAME                "AnalogHM"
     BUNDLE_ID                   "com.analoghm.topfinalrack"
     PRODUCT_NAME                "Top Final Rack"
@@ -1039,19 +1047,16 @@ juce_add_plugin(TopFinalRack
     VST3_CATEGORIES             Fx Mastering
     AU_MAIN_TYPE                kAudioUnitType_Effect
 )
-target_sources(TopFinalRack PRIVATE
-    TopFinalRack/Source/TopFinalRackProcessor.cpp
-    TopFinalRack/Source/TopFinalRackEditor.cpp
-)
-target_include_directories(TopFinalRack PRIVATE Source TopFinalRack/Source TopMeter/Source Top3A/Source)
+target_sources(TopFinalRack PRIVATE ${TFR_FUENTES})
+target_include_directories(TopFinalRack PRIVATE TopFinalRack/Source TopMeter/Source)
 target_compile_definitions(TopFinalRack PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(TopFinalRack
-    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PRIVATE TopFinalRackArte juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 if(MSVC)
     # runtime estatico: no depende del msvcp140 que trae el DAW
-    set_property(TARGET TopFinalRack TopFinalRack_VST3 PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    set_property(TARGET TopFinalRackArte TopFinalRack TopFinalRack_VST3 PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -1458,10 +1463,13 @@ if(TVC_BUILD_TESTS)
     target_compile_definitions(TopBusBotTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Bus Bot")
     target_link_libraries(TopBusBotTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopFinalRackTest PRODUCT_NAME "TopFinalRackTest")
-    target_sources(TopFinalRackTest PRIVATE tests/TopFinalRackTest.cpp TopFinalRack/Source/TopFinalRackProcessor.cpp TopFinalRack/Source/TopFinalRackEditor.cpp)
-    target_include_directories(TopFinalRackTest PRIVATE Source TopFinalRack/Source TopMeter/Source Top3A/Source)
+    target_sources(TopFinalRackTest PRIVATE tests/TopFinalRackTest.cpp ${TFR_FUENTES})
+    target_include_directories(TopFinalRackTest PRIVATE TopFinalRack/Source TopMeter/Source)
     target_compile_definitions(TopFinalRackTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Final Rack")
-    target_link_libraries(TopFinalRackTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    if(MSVC)
+        set_property(TARGET TopFinalRackTest PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+    target_link_libraries(TopFinalRackTest PRIVATE TopFinalRackArte juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopVoxBotTest PRODUCT_NAME "TopVoxBotTest")
     target_sources(TopVoxBotTest PRIVATE tests/TopVoxBotTest.cpp TopVoxBot/Source/PluginProcessor.cpp TopVoxBot/Source/PluginEditor.cpp)
     target_include_directories(TopVoxBotTest PRIVATE TopVoxBot/Source TopVoxBot/Source/DSP)
