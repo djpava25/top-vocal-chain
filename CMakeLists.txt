@@ -1019,6 +1019,42 @@ target_link_libraries(TopBusBot
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
+# Top Final Rack: rack de masterizacion final para el volumen final (AnalogHM)
+# PREP-1 -> PEQ-2 -> BC-2 -> TM-30 -> CL-1 -> LM-4 a 4x, guardia true peak, medicion LUFS
+# ---------------------------------------------------------------------------
+juce_add_plugin(TopFinalRack
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.analoghm.topfinalrack"
+    PRODUCT_NAME                "Top Final Rack"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tfnr
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx Mastering
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopFinalRack PRIVATE
+    TopFinalRack/Source/TopFinalRackProcessor.cpp
+    TopFinalRack/Source/TopFinalRackEditor.cpp
+)
+target_include_directories(TopFinalRack PRIVATE Source TopFinalRack/Source TopMeter/Source Top3A/Source)
+target_compile_definitions(TopFinalRack PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopFinalRack
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+if(MSVC)
+    # runtime estatico: no depende del msvcp140 que trae el DAW
+    set_property(TARGET TopFinalRack TopFinalRack_VST3 PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+# ---------------------------------------------------------------------------
 # Top Vox Bot: channel strip vocal de 4 modulos (proyecto del usuario corregido; tambien compila solo desde su carpeta)
 # ---------------------------------------------------------------------------
 juce_add_plugin(TopVoxBot
@@ -1421,6 +1457,11 @@ if(TVC_BUILD_TESTS)
     target_include_directories(TopBusBotTest PRIVATE Source TopBusBot/Source Top3A/Source)
     target_compile_definitions(TopBusBotTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Bus Bot")
     target_link_libraries(TopBusBotTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    juce_add_console_app(TopFinalRackTest PRODUCT_NAME "TopFinalRackTest")
+    target_sources(TopFinalRackTest PRIVATE tests/TopFinalRackTest.cpp TopFinalRack/Source/TopFinalRackProcessor.cpp TopFinalRack/Source/TopFinalRackEditor.cpp)
+    target_include_directories(TopFinalRackTest PRIVATE Source TopFinalRack/Source TopMeter/Source Top3A/Source)
+    target_compile_definitions(TopFinalRackTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Final Rack")
+    target_link_libraries(TopFinalRackTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopVoxBotTest PRODUCT_NAME "TopVoxBotTest")
     target_sources(TopVoxBotTest PRIVATE tests/TopVoxBotTest.cpp TopVoxBot/Source/PluginProcessor.cpp TopVoxBot/Source/PluginEditor.cpp)
     target_include_directories(TopVoxBotTest PRIVATE TopVoxBot/Source TopVoxBot/Source/DSP)
