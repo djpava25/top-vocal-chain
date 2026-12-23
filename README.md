@@ -1026,7 +1026,7 @@ Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la
 | Terciopelo | M 49 | gráfica oficial de la reedición | cardioide, omni, ocho | válvula, 0.5 % a 125 dB SPL |
 | Estudio | U 87 | gráfica oficial | cardioide, omni, ocho | transistor y transformador, 0.5 % a 117 dB |
 | Cálido | U 67 | gráfica oficial de la reedición | cardioide, omni, ocho | válvula, 0.5 % a 114 dB |
-| Gigante | U 47 | **estimada** con las dos gráficas oficiales de su misma cápsula (M 147 Tube y U 47 fet) | cardioide, omni | válvula, 0.5 % a 114 dB |
+| Gigante | U 47 | gráficas oficiales de la reedición actual, con cápsula M7 (cardioide, omni de frente y omni por detrás) | cardioide, omni | válvula y transformador grande, 1 % a 127 dB |
 | Golpe | 47 FET | gráfica oficial | cardioide | transistor, 0.5 % a 137 dB |
 | Seda | C12 | manual oficial del C12 VR | cardioide, omni, ocho | válvula fina |
 | Brillo | C414 | manual oficial del C414 XLII | cardioide, omni, ocho | sin color a estos niveles |
@@ -1051,13 +1051,13 @@ Qué se comprobó (`tests/TopCapsulaTest.cpp`):
 | Prueba | Resultado |
 |---|---|
 | Latencia | 0 muestras, sin pre-eco |
-| Curvas de los 8 micrófonos contra las gráficas oficiales | diferencia máxima 0.10 dB en los puntos comprobados |
-| Lo que suena contra la curva diseñada (todos los micrófonos y patrones, con distancia, ángulo y corte; 44.1 a 192 kHz) | error máximo 0.09 dB (35 Hz a 18 kHz) |
+| Curvas de los 8 micrófonos contra las gráficas oficiales | diferencia máxima 0.11 dB en los puntos comprobados |
+| Lo que suena contra la curva diseñada (todos los micrófonos y patrones, con distancia, ángulo y corte; 44.1 a 192 kHz) | error máximo 0.07 dB (35 Hz a 18 kHz) |
 | De TLM 103, C414 XLII, AT2020 o AT2035 a la curva oficial de cada micrófono | error máximo 0.01 dB (60 Hz a 15 kHz; calculado con las curvas publicadas, no con grabaciones) |
 | Proximidad de lejos a 20 cm, contra la gráfica oficial | 50 Hz +6.6 dB (6.8), 100 Hz +4.5 (4.6), 200 Hz +2.4 (2.5) |
 | Ángulo de 45 grados (Estudio) | -9.2 dB en 16 kHz y -1.7 dB en 1 kHz |
 | Distorsión en su nivel máximo (publicada: 0.5 %) | Estudio 0.46, Cálido 0.52, Terciopelo 0.51 y Golpe 0.47 % |
-| Cálido 20 dB más arriba (publicado: menos de 5 %) y Aire a 131 dB (1 %) | 4.9 % y 1.03 % |
+| Cálido 20 dB más arriba (publicado: menos de 5 %), Gigante a 127 dB (1 %) y Aire a 131 dB (1 %) | 4.9 %, 1.01 % y 1.03 % |
 | Todo plano (cantidad y electrónica sin efecto) | sale idéntico a la entrada |
 | Nivelar, con 8 micrófonos, sus patrones y tres distancias | de -0.32 a +0.13 dB |
 | Cambiar micrófono, ángulo, distancia, electrónica y encendido mientras suena | sin clics |

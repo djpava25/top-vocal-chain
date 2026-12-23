@@ -1250,7 +1250,7 @@ juce_add_binary_data(TopCapsulaData HEADER_NAME TopCapsulaData.h NAMESPACE TopCa
     TopCapsula/Resources/YsabeauOffice-SemiBold.ttf TopCapsula/Resources/YsabeauOffice-ExtraBold.ttf)
 set_target_properties(TopCapsulaData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 juce_add_plugin(TopCapsula
-    VERSION                     2.0.0
+    VERSION                     2.0.1
     COMPANY_NAME                "TopVocal"
     BUNDLE_ID                   "com.topvocal.topcapsula"
     PRODUCT_NAME                "Top Capsula"
