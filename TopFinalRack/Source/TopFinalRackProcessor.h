@@ -80,7 +80,7 @@ public:
     // ---- presets de fabrica y del usuario
     struct Entrada { juce::String nombre, grupo; juce::File archivo; int fabrica = -1; };
     std::vector<Entrada> listaPresets() const;
-    void carga (const Entrada&);
+    bool carga (const Entrada&);                                  // true si ademas lo acomodo al volumen de la mezcla que suena
     bool guarda (const juce::String& nombre, juce::File& archivo);
     static juce::File carpetaPresets();
     juce::String presetActual { juce::String::fromUTF8 ("Cadena clásica") };
@@ -98,6 +98,8 @@ public:
     static double calDb (int index);
     float nudgeToTarget();
     int calibreIdeal() const;                                     // que calibre le queda a la mezcla que sono (-1: aun no se sabe)
+    float mezclaLufs() const;
+    bool ajustaAMezcla();                                         // calibre y EMPUJE a la medida de esa mezcla
     float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
     void setParam (const juce::String& id, float real, bool gesto = true);
 

@@ -184,6 +184,15 @@ static void rack()
         TopFinalRackProcessor p; p.setCurrentProgram (3); p.setParam ("l_push", 18); const auto y = pasa (p, dembow (fs, 6.0, 1.0f), fs); const double tp = picoReal (y); ok (tp < p.param ("l_ceil") + 0.02, "a lo bruto (+18 dB): pico real %+.2f dB con techo %.1f", tp, (double) p.param ("l_ceil"));
         juce::AudioBuffer<float> z (2, 48000 * 4); z.clear(); for (int i = 0; i < 24000; ++i) for (int c = 0; c < 2; ++c) z.setSample (c, i, x.getSample (c, i)); const auto s = pasa (p, z, fs); ok (s.getMagnitude (48000 * 3, 48000) < 1e-4f, "despues de parar queda en silencio (%.1e)", (double) s.getMagnitude (48000 * 3, 48000));
     }
+    {   // la misma mezcla floja, normal y caliente: el preset se acomoda solo al cargarlo
+        const auto l = TopFinalRackProcessor().listaPresets(); std::array<double, 3> v {}, gr {}; juce::String t; int q = 0;
+        for (double g : { -8.0, 0.0, 8.0 })
+        {
+            TopFinalRackProcessor p; auto x = dembow (48000, 14, 0.7f); x.applyGain ((float) dbToGain (g)); int n = 0; const auto y = pasa (p, x, 48000, 512, [&] (int b) { if (b == 480) p.carga (l[3]); if (b > 800) { gr[(size_t) q] += p.motor.agujas[2].m[0].exchange (0); ++n; } }); gr[(size_t) q] /= n;
+            tmeter::Meter s; s.prepare (48000); s.process (y.getReadPointer (0) + 48000 * 7, y.getReadPointer (1) + 48000 * 7, 48000 * 7, true); v[(size_t) q] = s.integrated.load(); t << juce::String (v[(size_t) q], 1) << " LUFS (0 VU en " << juce::String (TopFinalRackProcessor::calDb ((int) p.param ("cal")), 0) << ", EMPUJE " << juce::String (p.param ("l_push"), 1) << ")  "; ++q;
+        }
+        ok (std::abs (v[0] - v[1]) < 1.6 && std::abs (v[2] - v[1]) < 1.6 && std::abs (gr[0] - gr[2]) < 1.5, "mezcla floja, normal y caliente (16 dB de diferencia) con el mismo preset: %s", t.toRawUTF8());
+    }
     std::printf ("\n== Consumo\n");
     {
         const auto m = dembow (fs, 8.0, 0.8f); for (int n : { 0, 4, 8 }) { TopFinalRackProcessor p; vacia (p); p.setParam ("k_in", 1); p.setParam ("l_in", 1); const int o[8] { tPeq, tBus, tVmu, tCin, tLcr, tTub, tDbr, tMul }; for (int i = 0; i < n; ++i) p.ponAparato (i, o[i]); p.setPlayConfigDetails (2, 2, fs, 512); p.prepareToPlay (fs, 512); juce::AudioBuffer<float> y (m); juce::MidiBuffer mm; const auto t0 = std::chrono::steady_clock::now(); for (int i = 0; i + 512 <= y.getNumSamples(); i += 512) { juce::AudioBuffer<float> t (y.getArrayOfWritePointers(), 2, i, 512); p.processBlock (t, mm); } const double c = 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 8.0; ok (c < 40, "%d aparatos + salida: %.1f %% de un nucleo a 48 kHz", n, c); }

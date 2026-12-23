@@ -276,9 +276,10 @@ void TopFinalRackEditor::menuControl (int e, int p, juce::Point<int> q)
 void TopFinalRackEditor::menuPresets()
 {
     const auto l = proc.listaPresets(); juce::PopupMenu m; m.setLookAndFeel (estilo.get()); String g; int k = 1; for (auto& e : l) { if (e.grupo != g) { g = e.grupo; if (k > 1) m.addSeparator(); m.addSectionHeader (g); } m.addItem (k++, e.nombre, true, e.nombre == proc.presetActual); } m.addSeparator(); m.addItem (9000, U ("Guardar como preset mío...")); m.addItem (9001, U ("Abrir la carpeta de mis presets"));
-    juce::Component::SafePointer<TopFinalRackEditor> yo (this); m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (barraIzq->localAreaToGlobal (juce::Rectangle<int>::leftTopRightBottom ((int) (246 * s), (int) (11 * s), (int) (508 * s), (int) (43 * s)))), [yo, l] (int r) { if (yo == nullptr || r == 0) return; if (r == 9000) yo->guardaPreset(); else if (r == 9001) { TopFinalRackProcessor::carpetaPresets().createDirectory(); TopFinalRackProcessor::carpetaPresets().startAsProcess(); } else if (r <= (int) l.size()) yo->proc.carga (l[(size_t) r - 1]); });
+    juce::Component::SafePointer<TopFinalRackEditor> yo (this); m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (barraIzq->localAreaToGlobal (juce::Rectangle<int>::leftTopRightBottom ((int) (246 * s), (int) (11 * s), (int) (508 * s), (int) (43 * s)))), [yo, l] (int r) { if (yo == nullptr || r == 0) return; if (r == 9000) yo->guardaPreset(); else if (r == 9001) { TopFinalRackProcessor::carpetaPresets().createDirectory(); TopFinalRackProcessor::carpetaPresets().startAsProcess(); } else if (r <= (int) l.size()) yo->ponPreset (l[(size_t) r - 1]); });
 }
-void TopFinalRackEditor::pasaPreset (int d) { const auto l = proc.listaPresets(); int k = 0; for (size_t i = 0; i < l.size(); ++i) if (l[i].nombre == proc.presetActual) k = (int) i; const int n = (int) l.size(); proc.carga (l[(size_t) ((k + d + n) % n)]); }
+void TopFinalRackEditor::pasaPreset (int d) { const auto l = proc.listaPresets(); int k = 0; for (size_t i = 0; i < l.size(); ++i) if (l[i].nombre == proc.presetActual) k = (int) i; const int n = (int) l.size(); ponPreset (l[(size_t) ((k + d + n) % n)]); }
+void TopFinalRackEditor::ponPreset (const TopFinalRackProcessor::Entrada& e) { if (proc.carga (e)) aviso (U ("Ajustado a tu mezcla (") + String (proc.mezclaLufs(), 1) + " LUFS)"); }
 void TopFinalRackEditor::guardaPreset()
 {
     String n = proc.presetActual; bool fabrica = false; for (auto& p : tfr::presetsFabrica()) fabrica = fabrica || U (p.nombre) == n; if (fabrica || n.isEmpty()) n = n.isEmpty() ? U ("Mi master") : n + U (" (mío)");
@@ -293,7 +294,7 @@ bool TopFinalRackEditor::calibreRaro() const { const int k = proc.calibreIdeal()
 void TopFinalRackEditor::menuCalibre()
 {
     juce::PopupMenu m; m.setLookAndFeel (estilo.get()); const auto& n = TopFinalRackProcessor::calNames(); const int ideal = proc.calibreIdeal(); m.addItem (100, ideal < 0 ? U ("Ajustar a mi mezcla (pon a sonar el tema)") : U ("Ajustar a mi mezcla:  ") + n[ideal], ideal >= 0); m.addSeparator(); m.addSectionHeader (U ("EL CERO DE LAS AGUJAS")); static const char* t[7] { "muy limpio", "limpio", "", "normal para master", "", "caliente", "muy caliente" }; for (int k = 6; k >= 0; --k) { const int i = 6 - k; m.addItem (i + 1, n[i] + (*t[6 - i] ? "   " + U (t[6 - i]) : String()), true, (int) proc.param ("cal") == i); }
-    juce::Component::SafePointer<TopFinalRackEditor> yo (this); m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (barraDer->localAreaToGlobal (Rectangle<int> ((int) (196 * s), (int) (11 * s), (int) (86 * s), (int) (32 * s)))), [yo, ideal] (int r) { if (yo != nullptr && r > 0) yo->proc.setParam ("cal", (float) (r == 100 ? ideal : r - 1)); });
+    juce::Component::SafePointer<TopFinalRackEditor> yo (this); m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (barraDer->localAreaToGlobal (Rectangle<int> ((int) (196 * s), (int) (11 * s), (int) (86 * s), (int) (32 * s)))), [yo] (int r) { if (yo == nullptr || r == 0) return; if (r == 100) yo->aviso (yo->proc.ajustaAMezcla() ? U ("Ajustado a tu mezcla") : U ("Ya estaba ajustado")); else yo->proc.setParam ("cal", (float) (r - 1)); });
 }
 
 // ============================================================================================ poner y mover aparatos
@@ -331,6 +332,7 @@ void TopFinalRackEditor::timerCallback()
     const double t = juce::Time::getMillisecondCounterHiRes(), dt = juce::jlimit (0.005, 0.12, (t - tPrevio) * 0.001); tPrevio = t; reloj += dt * 1000; bool mp = false;
     for (int e = primero; e < primero + visibles; ++e) { auto& u = esp[(size_t) e]; if (u.tipo != proc.tipo (e)) { rehaz (e); mp = true; } u.cab->anima (dt); u.panel->anima (dt); }
     fin->anima (dt); barraIzq->anima (dt); barraDer->anima (dt); globo->reloj();
+    if (! calibreRaro()) avisado = false; else if (! avisado && proc.sonando.load() && reloj > finAviso) { avisado = true; aviso (U ("Toca 0 VU: mezcla a ") + String (juce::roundToInt (proc.mezclaLufs())) + " LUFS"); finAviso = reloj + 7000; }      // una vez, sin tocar nada por su cuenta
     String f; for (int e = 0; e < tfr::kEspacios; ++e) f << proc.tipo (e) << (proc.param (TopFinalRackProcessor::idOn (e).toRawUTF8()) > 0.5f ? "+" : "-"); if (f != firmaPantalla) { firmaPantalla = f; mp = true; } if (mp) mapa->repaint();
 }
 void TopFinalRackEditor::fotoFija (int n) { stopTimer(); for (int k = 0; k < n; ++k) { reloj += 1000.0 / 30; for (int e = primero; e < primero + visibles; ++e) { auto& u = esp[(size_t) e]; if (u.tipo != proc.tipo (e)) rehaz (e); u.cab->anima (0.033); u.panel->anima (0.033); } fin->anima (0.033); barraIzq->anima (0.033); barraDer->anima (0.033); globo->reloj(); } }

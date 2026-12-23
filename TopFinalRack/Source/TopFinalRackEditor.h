@@ -40,7 +40,7 @@ private:
     PanelFoto::Fuente fuenteFinal();
     void ayuda (PanelFoto&, int e, int p, juce::Rectangle<int> z, bool moviendo);
     void menuControl (int e, int p, juce::Point<int> pantalla);
-    void menuPresets(); void menuAjustes(); void menuCalibre(); bool calibreRaro() const; void pasaPreset (int d); void guardaPreset();
+    void menuPresets(); void menuAjustes(); void menuCalibre(); bool calibreRaro() const; void pasaPreset (int d); void ponPreset (const TopFinalRackProcessor::Entrada&); void guardaPreset();
     void pantallaPreset (juce::Graphics&, juce::Rectangle<float>); void pantallaFinal (juce::Graphics&, juce::Rectangle<float>, float luz);
     juce::RangedAudioParameter* par (int e, int p) const;
     std::unique_ptr<Estilo> estilo;
@@ -48,6 +48,6 @@ private:
     std::unique_ptr<Biblioteca> biblioteca; std::unique_ptr<Mapa> mapa; std::unique_ptr<Globo> globo; std::unique_ptr<Fantasma> fantasma; std::unique_ptr<Dialogo> dialogo;
     std::array<EspacioUI, tfr::kEspacios> esp;
     std::array<uint32_t, tfr::kEspacios> ultimoScope {};
-    juce::String textoAviso; double finAviso = 0, tPrevio = 0; juce::String firmaPantalla;
+    bool avisado = false; juce::String textoAviso; double finAviso = 0, tPrevio = 0; juce::String firmaPantalla;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TopFinalRackEditor)
 };

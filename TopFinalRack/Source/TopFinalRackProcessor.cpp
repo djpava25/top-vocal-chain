@@ -139,11 +139,18 @@ std::vector<TopFinalRackProcessor::Entrada> TopFinalRackProcessor::listaPresets(
     std::vector<Entrada> v; int k = 0; for (auto& p : tfr::presetsFabrica()) v.push_back ({ U (p.nombre), U (p.grupo), {}, k++ });
     auto fs = carpetaPresets().findChildFiles (juce::File::findFiles, false, "*.hmrack"); fs.sort(); for (auto& f_ : fs) v.push_back ({ f_.getFileNameWithoutExtension(), U ("MIS PRESETS"), f_, -1 }); return v;
 }
-void TopFinalRackProcessor::carga (const Entrada& e)
+bool TopFinalRackProcessor::carga (const Entrada& e)
 {
     recuerda();
-    if (e.fabrica >= 0) { setCurrentProgram (e.fabrica); return; }
+    if (e.fabrica >= 0)
+    {
+        // los de fabrica se hicieron con una mezcla de -17 LUFS y 0 VU en -14: si la que suena es otra, se acomodan a ella.
+        // Sin haber sonado nada, se supone que la mezcla es la del calibre que ya estaba puesto.
+        setCurrentProgram (e.fabrica); const int k = calibreIdeal(); const float extra = (k >= 0 ? mezclaLufs() : (float) calDb (i ("cal")) - 3.0f) + 17.0f, empuje = f ("l_push");
+        if (k >= 0) setParam ("cal", (float) k); if (empuje > 0.05f && std::abs (extra) > 0.05f) setParam ("l_push", juce::jlimit (0.0f, 24.0f, empuje - extra)); return k >= 0 && std::abs (extra) > 1.5f;
+    }
     if (auto xml = juce::parseXML (e.archivo)) { auto t = juce::ValueTree::fromXml (*xml); if (t.hasType (apvts.state.getType())) { aplica (t, true); presetActual = e.nombre; } }
+    return false;
 }
 bool TopFinalRackProcessor::guarda (const String& nombre, juce::File& f_)
 {
@@ -241,11 +248,20 @@ void TopFinalRackProcessor::prepareToPlay (double sr, int block)
     inMeter.prepare (sr); outMeter.prepare (sr); matchGain = 1.0; matchCoef = 1.0 - std::exp (-1.0 / (0.6 * sr)); prepared = true;
 }
 
+// lo fuerte que va la mezcla: la medida entera, pero sin dejarse enganar por una intro floja
+float TopFinalRackProcessor::mezclaLufs() const { const float I = inMeter.integrated.load(), s = inMeter.stMax.load(); return I > -60.0f ? std::max (I, s - 2.5f) : s; }
 // un tono a 0 VU tiene su energia 3 dB por debajo de su pico: por eso el calibre es LUFS + 3
 int TopFinalRackProcessor::calibreIdeal() const
 {
-    const float I = inMeter.integrated.load(), s = inMeter.stMax.load(), l = I > -60.0f ? I : s; if (l < -60.0f || inMeter.histCount.load() < 30) return -1;
+    const float l = mezclaLufs(); if (l < -60.0f || inMeter.histCount.load() < 30) return -1;
     int mejor = 0; for (int k = 1; k < calNames().size(); ++k) if (std::abs (calDb (k) - (l + 3.0)) < std::abs (calDb (mejor) - (l + 3.0))) mejor = k; return mejor;
+}
+// El rack esta hecho para una mezcla 3 dB por debajo del calibre. Si la que suena va a otro volumen, se mueve el calibre
+// para que los aparatos trabajen igual, y EMPUJE lo mismo al reves para que el final salga igual de fuerte.
+bool TopFinalRackProcessor::ajustaAMezcla()
+{
+    const int k = calibreIdeal(), ahora = i ("cal"); if (k < 0 || k == ahora) return false;
+    const float empuje = f ("l_push"), extra = mezclaLufs() - ((float) calDb (ahora) - 3.0f); setParam ("cal", (float) k); if (empuje > 0.05f) setParam ("l_push", juce::jlimit (0.0f, 24.0f, empuje - extra)); return true;
 }
 float TopFinalRackProcessor::nudgeToTarget()
 {
