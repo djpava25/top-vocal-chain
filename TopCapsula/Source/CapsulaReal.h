@@ -7,7 +7,7 @@
 //  - M 49 V, U 87 Ai, U 67, U 47 fet y TLM 103: graficas vectoriales de la pagina del fabricante.
 //  - U 47 de valvula: las tres graficas que publica el fabricante de la reedicion actual (capsula M7): cardioide, omni de frente y omni por detras.
 //  - C12 VR y C414 XLII: manuales del fabricante. C-800G: folleto oficial.
-//  - Reference Cardioid: su fabricante no publica grafica; es una medicion independiente publicada de una unidad. Fuera del eje, el
+//  - Reference Cardioid: el manual de su fabricante no trae grafica; es una medicion independiente publicada de una unidad. Fuera del eje, el
 //    diagrama de una capsula de la misma familia (U 87 / U 67).
 // Es el microfono tipico: entre dos unidades del mismo modelo puede haber uno o dos decibeles de diferencia.
 namespace cap::real

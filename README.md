@@ -1031,7 +1031,7 @@ Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la
 | Seda | C12 | manual oficial del C12 VR | cardioide, omni, ocho | válvula fina |
 | Brillo | C414 | manual oficial del C414 XLII | cardioide, omni, ocho | sin color a estos niveles |
 | Aire | C-800G | folleto oficial | cardioide, omni | válvula, 1 % a 131 dB |
-| Fuego | Reference Cardioid | **medición independiente** publicada de una unidad (su fabricante no publica gráfica) | cardioide | válvula caliente y transformador chico: 1 % cerca de 120 dB, y cinco veces más en 50 Hz |
+| Fuego | Reference Cardioid | **medición independiente** publicada de una unidad (el manual de su fabricante no trae gráfica) | cardioide | válvula caliente y transformador chico: 1 % cerca de 120 dB, y cinco veces más en 50 Hz |
 
 - **Grabado con** (tu micrófono, 13): Ninguno, TLM 103, C414 XLII, AT2020, AT2035, NT1-A, NT1, SM58, SM7B, MXL 990, C-1, C01 y Yeti. Seis usan la gráfica oficial (TLM 103, C414 XLII, AT2020, AT2035, SM58 y SM7B); los demás son aproximados. **Corrección** de 0 a 100 %: lo que a tu micrófono le sobra se baja completo y lo que le falta se sube hasta +8 dB como mucho.
 - **Cantidad**: 100 % es la respuesta publicada, tal cual; hasta 200 % la exagera.
