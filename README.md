@@ -222,20 +222,47 @@ Incluye 9 presets: *Neutral (canal), Canal Cálido, Canal Empujado (Hot), Bus de
 
 ## Top 3A
 
-Nivelador óptico de estado sólido con la distribución del clásico de medio rack. **Modelo TOP 3A, fabricante AnalogHM** (logo "HM"; abajo a la derecha "ANALOGHM · DJ PAVA HM MUSIC"): no lleva marcas ajenas. En el DAW aparece con el fabricante **AnalogHM**.
+**Nivelador óptico de estado sólido, versión 2.** Fabricante **AnalogHM**. Dos perillas grandes, un vúmetro y, en el centro, un ojo de vidrio donde se ve trabajar la célula. Tiene compilación propia (`.github/workflows/top3a.yml`): Windows VST3 y macOS VST3/AU.
 
-- **Frente** de aluminio negro anodizado con grano muy fino (brilla apenas con la luz).
-- **VU ámbar** con marco de dos niveles (marco alto, escalón y cara hundida con sombra interior), vidrio con reflejo de ventana, velo diagonal, ondulado leve y canto; aguja con física de bobina móvil (300 ms, ~1.5 % de sobrepaso) animada al ritmo de la pantalla.
-- **Perillas** con falda de acrílico ahumado, cuerpo negro moleteado con el canto gastado y tapa con rayones finos de uso y chaflán pulido. GAIN: aluminio torneado claro; PEAK REDUCTION: níquel satinado un poco más oscuro. La marca blanca se ve en la falda y sobre el aro del cuerpo.
-- Palancas cromadas GR/OUTPUT y POWER con piloto ámbar, tornillos Phillips. Debajo, una franja tipo panel trasero con presets, COMP/LIMIT, HF EMPH y **MIX** (seco/comprimido en paralelo, función extra de AnalogHM que el original no tiene).
+### El sonido
 
-Cadena como el diagrama de bloques del equipo, **toda a 4x y en doble precisión**: **trafo de entrada → atenuador óptico (resistencia + fotorresistencia) → amplificador de entrada → (sale la cadena lateral) → GAIN → etapa de salida clase A → trafo de salida**. Por eso GAIN no cambia la compresión.
+El camino de la señal está resuelto como circuito, en voltios y a 4x (176-192 kHz por dentro):
 
-- **Celda T4 simulada por física** (no son ataque/release fijos): el panel electroluminiscente brilla con la envolvente de la tensión (red de 90° sin rizado de rectificador, ley ~V⁴ = rodilla blanda y ~3:1) y la fotorresistencia de CdS tiene generación por luz + recombinación bimolecular + trampas de carga. De ahí salen solos: ataque de 0.5 ms con picos grandes y de decenas de ms con picos chicos; liberación en dos etapas (50% en ~110 ms, < 1 dB en ~1 s); y **memoria**: tras compresión larga suelta en ~3 s.
-- **COMP / LIMIT**: COMP ~2.7:1 fijo con rodilla blanda; LIMIT mezcla parte de la entrada en la cadena lateral y la relación sube con la compresión fuerte (2:1 → 35:1) sin sobrecomprimir.
-- **Agudos comprimen menos que graves** (como se mide en el equipo) y **HF EMPH** refuerza los agudos en la cadena lateral (hasta ~10 dB más de reducción en 15 kHz).
-- **Calibrado con la especificación** (0 dBFS = +24 dBu): umbral -10 dBu con PR al máximo, respuesta 20 Hz-20 kHz dentro de ±0.5 dB, THD 0.26% a +24 dBu (spec < 0.35%), 0.62% a 50 Hz con 16 dB de reducción (spec ≤ 0.7%, viene del parpadeo del panel en graves), 0.04% a 1 kHz con 20 dB de reducción, trafos que saturan en graves. Aliasing < -150 dB, sin clics al mover perillas, estéreo con una sola celda. 12 presets.
-- No hay una medición por impulso pública de este equipo: la coloración estática se ajustó a las especificaciones publicadas.
+`entrada → transformador → divisor óptico → previo clase A → GANANCIA → amplificador de línea → transformador de salida`
+
+La cadena lateral sale **antes** de GANANCIA, así que mover esa perilla nunca cambia la compresión.
+
+- **Panel de luz.** Su brillo no es proporcional a la tensión: sigue `exp(-c/√V)`. De ahí salen solas la rodilla blanda y una relación que cambia con el nivel.
+- **Fotorresistencia.** Gana conductancia con la luz y la pierde por recombinación (n²): un pico grande la mueve en 1 ms y uno chico en decenas de ms. Tres trampas de carga le dan memoria: suelta rápido después de un golpe y despacio después de comprimir mucho rato.
+- **Transformadores** con flujo y fricción magnética, **previo** y **amplificador de línea** con el techo de su fuente: arriba de +24 dBu se calienta y a +27 dBu recorta.
+
+| Medido (pruebas del repo) | Top 3A 2 | Cifra publicada del tipo de aparato |
+|---|---|---|
+| Respuesta 20 Hz - 20 kHz | -0.14 / +0.28 dB | ±0.5 dB |
+| Umbral con REDUCCIÓN al máximo | -10 dBu | -10 dBm |
+| Relación COMP | 3:1 | cerca de 3:1 |
+| Relación LIMIT, en lo hondo | 50:1 | hacia 50:1 |
+| Ataque con un pico fuerte (mitad) | 1.2 ms | 1.5 ms o menos |
+| Soltado de la mitad: golpe corto / 20 s comprimiendo | 60 / 155 ms | 60 ms, y más lento tras mucha compresión |
+| Cola del soltado | 0.4 a 3 s, según lo que comprimió | 0.5 a 5 s |
+| Distorsión a +24 dBu de salida | 0.25 % | menos de 0.35 % |
+| Distorsión en 50 Hz con 15 dB de reducción | 0.5 % | 0.7 % o menos |
+
+### Controles
+
+- **GANANCIA** y **REDUCCIÓN** (0-10).
+- **MEDIDOR**: reducción (GR) o nivel de SALIDA. **MODO**: COMP o LIMIT. **ENLACE**: estéreo o dos canales independientes.
+- **GRAVES S/C**: quita graves de la detección (hasta 300 Hz). **ÉNFASIS HF**: los agudos comprimen antes.
+- **MEZCLA** para comprimir en paralelo y **TRIM** para bajar el volumen final cuando se empuja el amplificador.
+- En la barra: presets (los de fábrica se acomodan solos al volumen de la pista), presets propios, deshacer y rehacer, A/B, **0 VU** (de -28 a -12 dBFS) y **COMPENSAR**, que iguala la sonoridad de salida con la de entrada.
+
+Los proyectos hechos con la versión 1 abren con el mismo nombre, el mismo identificador y los mismos parámetros. REDUCCIÓN se corrige sola para que la pista siga comprimiendo casi lo mismo (1 dB de diferencia como mucho en las pruebas).
+
+### La ventana
+
+El frente es un modelo 3D propio, fotografiado a 2.5x: aluminio cepillado, letras grabadas, asas y tornillos de rack, perillas torneadas (cada posición es una foto), vúmetro con vidrio y el ojo óptico, que se enciende con la compresión. Todo responde a arrastrar, rueda, doble clic (valor de fábrica) y clic derecho (escribir el valor).
+
+Las pruebas están en `tests/Top3ATest.cpp`: el aparato contra las cifras de la tabla, el plugin dentro de un anfitrión y la ventana manejada con un ratón simulado.
 
 ## Top 76
 

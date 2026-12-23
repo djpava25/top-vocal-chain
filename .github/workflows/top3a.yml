@@ -1,0 +1,77 @@
+# Top 3A 2: compilacion propia (Windows VST3 + macOS VST3/AU) y pruebas de sonido y de la ventana en Windows.
+name: Top 3A
+
+on:
+  push:
+    branches: [ main, top3a ]
+    paths:
+      - 'Top3A/**'
+      - 'tests/Top3ATest.cpp'
+      - '.github/workflows/top3a.yml'
+  workflow_dispatch:
+
+jobs:
+  top3a:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: Top3A
+      product: Top 3A
+
+  # los Mac Apple Silicon de GitHub a veces no tienen turno: este Mac Intel compila el mismo Universal (Intel + M1/M2/M3)
+  mac-intel:
+    name: Top 3A - macOS (runner Intel)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-intel-${{ runner.os }}
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build
+        run: for t in Top3A_VST3 Top3A_AU; do cmake --build build --config Release --parallel 4 --target "$t"; done
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp -R "build/Top3A_artefacts/Release/VST3/Top 3A.vst3" dist/
+          cp -R "build/Top3A_artefacts/Release/AU/Top 3A.component" dist/
+          for b in dist/*.vst3 dist/*.component; do codesign --force --deep --sign - "$b"; done
+          lipo -info "dist/Top 3A.vst3/Contents/MacOS/Top 3A"
+          cd dist && ditto -c -k --sequesterRsrc . "../Top3A-macOS-VST3-AU.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Top3A-macOS-Universal
+          path: Top3A-*.zip
+
+  pruebas:
+    name: Pruebas en Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-tests-${{ runner.os }}
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTVC_BUILD_TESTS=ON
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --parallel 4 --target Top3ATest
+      - name: Pruebas (aparato, plugin y ventana)
+        shell: bash
+        run: |
+          exe=$(find build -name "Top3ATest.exe" | head -1)
+          "$exe"
+      - name: Captura de la interfaz
+        shell: bash
+        run: |
+          exe=$(find build -name "Top3ATest.exe" | head -1)
+          "$exe" --foto top-3a-windows.png 5 1.5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Top3A-captura-Windows
+          path: top-3a-windows.png

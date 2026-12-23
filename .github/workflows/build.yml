@@ -55,6 +55,14 @@ on:
       - 'TopEQ/**'
       - 'tests/TopEqTest.cpp'
       - '.github/workflows/topeq.yml'
+      # Top 3A: L3aDsp.h y T3AParts.h no van aqui porque los usan otros plugins
+      - 'Top3A/Resources/**'
+      - 'Top3A/Source/motor/**'
+      - 'Top3A/Source/interfaz/**'
+      - 'Top3A/Source/Presets.h'
+      - 'Top3A/Source/Top3A*'
+      - 'tests/Top3ATest.cpp'
+      - '.github/workflows/top3a.yml'
       - '.github/workflows/plugin-build.yml'
       - 'docs/**'
       # AnalogHM Plugin Builder (Nemotron): tiene su propia compilacion en nemotron.yml

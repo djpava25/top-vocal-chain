@@ -866,9 +866,19 @@ target_link_libraries(P6961
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
-# Top 3A: nivelador optico de estado solido (celda T4 simulada, clase A + transformadores)
+# Top 3A 2: nivelador optico de estado solido (AnalogHM), circuito a 4x y frente fotografiado del modelo 3D
+# Top3A/Source/L3aDsp.h y T3AParts.h son de la version 1: aqui ya no se usan, pero otros plugins del repo si
 # ---------------------------------------------------------------------------
+file(GLOB T3A_ARTE CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Top3A/Resources/arte/*)
+juce_add_binary_data(Top3AArte HEADER_NAME Top3AArte.h NAMESPACE arte3a SOURCES ${T3A_ARTE})
+set_target_properties(Top3AArte PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set(T3A_FUENTES
+    Top3A/Source/Top3AProcessor.cpp
+    Top3A/Source/Top3AEditor.cpp
+    Top3A/Source/interfaz/PanelFoto.cpp
+    Top3A/Source/interfaz/Arte.cpp)
 juce_add_plugin(Top3A
+    VERSION                     2.0.0
     COMPANY_NAME                "AnalogHM"
     BUNDLE_ID                   "com.topvocal.top3a"
     PRODUCT_NAME                "Top 3A"
@@ -884,16 +894,17 @@ juce_add_plugin(Top3A
     VST3_CATEGORIES             Fx Dynamics
     AU_MAIN_TYPE                kAudioUnitType_Effect
 )
-target_sources(Top3A PRIVATE
-    Top3A/Source/Top3AProcessor.cpp
-    Top3A/Source/Top3AEditor.cpp
-)
-target_include_directories(Top3A PRIVATE Source Top3A/Source)
+target_sources(Top3A PRIVATE ${T3A_FUENTES})
+target_include_directories(Top3A PRIVATE Top3A/Source)
 target_compile_definitions(Top3A PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(Top3A
-    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PRIVATE Top3AArte juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+if(MSVC)
+    # runtime estatico: no depende del msvcp140 que trae el DAW
+    set_property(TARGET Top3AArte Top3A Top3A_VST3 PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 
 # ---------------------------------------------------------------------------
 # Top 76: limitador FET (estilo 1176LN) con lazo de realimentacion resuelto por muestra, a 4x
@@ -1402,10 +1413,13 @@ if(TVC_BUILD_TESTS)
     target_compile_definitions(VbxTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top VoxStrips")
     target_link_libraries(VbxTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(Top3ATest PRODUCT_NAME "Top3ATest")
-    target_sources(Top3ATest PRIVATE tests/Top3ATest.cpp Top3A/Source/Top3AProcessor.cpp Top3A/Source/Top3AEditor.cpp)
-    target_include_directories(Top3ATest PRIVATE Source Top3A/Source)
+    target_sources(Top3ATest PRIVATE tests/Top3ATest.cpp ${T3A_FUENTES})
+    target_include_directories(Top3ATest PRIVATE Top3A/Source)
     target_compile_definitions(Top3ATest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top 3A")
-    target_link_libraries(Top3ATest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+    if(MSVC)
+        set_property(TARGET Top3ATest PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+    target_link_libraries(Top3ATest PRIVATE Top3AArte juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
     juce_add_console_app(TopFuriaTest PRODUCT_NAME "TopFuriaTest")
     target_sources(TopFuriaTest PRIVATE tests/TopFuriaTest.cpp TopFuria/Source/TopFuriaProcessor.cpp TopFuria/Source/TopFuriaEditor.cpp)
     target_include_directories(TopFuriaTest PRIVATE Source TopFuria/Source Top3A/Source)
