@@ -382,28 +382,28 @@ void Patrones::mouseMove (const MouseEvent& e)
 void Patrones::mouseDown (const MouseEvent& e) { const int i = cual (e.position); if (i >= 0 && cap::hasPattern ((int) mic.valor, i)) pat.deUnaVez ((float) i); }
 
 //==============================================================================
-Estante::Estante (Ctx& x) : cx (x), mic (x, "mic", [] {}) { setBounds (14, 552, 1212, 202); setMouseCursor (MouseCursor::PointingHandCursor); mic.empieza(); luz[(size_t) jlimit (0, 7, (int) mic.valor)] = 1.0f; }
-int Estante::cual (Point<float> p) const { for (int i = 0; i < 8; ++i) if (nicho (i).withBottom (750).expanded (4, 6).contains (p + getPosition().toFloat())) return i; return -1; }
+Estante::Estante (Ctx& x) : cx (x), mic (x, "mic", [] {}) { setBounds (14, 552, 1212, 202); setMouseCursor (MouseCursor::PointingHandCursor); mic.empieza(); luz[(size_t) jlimit (0, cap::numProfiles - 1, (int) mic.valor)] = 1.0f; }
+int Estante::cual (Point<float> p) const { for (int i = 0; i < cap::numProfiles; ++i) if (nicho (i).withBottom (750).expanded (4, 6).contains (p + getPosition().toFloat())) return i; return -1; }
 void Estante::paint (Graphics& g)
 {
     const float s = pantalla (g); const auto& on = cx.art.encendido (s); const auto o = getPosition().toFloat();
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < cap::numProfiles; ++i)
         if (luz[(size_t) i] > 0.004f)
         {
             Graphics::ScopedSaveState ss (g); const auto r = nicho (i).translated (-o.x, -o.y); g.reduceClipRegion (r.expanded (4.75f, 9.0f).withBottom (164.0f).getSmallestIntegerContainer());
             g.addTransform (AffineTransform::translation (-o.x, -o.y)); pega (g, on, s, jmin (1.0f, luz[(size_t) i]));
         }
     g.setFont (cx.art.fv (16.5f));
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < cap::numProfiles; ++i)
     {
         const float l = luz[(size_t) i]; g.setColour (tinta::sepia.interpolatedWith (tinta::rojo, l));
-        g.drawText (u8 (cap::profileName (i)), Rectangle<float> (112, 22).withCentre (Point<float> (94.0f + 149.5f * (float) i, 734.0f) - o), Justification::centred, false);
+        g.drawText (u8 (cap::profileName (i)), Rectangle<float> (104, 22).withCentre (Point<float> (nicho (i).getCentreX(), 734.0f) - o), Justification::centred, false);
     }
 }
 void Estante::tick (float seg)
 {
     const int sel = (int) mic.valor;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < cap::numProfiles; ++i)
     {
         const float meta = i == sel ? 1.0f : i == encima ? 0.45f : 0.0f; auto& l = luz[(size_t) i]; if (std::abs (meta - l) < 0.002f) continue;
         const float d = meta - l; l = std::abs (d) < 0.02f ? meta : l + d * (1.0f - std::exp (-seg / 0.09f)); repaint (nicho (i).translated ((float) -getX(), (float) -getY()).expanded (6, 10).withBottom (200).getSmallestIntegerContainer());

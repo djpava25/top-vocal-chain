@@ -16,18 +16,18 @@
 // Version 1 (solo para proyectos guardados con ella): curvas medidas de una referencia de software.
 namespace cap
 {
-inline constexpr int numProfiles = 8, numSources = 13;
+inline constexpr int numProfiles = 9, numSources = 13, profilesV1 = 8;      // la version 1 no tenia el noveno
 inline constexpr float distRef = 20.0f;                 // cm: la distancia normal de una toma de voz (no cambia nada)
 
 inline const char* profileName (int i)
 {
-    static const char* const n[] { "Terciopelo", "Estudio", "C\xc3\xa1lido", "Gigante", "Golpe", "Seda", "Brillo", "Aire" };
+    static const char* const n[] { "Terciopelo", "Estudio", "C\xc3\xa1lido", "Gigante", "Golpe", "Seda", "Brillo", "Aire", "Fuego" };
     return n[std::clamp (i, 0, numProfiles - 1)];
 }
 // a que microfono se parece cada sonido (solo como referencia; los nombres son marcas de sus duenos)
 inline const char* profileStyle (int i)
 {
-    static const char* const n[] { "estilo M 49", "estilo U 87", "estilo U 67", "estilo U 47", "estilo 47 FET", "estilo C12", "estilo C414", "estilo C-800G" };
+    static const char* const n[] { "estilo M 49", "estilo U 87", "estilo U 67", "estilo U 47", "estilo 47 FET", "estilo C12", "estilo C414", "estilo C-800G", "estilo Reference Cardioid" };
     return n[std::clamp (i, 0, numProfiles - 1)];
 }
 inline const char* profileText (int i)
@@ -39,7 +39,8 @@ inline const char* profileText (int i)
                                    "Transistor de los 70: aguanta todo; voces fuertes, bombo y metales",
                                    "V\xc3\xa1lvula fina: graves planos y mucho brillo de 4 a 12 kHz",
                                    "Condensador moderno: limpio, con presencia clara en 5 kHz",
-                                   "V\xc3\xa1lvula fr\xc3\xad" "a moderna: plano, con el aire justo de 9 a 14 kHz" };
+                                   "V\xc3\xa1lvula fr\xc3\xad" "a moderna: plano, con el aire justo de 9 a 14 kHz",
+                                   "V\xc3\xa1lvula moderna y caliente: graves plenos y mucho filo de 9 a 15 kHz" };
     return t[std::clamp (i, 0, numProfiles - 1)];
 }
 inline const char* sourceName (int i)
@@ -176,7 +177,7 @@ namespace v1
     // curva en dB de un microfono para una cantidad de 0 (MIN) a 100 (NORM) a 200 (MAX) de la referencia medida
     inline float measuredDb (int mic, float amt, float f)
     {
-        mic = std::clamp (mic, 0, numProfiles - 1);
+        mic = std::clamp (mic, 0, profilesV1 - 1);
         const float u = std::clamp (std::log (std::max (f, 20.0f) / 20.0f) / std::log (1000.0f), 0.0f, 1.0f) * (float) (meas::points - 1);
         const int i = std::min ((int) u, meas::points - 2); const float t = u - (float) i;
         auto val = [&] (int p) { return meas::table[mic][p][i] + (meas::table[mic][p][i + 1] - meas::table[mic][p][i]) * t; };

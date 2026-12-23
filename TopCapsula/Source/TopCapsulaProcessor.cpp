@@ -53,7 +53,7 @@ cap::Settings TopCapsulaProcessor::settings() const
     s.src = (int) raw.src->load(); s.corr = raw.corr->load(); s.mic = (int) raw.mic->load(); s.amt = raw.amt->load();
     s.pat = (int) raw.pat->load(); s.dist = raw.dist->load(); s.ang = raw.ang->load(); s.prox = raw.prox->load();
     s.cut = (int) raw.cut->load(); s.outDb = raw.out->load(); s.autoLevel = raw.level->load() > 0.5f;
-    s.engine = raw.engine->load() > 0.5f ? 1 : 2;
+    s.engine = raw.engine->load() > 0.5f && s.mic < cap::profilesV1 ? 1 : 2;      // el noveno no existia en la version 1
     return s;
 }
 
@@ -185,6 +185,7 @@ namespace
             { "Guitarra ac\xc3\xbastica",                    { { "mic", 6 }, { "ang", 20 }, { "cut", 2 } } },
             { "Bombo con golpe",                      { { "mic", 4 }, { "amt", 120 }, { "dist", 12 }, { "sat", 180 } } },
             { "Locuci\xc3\xb3n de radio",                    { { "mic", 3 }, { "dist", 7 }, { "sat", 130 }, { "cut", 1 } } },
+            { "Voz urbana con filo",                  { { "mic", 8 }, { "dist", 14 }, { "cut", 2 } } },
         };
         return p;
     }
@@ -234,6 +235,13 @@ void TopCapsulaProcessor::setStateInformation (const void* data, int size)
                     }
                 }
             apvts.replaceState (st);
+            // un programa puede dejar un interruptor en 0.63: al abrir el proyecto vuelve a su valor exacto
+            for (auto* p : getParameters())
+                if (auto* r = dynamic_cast<RangedAudioParameter*> (p))
+                {
+                    const float v = r->convertTo0to1 ((float) st.getChildWithProperty ("id", r->getParameterID()).getProperty ("value"));
+                    if (std::abs (r->getValue() - v) > 1.0e-4f) r->setValueNotifyingHost (v);
+                }
         }
 }
 

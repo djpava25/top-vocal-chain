@@ -299,6 +299,7 @@ inline ElecSpec elecSpec (int mic)
         { 0.0080f, 0.0010f, 0.007f },     // Seda:       valvula fina, tope 128 dB
         { 0.0f,    0.0f,    0.0f },       // Brillo:     0.5 % a 140 dB: a estos niveles no colorea nada
         { 0.0028f, 0.0003f, 0.003f },     // Aire:       1 % a 131 dB
+        { 0.0100f, 0.0012f, 0.055f },     // Fuego:      1 % cerca de 120 dB, y en 50 Hz cinco veces mas (transformador chico), como en una medicion publicada
     };
     return e[std::clamp (mic, 0, numProfiles - 1)];
 }
@@ -374,7 +375,7 @@ inline SatSpec satSpec (int mic)
 {
     static constexpr SatSpec s[] { { 1.6f, 0.12f, 0.5f }, { 1.0f, 0.03f, 1.4f }, { 1.8f, 0.15f, 0.8f }, { 2.2f, 0.18f, 1.0f },
                                    { 1.4f, 0.06f, 1.6f }, { 1.5f, 0.10f, 0.4f }, { 0.6f, 0.00f, 0.0f }, { 1.3f, 0.08f, 0.3f } };
-    return s[std::clamp (mic, 0, numProfiles - 1)];
+    return s[std::clamp (mic, 0, profilesV1 - 1)];
 }
 class Saturator
 {

@@ -102,21 +102,21 @@ static int renderFile (const char* in, const char* out, const juce::StringArray&
 }
 
 // un paseo por el gabinete, cuadro a cuadro y con el sonido de verdad: --pelicula <carpeta> <frase.wav> [ancho]
-// la frase se repite: apagado, los ocho microfonos, acercarse con uno y girar otro
+// la frase se repite: apagado, los nueve microfonos, acercarse con uno y girar otro
 static int pelicula (const char* dir, const char* voz, int ancho)
 {
     juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (voz))); if (r == nullptr) return 2;
     const double sr = r->sampleRate; const int fps = 30, paso = juce::roundToInt (sr / fps), porFrase = (int) (r->lengthInSamples / paso), n = porFrase * paso; juce::AudioBuffer<float> in (2, n); r->read (&in, 0, n, 0, true, true);
     TopCapsulaProcessor p; p.setPlayConfigDetails (2, 2, sr, paso); put (p, "mic", 1); put (p, "power", 0); p.prepareToPlay (sr, paso); p.viewW = ancho > 0 ? ancho : 1240;
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor()); auto* e = dynamic_cast<TopCapsulaEditor*> (ed.get()); const auto d = juce::File::getCurrentWorkingDirectory().getChildFile (dir); d.createDirectory();
-    static constexpr int orden[] { 1, 1, 0, 2, 3, 4, 5, 6, 7, 3, 5 }; const int frases = 11, cuadros = frases * porFrase;
+    static constexpr int orden[] { 1, 1, 0, 2, 3, 4, 5, 6, 7, 8, 3, 5 }; const int frases = 12, cuadros = frases * porFrase;
     juce::AudioBuffer<float> out (2, cuadros * paso), b (2, paso); juce::MidiBuffer m; auto rampa = [] (float t, float a, float c) { const float x = juce::jlimit (0.0f, 1.0f, (t - a) / (c - a)); return x * x * (3 - 2 * x); };
     for (int k = 0; k < cuadros; ++k)
     {
         const int f = k / porFrase; const float t = (float) (k % porFrase) / (float) porFrase;      // en que frase va y por donde
         if (k % porFrase == 0) { put (p, "power", f > 0 ? 1.0f : 0.0f); put (p, "mic", (float) orden[f]); put (p, "dist", 20); put (p, "ang", 0); }
-        if (f == 9) put (p, "dist", 20.0f - 15.0f * (rampa (t, 0.25f, 0.50f) - rampa (t, 0.80f, 0.98f)));
-        if (f == 10) put (p, "ang", 84.0f * (rampa (t, 0.22f, 0.50f) - rampa (t, 0.68f, 0.96f)));
+        if (f == 10) put (p, "dist", 20.0f - 15.0f * (rampa (t, 0.25f, 0.50f) - rampa (t, 0.80f, 0.98f)));
+        if (f == 11) put (p, "ang", 84.0f * (rampa (t, 0.22f, 0.50f) - rampa (t, 0.68f, 0.96f)));
         for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, in, c, (k % porFrase) * paso, paso);
         p.processBlock (b, m); for (int c = 0; c < 2; ++c) out.copyFrom (c, k * paso, b, c, 0, paso);
         juce::MessageManager::getInstance()->runDispatchLoopUntil (3); e->tickNow (1.0f / (float) fps);
@@ -145,15 +145,16 @@ int main (int argc, char** argv)
         struct V { int m, p; float f, db; }; const V v[] { { 1, 0, 9000, 2.3f }, { 1, 0, 16000, -4.5f }, { 1, 1, 9000, 4.2f }, { 1, 2, 5000, 2.1f }, { 2, 0, 10000, 1.4f }, { 2, 0, 100, -2.2f }, { 0, 0, 4000, 2.2f }, { 0, 1, 10000, 5.2f },
             { 4, 0, 4000, 2.8f }, { 4, 0, 9000, 2.8f }, { 5, 0, 8000, 6.3f }, { 5, 0, 2000, -1.2f }, { 6, 0, 6000, 4.5f }, { 7, 0, 11000, 3.5f }, { 7, 0, 5000, 0.7f },
             { 3, 0, 50, -6.1f }, { 3, 0, 100, -3.9f }, { 3, 0, 200, -0.9f }, { 3, 0, 630, -2.1f }, { 3, 0, 1600, 0.7f }, { 3, 0, 3500, 2.1f }, { 3, 0, 6500, 0.2f }, { 3, 0, 10000, 0.4f }, { 3, 0, 16000, -2.8f },
-            { 3, 1, 50, 0.4f }, { 3, 1, 500, -1.0f }, { 3, 1, 6000, -0.9f }, { 3, 1, 11500, 1.5f }, { 3, 1, 16000, -1.0f } };
-        float w = 0; for (const auto& q : v) w = std::max (w, std::abs (cap::micDb (q.m, q.p, q.f) - q.db)); float ref = 0; for (int m = 0; m < 8; ++m) for (int p = 0; p < 3; ++p) ref = std::max (ref, std::abs (cap::micDb (m, p, 1000.0f)));
-        report ("Curvas oficiales de los 8 microfonos", w < 0.35f && ref < 0.15f, txt ("peor diferencia %.2f dB, en 1 kHz %.2f dB", w, ref));
+            { 3, 1, 50, 0.4f }, { 3, 1, 500, -1.0f }, { 3, 1, 6000, -0.9f }, { 3, 1, 11500, 1.5f }, { 3, 1, 16000, -1.0f },
+            { 8, 0, 50, 0.1f }, { 8, 0, 300, -0.4f }, { 8, 0, 4000, 0.9f }, { 8, 0, 10000, 5.3f }, { 8, 0, 13000, 7.5f }, { 8, 0, 20000, -0.4f } };
+        float w = 0; for (const auto& q : v) w = std::max (w, std::abs (cap::micDb (q.m, q.p, q.f) - q.db)); float ref = 0; for (int m = 0; m < cap::numProfiles; ++m) for (int p = 0; p < 3; ++p) ref = std::max (ref, std::abs (cap::micDb (m, p, 1000.0f)));
+        report ("Curvas publicadas de los 9 microfonos", w < 0.35f && ref < 0.15f, txt ("peor diferencia %.2f dB, en 1 kHz %.2f dB", w, ref));
     }
     // 3. lo que suena es lo que se diseno
     for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
     {
         float worst = 0, at = 0; int wm = 0;
-        for (int m = 0; m < 8; ++m)
+        for (int m = 0; m < cap::numProfiles; ++m)
             for (int pt = 0; pt < 3; ++pt)
             {
                 if (sr > 50000 && (m + pt) % 3 != 0) continue;
@@ -166,7 +167,7 @@ int main (int argc, char** argv)
     {
         float worst = 0; juce::String peor; cap::Designer d; d.prepare (48000);
         for (int src : { 1, 2, 3, 5 })
-            for (int m = 0; m < 8; ++m)
+            for (int m = 0; m < cap::numProfiles; ++m)
             {
                 // el "microfono" con que se grabo: un filtro con su curva oficial (se obtiene del propio disenador, con la correccion al reves)
                 cap::Settings s; s.src = 0; s.mic = m; s.autoLevel = false; auto p = make ({ { "src", (float) src }, { "mic", (float) m }, { "auto", 0 } }); const auto r = response (*p, 48000.0);
@@ -189,13 +190,13 @@ int main (int argc, char** argv)
     // 6. angulo: de lado se cierran los agudos (diagramas polares) y de frente no cambia nada
     {
         const float a = cap::offAxisDb (1, 0, 45, 16000), b = cap::offAxisDb (1, 0, 45, 1000), c = cap::offAxisDb (1, 0, 0, 16000), n = cap::offAxisDb (1, 2, 90, 1000); float sube = 0;
-        for (int m = 0; m < 8; ++m) for (float an = 0; an < 90; an += 5) sube = std::max (sube, cap::offAxisDb (m, 0, an + 5, 12000) - cap::offAxisDb (m, 0, an, 12000));
+        for (int m = 0; m < cap::numProfiles; ++m) for (float an = 0; an < 90; an += 5) sube = std::max (sube, cap::offAxisDb (m, 0, an + 5, 12000) - cap::offAxisDb (m, 0, an, 12000));
         report ("Angulo: a 45 grados caen los agudos y no la voz", std::abs (a + 9.2f) < 0.3f && std::abs (b + 1.7f) < 0.3f && c == 0.0f && n < -20.0f && sube < 0.05f, txt ("16 kHz %.1f dB, 1 kHz %.1f dB, ocho a 90 grados %.0f dB", a, b, n));
     }
     // 7. un patron que el microfono de verdad no tiene suena en cardioide
     {
         cap::Settings a, b; a.mic = b.mic = 4; a.pat = 2; b.pat = 0; float w = 0; for (float f = 30; f < 18000; f *= 1.3f) w = std::max (w, std::abs (cap::curveDb (a, f) - cap::curveDb (b, f)));
-        report ("Patrones: solo los que tiene el microfono real", w == 0.0f && ! cap::hasPattern (4, 1) && ! cap::hasPattern (3, 2) && cap::hasPattern (1, 2), "47 FET solo cardioide; U 47 sin ocho");
+        report ("Patrones: solo los que tiene el microfono real", w == 0.0f && ! cap::hasPattern (4, 1) && ! cap::hasPattern (8, 1) && ! cap::hasPattern (3, 2) && cap::hasPattern (1, 2), "47 FET y Reference solo cardioide; U 47 sin ocho");
     }
     // 8. la distorsion es la que publica cada fabricante para su nivel maximo
     {
@@ -204,6 +205,7 @@ int main (int argc, char** argv)
         report ("Valvula: 5 % veinte dB mas arriba; C-800G 1 % a 131 dB", u67b > 4.0 && u67b < 7.5 && std::abs (sony - 1.0) < 0.25 && c414 < 0.002, txt ("U67 a 134 dB %.1f %%, C-800G %.2f %%, C414 %.4f %%", u67b, sony, c414));
         const double g = thd (3, 100, 45, 127), g1 = thd (3, 100, 1000, 127), g94 = thd (3, 100, 1000, 94), g2 = thd (3, 200, 1000, 110);
         report ("U 47: 1 % a 127 dB y menos de 0.3 % a 94 dB", std::abs (g1 - 1.0) < 0.12 && g94 < 0.3, txt ("%.2f %% y %.3f %%", g1, g94));
+        const double r1 = thd (8, 100, 1000, 120), r50 = thd (8, 100, 50, 120), r1b = thd (8, 100, 1000, 89.4); report ("Reference Cardioid: 1 % arriba, limpio a nivel de voz", std::abs (r1 - 1.0) < 0.12 && std::abs (r50 / r1 - 5.3) < 1.0 && r1b < 0.05, txt ("%.2f %% a 120 dB, 50 Hz %.1f %%, a 89 dB %.3f %%", r1, r50, r1b));
         report ("Transformador: los graves se saturan antes", g > g1 * 1.15 && g2 > 1.0, txt ("Gigante 45 Hz %.2f %%, 1 kHz %.2f %%; perilla a 200 %%: %.1f %%", g, g1, g2));
         auto p = make ({ { "mic", 6 }, { "amt", 0 }, { "sat", 200 }, { "auto", 0 } }); const auto x = vozDeRuido (0.5), y = run (*p, x); float w = 0; for (size_t i = 0; i < x.size(); ++i) w = std::max (w, std::abs (y[i] - x[i]));
         report ("Todo plano: sale identico a la entrada", w < 2.0e-6f, txt ("diferencia %.1e", w));
@@ -215,7 +217,7 @@ int main (int argc, char** argv)
             juce::dsp::IIR::Filter<float> a, b; a.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighShelf (48000, 1500, 0.71f, 1.585f); b.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (48000, 38, 0.5f);
             double s = 0; for (size_t i = 0; i < v.size(); ++i) { const float q = b.processSample (a.processSample (v[i])); if (i > 24000) s += (double) q * q; } return 10.0 * std::log10 (s / (double) (v.size() - 24000));
         };
-        const double base = k (x); double mn = 99, mx = -99; for (int m = 0; m < 8; ++m) for (int pt = 0; pt < 3; ++pt) if (cap::hasPattern (m, pt)) for (float d : { 7.0f, 20.0f, 60.0f }) { auto p = make ({ { "mic", (float) m }, { "pat", (float) pt }, { "src", 1 }, { "dist", d } }); const double v = k (run (*p, x)) - base; mn = std::min (mn, v); mx = std::max (mx, v); }
+        const double base = k (x); double mn = 99, mx = -99; for (int m = 0; m < cap::numProfiles; ++m) for (int pt = 0; pt < 3; ++pt) if (cap::hasPattern (m, pt)) for (float d : { 7.0f, 20.0f, 60.0f }) { auto p = make ({ { "mic", (float) m }, { "pat", (float) pt }, { "src", 1 }, { "dist", d } }); const double v = k (run (*p, x)) - base; mn = std::min (mn, v); mx = std::max (mx, v); }
         report ("Nivelar: mismo volumen con todos los microfonos", mx - mn < 2.0 && std::abs (mx + mn) < 2.0, txt ("de %+.2f a %+.2f dB", mn, mx));
     }
     // 10. cambiar de microfono, girar y alejar mientras suena: sin clics
@@ -224,7 +226,7 @@ int main (int argc, char** argv)
         auto dureza = [] (const Vec& v, size_t a, size_t b) { double m = 0; for (size_t i = std::max (a, (size_t) 4); i < b; ++i) m = std::max (m, (double) std::abs (v[i] - 4 * v[i - 1] + 6 * v[i - 2] - 4 * v[i - 3] + v[i - 4])); return m; };
         for (size_t i = 0; i + (size_t) B <= x.size(); i += (size_t) B)
         {
-            const size_t k = i / (size_t) B; if (i > 96000 && k % 14 == 0) { switch ((k / 14) % 5) { case 0: put (*p, "mic", (float) r.nextInt (8)); break; case 1: put (*p, "dist", 4.0f + 80.0f * r.nextFloat()); break; case 2: put (*p, "ang", 90.0f * r.nextFloat()); break; case 3: put (*p, "sat", (float) (r.nextInt (3) * 100)); break; default: put (*p, "power", r.nextBool() ? 1.0f : 0.0f); } }
+            const size_t k = i / (size_t) B; if (i > 96000 && k % 14 == 0) { switch ((k / 14) % 5) { case 0: put (*p, "mic", (float) r.nextInt (cap::numProfiles)); break; case 1: put (*p, "dist", 4.0f + 80.0f * r.nextFloat()); break; case 2: put (*p, "ang", 90.0f * r.nextFloat()); break; case 3: put (*p, "sat", (float) (r.nextInt (3) * 100)); break; default: put (*p, "power", r.nextBool() ? 1.0f : 0.0f); } }
             const auto o = run (*p, Vec (x.begin() + (long) i, x.begin() + (long) i + B), B); y.insert (y.end(), o.begin(), o.end());
         }
         quieto = dureza (y, 48000, 90000); cambio = dureza (y, 100000, y.size()); report ("Cambiar todo mientras suena: sin clics", cambio < quieto * 6.0 + 2.0e-5, txt ("aspereza quieta %.1e, cambiando %.1e", quieto, cambio));
@@ -245,6 +247,9 @@ int main (int argc, char** argv)
     {
         auto a = make ({ { "mic", 5 }, { "dist", 9 }, { "ang", 33 }, { "pat", 2 }, { "src", 2 } }); a->viewW = 1500; juce::MemoryBlock d; a->getStateInformation (d); auto b = make ({}); b->setStateInformation (d.getData(), (int) d.getSize());
         report ("Guardar y abrir el proyecto", a->settings() == b->settings() && b->viewW == 1500 && b->settings().engine == 2, "");
+        // un programa que automatiza puede dejar un interruptor a medias: al abrir el proyecto todo vuelve a su valor exacto
+        float peor = 0; for (float m : { 0.2f, 0.45f, 0.63f, 0.8f }) { for (auto* q : b->getParameters()) q->setValue (m); b->setStateInformation (d.getData(), (int) d.getSize()); for (int i = 0; i < a->getParameters().size(); ++i) peor = std::max (peor, std::abs (a->getParameters()[i]->getValue() - b->getParameters()[i]->getValue())); }
+        report ("Abrir encima de otros valores: todo vuelve exacto", peor < 1.0e-3f, txt ("diferencia %.1e", peor));
         // un proyecto de la version 1, tal como lo guardaba
         juce::ValueTree st ("TopCapsula"); st.setProperty ("program", 1, nullptr); const std::pair<const char*, float> v[] { { "src", 3 }, { "corr", 80 }, { "mic", 3 }, { "amt", 130 }, { "prox", 25 }, { "cut", 2 }, { "out", 0 }, { "auto", 1 }, { "sat", 0 }, { "power", 1 } };
         for (auto& kv : v) { juce::ValueTree c ("PARAM"); c.setProperty ("id", kv.first, nullptr); c.setProperty ("value", kv.second, nullptr); st.appendChild (c, nullptr); }

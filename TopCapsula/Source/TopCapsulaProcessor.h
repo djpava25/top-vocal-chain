@@ -2,7 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "CapsulaDsp.h"
 
-// TOP CAPSULA 2: gabinete de microfonos. Quita el color de tu microfono y pone el de uno de 8 microfonos clasicos
+// TOP CAPSULA 2: gabinete de microfonos. Quita el color de tu microfono y pone el de uno de 9 microfonos de estudio
 // (respuestas publicadas por sus fabricantes), con patron, distancia, angulo, electronica y nivelado. Sin latencia.
 class TopCapsulaProcessor : public juce::AudioProcessor
 {

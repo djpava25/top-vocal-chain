@@ -7,6 +7,8 @@
 //  - M 49 V, U 87 Ai, U 67, U 47 fet y TLM 103: graficas vectoriales de la pagina del fabricante.
 //  - U 47 de valvula: las tres graficas que publica el fabricante de la reedicion actual (capsula M7): cardioide, omni de frente y omni por detras.
 //  - C12 VR y C414 XLII: manuales del fabricante. C-800G: folleto oficial.
+//  - Reference Cardioid: su fabricante no publica grafica; es una medicion independiente publicada de una unidad. Fuera del eje, el
+//    diagrama de una capsula de la misma familia (U 87 / U 67).
 // Es el microfono tipico: entre dos unidades del mismo modelo puede haber uno o dos decibeles de diferencia.
 namespace cap::real
 {
@@ -14,7 +16,7 @@ inline constexpr int puntos = 73, bandas = 8, angulos = 13;
 inline constexpr int cardioide = 0, omni = 1, ocho = 2;
 
 // patrones que tiene cada microfono de verdad (cardioide, omni, ocho)
-inline constexpr bool tiene[8][3] {
+inline constexpr bool tiene[9][3] {
     { true, true, true },
     { true, true, true },
     { true, true, true },
@@ -23,9 +25,10 @@ inline constexpr bool tiene[8][3] {
     { true, true, true },
     { true, true, true },
     { true, true, false },
+    { true, false, false },
 };
 
-inline constexpr int16_t eje[8][3][puntos] {
+inline constexpr int16_t eje[9][3][puntos] {
   { // M49
     { -96, -90, -84, -78, -73, -68, -62, -58, -53, -49, -44, -40, -37, -33, -30, -27, -25, -23, -22, -20, -19, -18, -17, -16, -15, -14, -14, -13, -12, -11, -10, -9, -8, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 21, 22, 22, 22, 21, 19, 15, 9, 3, 4, 10, 17, 22, 20, 13, 3, -7, -18, -29, -39 },
     { -36, -30, -26, -22, -18, -15, -12, -9, -7, -4, -3, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 3, 3, 2, 2, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1, -1, 0, 0, 1, 3, 5, 8, 10, 13, 14, 16, 15, 13, 10, 5, -3, -10, -14, -16, -14, -9, -2, 19, 38, 47, 53, 51, 46, 38, 28, 16, 3, -12 },
@@ -66,10 +69,15 @@ inline constexpr int16_t eje[8][3][puntos] {
     { 30, 30, 29, 28, 25, 23, 21, 20, 20, 19, 18, 18, 17, 16, 16, 14, 12, 10, 9, 8, 8, 7, 6, 6, 6, 6, 5, 4, 2, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 5, 6, 6, 7, 9, 9, 7, 2, -6, -14, -18, -22, -22, -8, 13, 31, 45, 50, 45, 35, 25, 10, -13, -35, -46 },
     { 7, 9, 10, 11, 11, 10, 9, 9, 8, 6, 4, 4, 2, 0, -2, -2, -2, -3, -3, -3, -3, -3, -3, -2, -2, -1, 0, -1, -1, -1, -1, -1, -2, -2, -2, -1, -1, -1, -1, -1, -1, 0, 1, 2, 3, 3, 3, 3, 2, 2, 2, 3, 5, 8, 11, 12, 10, 7, 7, 7, 6, 4, 8, 16, 28, 34, 35, 34, 29, 16, -11, -36, -46 },
   },
+  { // RC
+    { -5, -4, -3, -2, -1, 0, -1, 0, 0, 0, 1, 2, 2, 4, 5, 4, 3, 2, 1, 0, 0, -1, -3, -4, -4, -5, -5, -4, -3, -4, -4, -4, -4, -4, -4, -3, -3, -2, -2, -1, 0, 0, 0, 1, 0, 0, 3, 4, 2, 1, 3, 6, 6, 5, 9, 9, 13, 13, 8, 10, 12, 11, 19, 44, 54, 53, 63, 75, 75, 67, 38, 9, -4 },
+    { -5, -4, -3, -2, -1, 0, -1, 0, 0, 0, 1, 2, 2, 4, 5, 4, 3, 2, 1, 0, 0, -1, -3, -4, -4, -5, -5, -4, -3, -4, -4, -4, -4, -4, -4, -3, -3, -2, -2, -1, 0, 0, 0, 1, 0, 0, 3, 4, 2, 1, 3, 6, 6, 5, 9, 9, 13, 13, 8, 10, 12, 11, 19, 44, 54, 53, 63, 75, 75, 67, 38, 9, -4 },
+    { -5, -4, -3, -2, -1, 0, -1, 0, 0, 0, 1, 2, 2, 4, 5, 4, 3, 2, 1, 0, 0, -1, -3, -4, -4, -5, -5, -4, -3, -4, -4, -4, -4, -4, -4, -3, -3, -2, -2, -1, 0, 0, 0, 1, 0, 0, 3, 4, 2, 1, 3, 6, 6, 5, 9, 9, 13, 13, 8, 10, 12, 11, 19, 44, 54, 53, 63, 75, 75, 67, 38, 9, -4 },
+  },
 };
 
 // atenuacion fuera del eje, de los diagramas polares publicados: [juego][patron][banda 125 Hz..16 kHz][0..180 grados cada 15]
-inline constexpr uint8_t juego[8] { 0, 1, 1, 2, 3, 4, 4, 5 };
+inline constexpr uint8_t juego[9] { 0, 1, 1, 2, 3, 4, 4, 5, 1 };
 inline constexpr int16_t fuera[6][3][bandas][angulos] {
   { // Capsula grande de valvula (M 49)
     { { 0, -1, -6, -13, -23, -37, -52, -68, -81, -93, -99, -102, -100 }, { 0, -2, -8, -17, -30, -45, -66, -89, -109, -119, -117, -112, -110 }, { 0, -1, -7, -17, -31, -51, -75, -105, -136, -146, -135, -124, -121 }, { 0, -2, -9, -21, -39, -59, -91, -137, -186, -164, -133, -113, -110 }, { 0, -1, -5, -15, -29, -49, -78, -119, -239, -215, -157, -123, -112 }, { 0, -2, -10, -21, -38, -63, -99, -168, -241, -142, -96, -75, -68 }, { 0, -1, -8, -24, -48, -68, -86, -106, -148, -225, -116, -66, -54 }, { 0, -9, -41, -95, -144, -169, -184, -215, -248, -246, -228, -118, -93 } },

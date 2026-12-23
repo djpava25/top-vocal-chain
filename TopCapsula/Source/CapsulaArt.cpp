@@ -12,8 +12,9 @@ Blob micBlob (int i)
 {
     using namespace TopCapsulaData;
     static const Blob b[] { { mic0_cap, mic0_capSize }, { mic1_cap, mic1_capSize }, { mic2_cap, mic2_capSize }, { mic3_cap, mic3_capSize },
-                            { mic4_cap, mic4_capSize }, { mic5_cap, mic5_capSize }, { mic6_cap, mic6_capSize }, { mic7_cap, mic7_capSize } };
-    return b[jlimit (0, 7, i)];
+                            { mic4_cap, mic4_capSize }, { mic5_cap, mic5_capSize }, { mic6_cap, mic6_capSize }, { mic7_cap, mic7_capSize },
+                            { mic8_cap, mic8_capSize } };
+    return b[jlimit (0, 8, i)];
 }
 }
 

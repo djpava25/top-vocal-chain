@@ -3,7 +3,7 @@
 #include "TopCapsulaProcessor.h"
 #include "CapsulaArt.h"
 
-// La ventana: un gabinete de maravillas con ocho microfonos. El elegido esta en el nicho grande, en su plato giratorio:
+// La ventana: un gabinete de maravillas con nueve microfonos. El elegido esta en el nicho grande, en su plato giratorio:
 // se gira (angulo), se acerca o se aleja (la regla de laton) y se enciende por dentro con la voz.
 namespace capui
 {
@@ -167,7 +167,7 @@ private:
     Ctx& cx; Atado pat, mic; int encima = -1;
 };
 
-// El estante: los ocho microfonos, cada uno en su nicho; el elegido con la lampara encendida
+// El estante: los nueve microfonos, cada uno en su nicho; el elegido con la lampara encendida
 class Estante : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -177,11 +177,11 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override { encima = -1; }
     void tick (float seg);
-    static juce::Rectangle<float> nicho (int i) { return { 24.0f + 149.5f * (float) i, 562.0f, 140.0f, 150.0f }; }
+    static juce::Rectangle<float> nicho (int i) { return { 24.0f + 132.875f * (float) i, 562.0f, 123.5f, 150.0f }; }
 
 private:
     int cual (juce::Point<float>) const;
-    Ctx& cx; Atado mic; std::array<float, 8> luz {}; int encima = -1;
+    Ctx& cx; Atado mic; std::array<float, cap::numProfiles> luz {}; int encima = -1;
 };
 
 // Joya que se enciende: nivelar y encendido
