@@ -1,4 +1,5 @@
-# Top Capsula: compilacion propia (solo este plugin). Se lanza al cambiar sus archivos o a mano desde Actions.
+# Top Capsula: compilacion propia (solo este plugin) y sus pruebas en Windows.
+# Se lanza al cambiar sus archivos o a mano desde Actions.
 name: Top Capsula
 
 on:
@@ -16,3 +17,38 @@ jobs:
     with:
       target: TopCapsula
       product: Top Capsula
+
+  # las pruebas del plugin y la de "quitar del mixer" (cargarlo, abrir y cerrar su ventana y borrarlo como hace el DAW)
+  pruebas:
+    name: Pruebas en Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-${{ runner.os }}
+
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTVC_BUILD_TESTS=ON -DTVC_PRUEBA_DESCARGA=ON
+
+      - name: Build
+        shell: bash
+        run: for t in TopCapsulaTest PruebaDescarga TopCapsula_VST3; do cmake --build build --config Release --parallel 4 --target "$t"; done
+
+      - name: Pruebas
+        shell: pwsh
+        run: |
+          $t = Get-ChildItem -Recurse build/TopCapsulaTest_artefacts -Filter TopCapsulaTest.exe | Select-Object -First 1
+          & $t.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Quitar del mixer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse build/PruebaDescarga_artefacts -Filter PruebaDescarga.exe | Select-Object -First 1
+          & $exe.FullName (Resolve-Path "build/TopCapsula_artefacts/Release/VST3/Top Capsula.vst3").Path
+          if ($LASTEXITCODE -ne 0) { exit 1 }
