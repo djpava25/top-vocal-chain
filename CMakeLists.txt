@@ -1246,11 +1246,12 @@ juce_add_binary_data(TopCapsulaData HEADER_NAME TopCapsulaData.h NAMESPACE TopCa
     TopCapsula/Resources/gabinete.jpg TopCapsula/Resources/luces.jpg TopCapsula/Resources/aguja.png TopCapsula/Resources/cursor.png
     TopCapsula/Resources/mic0.cap TopCapsula/Resources/mic1.cap TopCapsula/Resources/mic2.cap TopCapsula/Resources/mic3.cap
     TopCapsula/Resources/mic4.cap TopCapsula/Resources/mic5.cap TopCapsula/Resources/mic6.cap TopCapsula/Resources/mic7.cap
+    TopCapsula/Resources/mic8.cap
     TopCapsula/Resources/CapsulaTitulo.ttf TopCapsula/Resources/CapsulaVersal.ttf
     TopCapsula/Resources/YsabeauOffice-SemiBold.ttf TopCapsula/Resources/YsabeauOffice-ExtraBold.ttf)
 set_target_properties(TopCapsulaData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 juce_add_plugin(TopCapsula
-    VERSION                     2.0.1
+    VERSION                     2.1.0
     COMPANY_NAME                "TopVocal"
     BUNDLE_ID                   "com.topvocal.topcapsula"
     PRODUCT_NAME                "Top Capsula"

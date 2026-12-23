@@ -1017,9 +1017,9 @@ Colección virtual de 12 micrófonos (versión 2.0) con preamp y sala integrados
 
 ## Top Cápsula
 
-Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la grabaste y le pone el de uno de **8 micrófonos clásicos**. **Versión 2:** sonido rehecho micrófono por micrófono con las respuestas que publican sus fabricantes, y ventana nueva con los micrófonos en 3D.
+Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la grabaste y le pone el de uno de **9 micrófonos de estudio**. **Versión 2:** sonido rehecho micrófono por micrófono con las respuestas publicadas de cada uno, y ventana nueva con los micrófonos en 3D.
 
-**Los 8 micrófonos** (nombres propios; el estilo solo indica a qué sonido se parece cada uno):
+**Los 9 micrófonos** (nombres propios; el estilo solo indica a qué sonido se parece cada uno):
 
 | Sonido | Estilo | De dónde sale la curva | Patrones | Electrónica |
 |---|---|---|---|---|
@@ -1031,9 +1031,10 @@ Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la
 | Seda | C12 | manual oficial del C12 VR | cardioide, omni, ocho | válvula fina |
 | Brillo | C414 | manual oficial del C414 XLII | cardioide, omni, ocho | sin color a estos niveles |
 | Aire | C-800G | folleto oficial | cardioide, omni | válvula, 1 % a 131 dB |
+| Fuego | Reference Cardioid | **medición independiente** publicada de una unidad (su fabricante no publica gráfica) | cardioide | válvula caliente y transformador chico: 1 % cerca de 120 dB, y cinco veces más en 50 Hz |
 
 - **Grabado con** (tu micrófono, 13): Ninguno, TLM 103, C414 XLII, AT2020, AT2035, NT1-A, NT1, SM58, SM7B, MXL 990, C-1, C01 y Yeti. Seis usan la gráfica oficial (TLM 103, C414 XLII, AT2020, AT2035, SM58 y SM7B); los demás son aproximados. **Corrección** de 0 a 100 %: lo que a tu micrófono le sobra se baja completo y lo que le falta se sube hasta +8 dB como mucho.
-- **Cantidad**: 100 % es la respuesta tal como la publica el fabricante; hasta 200 % la exagera.
+- **Cantidad**: 100 % es la respuesta publicada, tal cual; hasta 200 % la exagera.
 - **Distancia** (regla de marfil, 3 a 100 cm): el efecto de proximidad de una cápsula grande, despejado de las curvas oficiales de campo cercano (20 cm) y lejano. 20 cm es neutro; en omni no hay proximidad y en ocho hay el doble.
 - **Ángulo** (gira el micrófono o la manecilla, 0 a 90 grados): lo que pierde cada micrófono de lado, según sus diagramas polares publicados. Sirve para domar eses.
 - **Patrón**: solo los que tiene el micrófono de verdad.
@@ -1041,7 +1042,7 @@ Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la
 - **Corte de graves** (40, 80 o 120 Hz), **Salida** ±12 dB y **Nivelar**, que deja la voz igual de fuerte con cualquier micrófono (ponderado con el promedio de una voz cantada y la curva K).
 - **Sin latencia**: se puede cantar a través del plugin. La curva se convierte en un filtro de fase mínima (4096 muestras a 48 kHz) y se aplica con las primeras 128 muestras en directo y el resto por particiones de FFT.
 - **Ventana**: un gabinete de madera de ziricote con nichos forrados de galuchat, latón, marfil y esmalte. El micrófono elegido está en un plato giratorio, se ve la cápsula por la malla y se enciende por dentro con la voz. La hoja de papel dibuja tres curvas: tu micrófono, el elegido y lo que hace el plugin. Todos los micrófonos son diseños propios de AnalogHM, modelados en 3D para este plugin; no copian el cuerpo de ningún micrófono de marca.
-- 11 presets, que no cambian tu micrófono.
+- 12 presets, que no cambian tu micrófono.
 - **Proyectos de la versión 1:** abren con el sonido de antes (curvas medidas de una referencia de software) para no cambiar una mezcla terminada. La hoja lo avisa y con un clic pasan al sonido nuevo.
 
 Los nombres de los modelos son marcas de sus dueños y solo se usan como referencia; AnalogHM no está afiliado a ellos. Las curvas publicadas describen al micrófono típico: entre dos unidades reales del mismo modelo también hay diferencias de uno o dos decibeles. El plugin reproduce la respuesta, el patrón, la distancia y la distorsión; no puede agregar lo que tu micrófono no captó (el cuarto, el ruido o los detalles que se perdieron al grabar).
@@ -1051,15 +1052,15 @@ Qué se comprobó (`tests/TopCapsulaTest.cpp`):
 | Prueba | Resultado |
 |---|---|
 | Latencia | 0 muestras, sin pre-eco |
-| Curvas de los 8 micrófonos contra las gráficas oficiales | diferencia máxima 0.11 dB en los puntos comprobados |
-| Lo que suena contra la curva diseñada (todos los micrófonos y patrones, con distancia, ángulo y corte; 44.1 a 192 kHz) | error máximo 0.07 dB (35 Hz a 18 kHz) |
-| De TLM 103, C414 XLII, AT2020 o AT2035 a la curva oficial de cada micrófono | error máximo 0.01 dB (60 Hz a 15 kHz; calculado con las curvas publicadas, no con grabaciones) |
+| Curvas de los 9 micrófonos contra las gráficas publicadas | diferencia máxima 0.12 dB en los puntos comprobados |
+| Lo que suena contra la curva diseñada (todos los micrófonos y patrones, con distancia, ángulo y corte; 44.1 a 192 kHz) | error máximo 0.08 dB (35 Hz a 18 kHz) |
+| De TLM 103, C414 XLII, AT2020 o AT2035 a la curva publicada de cada micrófono | error máximo 0.02 dB (60 Hz a 15 kHz; calculado con las curvas publicadas, no con grabaciones) |
 | Proximidad de lejos a 20 cm, contra la gráfica oficial | 50 Hz +6.6 dB (6.8), 100 Hz +4.5 (4.6), 200 Hz +2.4 (2.5) |
 | Ángulo de 45 grados (Estudio) | -9.2 dB en 16 kHz y -1.7 dB en 1 kHz |
 | Distorsión en su nivel máximo (publicada: 0.5 %) | Estudio 0.46, Cálido 0.52, Terciopelo 0.51 y Golpe 0.47 % |
 | Cálido 20 dB más arriba (publicado: menos de 5 %), Gigante a 127 dB (1 %) y Aire a 131 dB (1 %) | 4.9 %, 1.01 % y 1.03 % |
 | Todo plano (cantidad y electrónica sin efecto) | sale idéntico a la entrada |
-| Nivelar, con 8 micrófonos, sus patrones y tres distancias | de -0.32 a +0.13 dB |
+| Nivelar, con 9 micrófonos, sus patrones y tres distancias | de -0.32 a +0.17 dB |
 | Cambiar micrófono, ángulo, distancia, electrónica y encendido mientras suena | sin clics |
 | Tamaño de bloque de 1 a 4096 | mismo sonido |
 | Proyecto guardado con la versión 1 | a 0.05 dB de su fórmula original |
