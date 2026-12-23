@@ -28,6 +28,8 @@ el nombre. Hay A/B, igualar volumen, presets de fábrica y presets propios (`%AP
 
 * Los aparatos trabajan en voltios, no en números digitales. **0 VU** dice a cuántos dBFS equivale el cero de las agujas:
   "Ajustar a mi mezcla" lo elige solo, midiendo lo que suena.
+* Los presets de fábrica se acomodan solos: si la mezcla ya sonó, al cargarlos se mueven el calibre y EMPUJE para que salgan
+  igual con una mezcla floja que con una caliente (probado con 16 dB de diferencia).
 * Las redes pasivas (PEQ-2, LCR-3) se resuelven como circuito: bobinas, condensadores y resistencias que se cargan entre
   sí. Por eso realzar y atenuar a la vez no se cancela, y dos bandas juntas no se suman como en un ecualizador digital.
 * Válvulas por sus curvas, transformadores con flujo y fricción, cinta con histéresis, puente de diodos resuelto muestra
