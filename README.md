@@ -1017,42 +1017,54 @@ Colección virtual de 12 micrófonos (versión 2.0) con preamp y sala integrados
 
 ## Top Cápsula
 
-Armario de micrófonos en forma de equipo de rack de 3 unidades con aspecto real: pintura en polvo azul grafito, placa de latón grabada, 8 teclas de tapa crema que se iluminan, perillas moleteadas con tapa de aluminio, pantallas ámbar, pantalla de fósforo verde con la curva y medidor de LEDs. Quita el color de **tu micrófono** y le pone el de uno de **8 micrófonos clásicos**.
+Gabinete de micrófonos: le quita a tu voz el color del micrófono con el que la grabaste y le pone el de uno de **8 micrófonos clásicos**. **Versión 2:** sonido rehecho micrófono por micrófono con las respuestas que publican sus fabricantes, y ventana nueva con los micrófonos en 3D.
 
-- **Tu micrófono** (13): Ninguno (plano), Neumann TLM 103, AKG C414 XLII, Audio-Technica AT2020, Rode NT1-A, Audio-Technica AT2035, Rode NT1, Behringer C-1, MXL 990, Samson C01, Shure SM58, Shure SM7B y Blue Yeti. Curvas aproximadas a partir de las gráficas publicadas por cada fabricante. **Corrección** de 0 a 100 %. La corrección es completa de 50 Hz a 14 kHz y se apaga suave fuera de ese rango; lo que sube se limita a +6 dB y lo que baja a -9 dB (no inventa lo que el micrófono no captó).
-- **Micrófono clásico** (8, con nombres propios, de pie en una vitrina iluminada; el elegido se enciende con un foco): Terciopelo (estilo M 49), Estudio (estilo U 87), Cálido (estilo U 67), Gigante (estilo U 47), Golpe (estilo 47 FET), Seda (estilo C12), Brillo (estilo C414) y Aire (estilo C-800G). Los dibujos son diseños propios de AnalogHM. Los nombres de los modelos son marcas de sus dueños y solo indican a qué sonido se parece cada uno; AnalogHM no está afiliado a ellos.
-- **Cantidad**: MIN, NORM (centro) y MÁX, con la misma curva de barra que la referencia.
-- **Saturación** (0 a 2×, viene en el centro = "como es el micrófono"): el pequeño calor de la electrónica de cada micrófono, después de la curva, como en uno real (cápsula y luego electrónica). Cada uno tiene su carácter: los de válvula dan armónicos pares cálidos y los que tienen transformador engordan un poco los graves cuando cantas fuerte. Gigante es el que más satura y Brillo el más limpio. Depende del nivel: casi nada bajito y más cuando cantas fuerte. No cambia el volumen, no agrega latencia, solo satura lo que está por debajo de 6 kHz (casi sin aliasing) y los cambios se deslizan en 25 ms (sin clicks). En 0 el sonido es exactamente el de la curva sola.
-- **Proximidad**: graves de cercanía hasta +6 dB. **Corte de graves**: apagado, 40, 80 o 120 Hz (12 dB/oct). **Salida** ±12 dB.
-- **Nivelar** (viene encendido): la zona de la voz (150 Hz a 6 kHz) queda en el mismo volumen al cambiar de micrófono o de cantidad, para comparar con justicia.
-- Motor: la curva total se convierte en un filtro FIR de fase mínima de 4096 puntos (método del cepstrum), aplicado con convolución por particiones. 256 muestras de latencia (compensada). Al cambiar algo, la curva nueva entra con un fundido (sin clicks).
-- 9 presets; los presets no cambian tu micrófono. Ventana de cualquier tamaño (40 % a 250 %) que recuerda el último tamaño.
+**Los 8 micrófonos** (nombres propios; el estilo solo indica a qué sonido se parece cada uno):
 
-**Calibración (medida).** Los 8 micrófonos usan las curvas medidas de una referencia de software que eligió el usuario, exportando un archivo de prueba (clics, barridos a tres niveles, escaleras de nivel, ruido rosa y voz) en MIN, NORM y MAX de cada micrófono, más dos puntos intermedios de la barra. La referencia resultó ser un filtro lineal de fase mínima, sin latencia, sin armónicos y sin cambios con el nivel, igual que el motor de Top Cápsula con la **Saturación en 0** (la comparación de abajo se hizo así). El NORM del micrófono 8 se estimó a partir de su MIN y su MAX porque esa exportación vino repetida (la fórmula reproduce los otros 7 con 0.1 dB de error medio).
+| Sonido | Estilo | De dónde sale la curva | Patrones | Electrónica |
+|---|---|---|---|---|
+| Terciopelo | M 49 | gráfica oficial de la reedición | cardioide, omni, ocho | válvula, 0.5 % a 125 dB SPL |
+| Estudio | U 87 | gráfica oficial | cardioide, omni, ocho | transistor y transformador, 0.5 % a 117 dB |
+| Cálido | U 67 | gráfica oficial de la reedición | cardioide, omni, ocho | válvula, 0.5 % a 114 dB |
+| Gigante | U 47 | **estimada** con las dos gráficas oficiales de su misma cápsula (M 147 Tube y U 47 fet) | cardioide, omni | válvula, 0.5 % a 114 dB |
+| Golpe | 47 FET | gráfica oficial | cardioide | transistor, 0.5 % a 137 dB |
+| Seda | C12 | manual oficial del C12 VR | cardioide, omni, ocho | válvula fina |
+| Brillo | C414 | manual oficial del C414 XLII | cardioide, omni, ocho | sin color a estos niveles |
+| Aire | C-800G | folleto oficial | cardioide, omni | válvula, 1 % a 131 dB |
 
-| Comparación con la referencia (25 exportaciones) | Antes | Ahora |
-|---|---|---|
-| Error medio de la curva (50 Hz a 16 kHz) | 1.94 dB | 0.03 dB |
-| Peor error de la curva | 18.1 dB | 0.53 dB |
-| Diferencia de forma de onda en la voz (null) | -16.5 dB | -40.5 dB |
+- **Grabado con** (tu micrófono, 13): Ninguno, TLM 103, C414 XLII, AT2020, AT2035, NT1-A, NT1, SM58, SM7B, MXL 990, C-1, C01 y Yeti. Seis usan la gráfica oficial (TLM 103, C414 XLII, AT2020, AT2035, SM58 y SM7B); los demás son aproximados. **Corrección** de 0 a 100 %: lo que a tu micrófono le sobra se baja completo y lo que le falta se sube hasta +8 dB como mucho.
+- **Cantidad**: 100 % es la respuesta tal como la publica el fabricante; hasta 200 % la exagera.
+- **Distancia** (regla de marfil, 3 a 100 cm): el efecto de proximidad de una cápsula grande, despejado de las curvas oficiales de campo cercano (20 cm) y lejano. 20 cm es neutro; en omni no hay proximidad y en ocho hay el doble.
+- **Ángulo** (gira el micrófono o la manecilla, 0 a 90 grados): lo que pierde cada micrófono de lado, según sus diagramas polares publicados. Sirve para domar eses.
+- **Patrón**: solo los que tiene el micrófono de verdad.
+- **Electrónica**: válvula o transistor (armónicos pares e impares) y transformador que se satura con los graves. A 100 % distorsiona lo que publica su fabricante para su nivel máximo, contando 0 dBFS como 120 dB SPL: es sutil, como en la realidad. De 100 a 200 % le sube la presión hasta +18 dB.
+- **Corte de graves** (40, 80 o 120 Hz), **Salida** ±12 dB y **Nivelar**, que deja la voz igual de fuerte con cualquier micrófono (ponderado con el promedio de una voz cantada y la curva K).
+- **Sin latencia**: se puede cantar a través del plugin. La curva se convierte en un filtro de fase mínima (4096 muestras a 48 kHz) y se aplica con las primeras 128 muestras en directo y el resto por particiones de FFT.
+- **Ventana**: un gabinete de madera de ziricote con nichos forrados de galuchat, latón, marfil y esmalte. El micrófono elegido está en un plato giratorio, se ve la cápsula por la malla y se enciende por dentro con la voz. La hoja de papel dibuja tres curvas: tu micrófono, el elegido y lo que hace el plugin. Todos los micrófonos son diseños propios de AnalogHM, modelados en 3D para este plugin; no copian el cuerpo de ningún micrófono de marca.
+- 11 presets, que no cambian tu micrófono.
+- **Proyectos de la versión 1:** abren con el sonido de antes (curvas medidas de una referencia de software) para no cambiar una mezcla terminada. La hoja lo avisa y con un clic pasan al sonido nuevo.
+
+Los nombres de los modelos son marcas de sus dueños y solo se usan como referencia; AnalogHM no está afiliado a ellos. Las curvas publicadas describen al micrófono típico: entre dos unidades reales del mismo modelo también hay diferencias de uno o dos decibeles. El plugin reproduce la respuesta, el patrón, la distancia y la distorsión; no puede agregar lo que tu micrófono no captó (el cuarto, el ruido o los detalles que se perdieron al grabar).
 
 Qué se comprobó (`tests/TopCapsulaTest.cpp`):
 
 | Prueba | Resultado |
 |---|---|
-| Curvas medidas | MIN, NORM y MAX de los 8 en su lugar |
-| 8 micrófonos en MIN, NORM y MAX | el filtro sigue la curva con error máximo 0.26 dB (50 Hz a 16 kHz) |
-| 12 micrófonos de origen | corrección con error máximo 0.14 dB |
-| Proximidad 100 % | +5.5 dB a 50 Hz |
-| Corte 80 Hz | -3.0 dB en 80 Hz, -12.3 dB en 40 Hz |
-| Nivelar | zona de la voz en 0.00 dB |
-| Cambio de micrófono con sonido | sin clicks |
-| 44.1, 96 y 192 kHz | misma curva (error 0.24 dB) |
-| Saturación a -12 dBFS (THD) | Gigante -37, Cálido -43, Terciopelo -46, Seda -49, Golpe -53, Aire -53, Estudio -62, Brillo -73 dB; los de válvula con más pares que impares |
-| Saturación según el nivel y la perilla | Gigante: -56 dB a -30 dBFS, -37 dB a -12 dBFS, -26 dB al 2× |
-| Saturación con señal bajita | mismo volumen (+0.002 dB) |
-| Mover la saturación con sonido | sin clicks |
-| Aliasing (9 kHz fuerte al 2×) | -78 dB |
+| Latencia | 0 muestras, sin pre-eco |
+| Curvas de los 8 micrófonos contra las gráficas oficiales | diferencia máxima 0.10 dB en los puntos comprobados |
+| Lo que suena contra la curva diseñada (todos los micrófonos y patrones, con distancia, ángulo y corte; 44.1 a 192 kHz) | error máximo 0.09 dB (35 Hz a 18 kHz) |
+| De TLM 103, C414 XLII, AT2020 o AT2035 a la curva oficial de cada micrófono | error máximo 0.01 dB (60 Hz a 15 kHz; calculado con las curvas publicadas, no con grabaciones) |
+| Proximidad de lejos a 20 cm, contra la gráfica oficial | 50 Hz +6.6 dB (6.8), 100 Hz +4.5 (4.6), 200 Hz +2.4 (2.5) |
+| Ángulo de 45 grados (Estudio) | -9.2 dB en 16 kHz y -1.7 dB en 1 kHz |
+| Distorsión en su nivel máximo (publicada: 0.5 %) | Estudio 0.46, Cálido 0.52, Terciopelo 0.51 y Golpe 0.47 % |
+| Cálido 20 dB más arriba (publicado: menos de 5 %) y Aire a 131 dB (1 %) | 4.9 % y 1.03 % |
+| Todo plano (cantidad y electrónica sin efecto) | sale idéntico a la entrada |
+| Nivelar, con 8 micrófonos, sus patrones y tres distancias | de -0.32 a +0.13 dB |
+| Cambiar micrófono, ángulo, distancia, electrónica y encendido mientras suena | sin clics |
+| Tamaño de bloque de 1 a 4096 | mismo sonido |
+| Proyecto guardado con la versión 1 | a 0.05 dB de su fórmula original |
+| Consumo | cerca de 2 % de un núcleo en estéreo a 48 kHz |
+| Ventana | se redibuja completa en 3 a 5 ms |
 
 ## Top EQ-1A
 
