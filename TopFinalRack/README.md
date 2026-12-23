@@ -32,7 +32,7 @@ el nombre. Hay A/B, igualar volumen, presets de fábrica y presets propios (`%AP
   sí. Por eso realzar y atenuar a la vez no se cancela, y dos bandas juntas no se suman como en un ecualizador digital.
 * Válvulas por sus curvas, transformadores con flujo y fricción, cinta con histéresis, puente de diodos resuelto muestra
   a muestra, célula óptica con sus dos tiempos de soltado.
-* Sobremuestreo 4x (2x a 88.2/96 kHz). Latencia fija: 392 muestras a 48 kHz.
+* Sobremuestreo 4x (2x a 88.2/96 kHz). Latencia fija: 400 muestras a 48 kHz (8 ms).
 
 ## Código
 
