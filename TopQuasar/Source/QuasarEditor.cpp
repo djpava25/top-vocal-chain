@@ -43,6 +43,9 @@ Knob::Knob (juce::AudioProcessorValueTreeState& s, const char* id, const juce::S
     slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 92, 15);
     slider.setColour (juce::Slider::rotarySliderFillColourId, accent);
+    slider.setColour (juce::Slider::textBoxTextColourId, col::text);
+    slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+    slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     addAndMakeVisible (slider);
     label.setText (name, juce::dontSendNotification);
     label.setJustificationType (juce::Justification::centred);
@@ -450,7 +453,7 @@ void Visor::paintControl (juce::Graphics& g)
     const juce::Rectangle<float> sq (50.0f, 26.0f, 230.0f, 230.0f);
     const int mode = compMode (p.comp);
     const auto& d = v3x::kDyn[mode];
-    const float pct = p.compAmt * 100.0f;
+    const float pct = p.compAmt * compRange;
     const float tA = d.a.thr + v3x::Dynamics::interp (v3x::kCompDA, pct), tB = d.b.thr + v3x::Dynamics::interp (v3x::kCompDB, pct);
     g.setColour (juce::Colours::white.withAlpha (0.08f)); g.drawRect (sq);
     for (int i = 1; i < 4; ++i)

@@ -18,6 +18,8 @@ constexpr int numComps = 4;
 constexpr int numRooms = 6;
 constexpr int numDivs = 8;
 constexpr int numEqPoints = 5;
+// la perilla COMPRESION al 100 % llega al 75 % de la curva medida: de ahi para arriba solo aplasta
+constexpr float compRange = 75.0f;
 
 enum FxType { fxNone = 0, fxPhone, fxOldRadio, fxMegaphone, fxLoFi, fxChorus, fxPhaser, fxFlanger, fxTremolo, fxWide, fxDrive, fxSweep, fxRobot, fxSubOctave, numFx };
 
@@ -396,12 +398,14 @@ private:
     // compensacion del compresor, medida con una voz a -18 dBFS: que subir COMPRESION no suba el volumen
     static float compTrimDb (int character, float amt) noexcept
     {
-        static const float t[numComps][5] { { 0.5f, 3.3f, 4.5f, 8.6f, 12.4f }, { -0.1f, 1.9f, 4.4f, 8.9f, 11.2f },
-                                            { 0.5f, 2.0f, 2.6f, 6.7f, 10.5f }, { -0.1f, 4.3f, 5.3f, 7.5f, 9.2f } };
-        const float x = std::clamp (amt, 0.0f, 1.0f) * 4.0f;
-        const int i = std::min ((int) x, 3);
+        static const float t[numComps][9] { { 0.4f, 3.4f, 6.2f, 3.6f, 4.2f, 4.5f, 5.5f, 7.1f, 8.6f },
+                                            { -0.2f, 2.8f, 4.5f, 2.2f, 3.3f, 4.2f, 5.8f, 7.5f, 8.9f },
+                                            { 0.4f, 3.5f, 4.1f, 2.2f, 2.6f, 2.6f, 3.7f, 5.2f, 6.6f },
+                                            { -0.1f, 1.8f, 3.7f, 4.7f, 5.3f, 5.4f, 5.9f, 6.8f, 7.5f } };
+        const float x = std::clamp (amt, 0.0f, 1.0f) * 8.0f;
+        const int i = std::min ((int) x, 7);
         const float* row = t[std::clamp (character, 0, numComps - 1)];
-        return 0.8f - (row[i] + (x - (float) i) * (row[i + 1] - row[i]));
+        return 0.5f - (row[i] + (x - (float) i) * (row[i + 1] - row[i]));
     }
     // ganancia con cambio suave
     static void glide (float* L, float* R, int n, float& now, float targetDb) noexcept
@@ -507,7 +511,7 @@ private:
         {
             dyn.delayStage (L, R, n);
             float gr = 0.0f, dsGr = 0.0f;
-            if (p.compOn) gr = dyn.process (L, R, n, compMode (p.comp), p.compAmt * 100.0f, p.compColour);
+            if (p.compOn) gr = dyn.process (L, R, n, compMode (p.comp), p.compAmt * compRange, p.compColour);
             else dyn.reset();
             glide (L, R, n, compGain, p.compOn ? compTrimDb (p.comp, p.compAmt) : 0.0f);
             dsGr = ds.process (L, R, n, p.deess, v3x::focusToDetector (p.deessFreq));
