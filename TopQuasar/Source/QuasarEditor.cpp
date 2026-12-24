@@ -56,6 +56,13 @@ Knob::Knob (juce::AudioProcessorValueTreeState& s, const char* id, const juce::S
     slider.textFromValueFunction = [unit] (double v) { return fmt (v, unit); };
     slider.valueFromTextFunction = [unit] (const juce::String& t)
     {
+        const auto x = t.trim();
+        if (x.startsWithIgnoreCase ("apag")) return unit == "lp" ? 1.0e9 : -1.0e9;    // el rango lo recorta
+        if (unit == "pan")
+        {
+            const double p = x.retainCharacters ("0123456789.").getDoubleValue();
+            return x.startsWithIgnoreCase ("i") || x.startsWithChar ('-') ? -p : p;
+        }
         const double v = t.retainCharacters ("0123456789.-").getDoubleValue();
         return t.containsIgnoreCase ("k") ? v * 1000.0 : v;
     };
