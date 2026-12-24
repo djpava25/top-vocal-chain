@@ -18,7 +18,7 @@ struct Preset
 inline std::vector<Preset> buildPresets()
 {
     return {
-        { "Inicio", "Voz natural", { { "tune_speed", 30 }, { "comp_amt", 45 }, { "ds_amt", 30 }, { "eq4_g", 1.5f }, { "rev_amt", 14 } } },
+        { "Inicio", "Voz natural", {} },     // los valores de fabrica
 
         { "Reggaet\xc3\xb3n", "Al frente", { { "tune_speed", 8 }, { "pre_color", 1 }, { "pre_drive", 30 }, { "eq2_g", -2.5f }, { "eq4_g", 3 }, { "eq5_g", 2 },
               { "comp_char", 2 }, { "comp_amt", 68 }, { "ds_amt", 45 }, { "air_silk", 35 }, { "air_shine", 2 }, { "rev_amt", 12 }, { "rev_len", 35 },

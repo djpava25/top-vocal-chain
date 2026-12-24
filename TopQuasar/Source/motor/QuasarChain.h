@@ -438,6 +438,8 @@ private:
         // 1-2 afinacion y coros
         {
             TuneSettings t = p.tune;
+            // al cambiar entre estudio y directo, el motor que entra empieza limpio (sin audio viejo)
+            if (p.direct != wasDirect) { (p.direct ? *live : *studio).reset(); wasDirect = p.direct; }
             t.power = p.tuneOn;
             if (! p.tuneOn) { t.amount = 0.0; t.vibrato = 0.0; t.formant = 0.0; }
             (p.direct ? *live : *studio).process (L, R, n, t);
@@ -677,6 +679,6 @@ private:
     float inG = -1.0f, outG = -1.0f, procMix = -1.0f, wetMix = -1.0f, duckEnv = 0.0f, duckNow = 1.0f;
     float compGain = -1.0f, tapeGain = -1.0f;
     double eqKey = -1.0e30, airKey = -1.0e30, toneKey = -1.0e30;
-    bool spaceWasOn = false, delayWasOn = false;
+    bool spaceWasOn = false, delayWasOn = false, wasDirect = false;
 };
 } // namespace qz

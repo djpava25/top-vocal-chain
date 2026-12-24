@@ -22,15 +22,36 @@ jobs:
           g++ -O2 -std=c++17 -w -I Source -I TopTune2/Source -I TopQuasar/Source/motor tests/TopQuasarDspTest.cpp -o dsptest
           ./dsptest
 
-  topquasar:
-    uses: ./.github/workflows/plugin-build.yml
-    with:
-      target: TopQuasar
-      product: Top Quasar
+  windows:
+    name: Top Quasar - Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-${{ runner.os }}
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --parallel 4 --target TopQuasar_VST3
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Recurse "build/TopQuasar_artefacts/Release/VST3/Top Quasar.vst3" dist/
+          Compress-Archive -Path dist/* -DestinationPath "TopQuasar-Windows-VST3.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TopQuasar-Windows
+          path: TopQuasar-*.zip
 
-  # los Mac Apple Silicon de GitHub a veces no tienen turno: este Mac Intel compila el mismo Universal (Intel + M1/M2/M3)
-  mac-intel:
-    name: Top Quasar - macOS (runner Intel)
+  # el Mac Intel de GitHub compila el Universal (Intel + M1/M2/M3); los Mac Apple Silicon a veces no tienen turno
+  mac:
+    name: Top Quasar - macOS
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +74,7 @@ jobs:
           cd dist && ditto -c -k --sequesterRsrc . "../TopQuasar-macOS-VST3-AU.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: TopQuasar-macOS-Universal
+          name: TopQuasar-macOS
           path: TopQuasar-*.zip
 
   pruebas:
