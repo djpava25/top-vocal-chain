@@ -1,0 +1,98 @@
+# Top Quasar: compilacion propia (Windows VST3 + macOS VST3/AU), pruebas de sonido, de ventana y de quitarlo del mixer.
+name: Top Quasar
+
+on:
+  push:
+    branches: [ main, topquasar ]
+    paths:
+      - 'TopQuasar/**'
+      - 'tests/TopQuasarTest.cpp'
+      - 'tests/TopQuasarDspTest.cpp'
+      - '.github/workflows/topquasar.yml'
+  workflow_dispatch:
+
+jobs:
+  sonido:
+    name: Pruebas del sonido
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar
+        run: |
+          g++ -O2 -std=c++17 -w -I Source -I TopTune2/Source -I TopQuasar/Source/motor tests/TopQuasarDspTest.cpp -o dsptest
+          ./dsptest
+
+  topquasar:
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      target: TopQuasar
+      product: Top Quasar
+
+  # los Mac Apple Silicon de GitHub a veces no tienen turno: este Mac Intel compila el mismo Universal (Intel + M1/M2/M3)
+  mac-intel:
+    name: Top Quasar - macOS (runner Intel)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-intel-${{ runner.os }}
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build
+        run: for t in TopQuasar_VST3 TopQuasar_AU; do cmake --build build --config Release --parallel 4 --target "$t"; done
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp -R "build/TopQuasar_artefacts/Release/VST3/Top Quasar.vst3" dist/
+          cp -R "build/TopQuasar_artefacts/Release/AU/Top Quasar.component" dist/
+          for b in dist/*.vst3 dist/*.component; do codesign --force --deep --sign - "$b"; done
+          lipo -info "dist/Top Quasar.vst3/Contents/MacOS/Top Quasar"
+          cd dist && ditto -c -k --sequesterRsrc . "../TopQuasar-macOS-VST3-AU.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TopQuasar-macOS-Universal
+          path: TopQuasar-*.zip
+
+  pruebas:
+    name: Pruebas en Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-tests-${{ runner.os }}
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DTQ_PRUEBAS=ON
+      - name: Build
+        shell: bash
+        run: |
+          for t in TopQuasarTest TopQuasarDescarga TopQuasar_VST3; do cmake --build build --config Release --parallel 4 --target "$t"; done
+      - name: Pruebas (procesador, presets, estado y ventana)
+        shell: bash
+        run: |
+          exe=$(find build -name "TopQuasarTest.exe" | head -1)
+          "$exe"
+      - name: Quitar del mixer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse build/TopQuasarDescarga_artefacts -Filter TopQuasarDescarga.exe | Select-Object -First 1
+          & $exe.FullName "build/TopQuasar_artefacts/Release/VST3/Top Quasar.vst3"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Captura de la interfaz
+        shell: bash
+        run: |
+          exe=$(find build -name "TopQuasarTest.exe" | head -1)
+          "$exe" --foto top-quasar.png
+          echo "-----FOTO-INICIO-----"
+          base64 -w 2000 top-quasar.png
+          echo "-----FOTO-FIN-----"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TopQuasar-captura-Windows
+          path: top-quasar.png

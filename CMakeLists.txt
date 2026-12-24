@@ -1455,3 +1455,52 @@ if(TVC_BUILD_TESTS)
     target_compile_definitions(TopSpectraTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_Name="Top Spectra EQ")
     target_link_libraries(TopSpectraTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 endif()
+
+# ---------------------------------------------------------------------------
+# Top Quasar (AnalogHM): estudio de voz en una ventana
+#   afinacion + coros -> previo -> tono -> control -> aire -> efectos -> espacio
+# ---------------------------------------------------------------------------
+set(TQ_INCLUDES TopQuasar/Source TopQuasar/Source/motor Source TopTune2/Source)
+juce_add_plugin(TopQuasar
+    VERSION                     1.0.0
+    COMPANY_NAME                "AnalogHM"
+    BUNDLE_ID                   "com.analoghm.topquasar"
+    PRODUCT_NAME                "Top Quasar"
+    PLUGIN_MANUFACTURER_CODE    Tvoc
+    PLUGIN_CODE                 Tqsr
+    FORMATS                     ${TVC_FORMATS}
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     FALSE
+    VST3_CATEGORIES             Fx "Pitch Shift"
+    AU_MAIN_TYPE                kAudioUnitType_Effect
+)
+target_sources(TopQuasar PRIVATE TopQuasar/Source/QuasarProcessor.cpp TopQuasar/Source/QuasarEditor.cpp)
+target_include_directories(TopQuasar PRIVATE ${TQ_INCLUDES})
+target_compile_definitions(TopQuasar PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(TopQuasar
+    PRIVATE juce::juce_audio_processors juce::juce_audio_basics juce::juce_dsp juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+if(MSVC)
+    # runtime estatico: no depende del msvcp140 que trae el DAW
+    set_property(TARGET TopQuasar TopQuasar_VST3 PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+option(TQ_PRUEBAS "Compilar las pruebas de Top Quasar" OFF)
+if(TQ_PRUEBAS)
+    juce_add_console_app(TopQuasarTest PRODUCT_NAME "TopQuasarTest")
+    target_sources(TopQuasarTest PRIVATE tests/TopQuasarTest.cpp TopQuasar/Source/QuasarProcessor.cpp TopQuasar/Source/QuasarEditor.cpp)
+    target_include_directories(TopQuasarTest PRIVATE ${TQ_INCLUDES})
+    target_compile_definitions(TopQuasarTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(TopQuasarTest PRIVATE juce::juce_audio_processors juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+
+    # carga el .vst3 como un DAW, abre la ventana, lo quita y vigila que no se congele
+    juce_add_console_app(TopQuasarDescarga PRODUCT_NAME "TopQuasarDescarga")
+    target_sources(TopQuasarDescarga PRIVATE tests/PruebaDescarga.cpp)
+    target_compile_definitions(TopQuasarDescarga PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(TopQuasarDescarga PRIVATE juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
+endif()
