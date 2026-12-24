@@ -89,6 +89,36 @@ int main()
         check (std::abs (cents (hz, 220.0)) < 6.0, direct ? "afinacion directo: error en cents" : "afinacion estudio: error en cents", cents (hz, 220.0));
         std::printf ("      latencia %s: %.1f ms\n", direct ? "directo" : "estudio", c.latency (direct != 0) * 1000.0 / SR);
     }
+    // todo apagado (afinacion incluida): la voz sale intacta, solo retrasada
+    {
+        Chain c; c.prepare (SR);
+        Params p = flat();
+        auto L = sing (330.0, 1.0), R = L; const auto in = L;
+        run (c, p, L, R, 480);
+        const int lat = c.latency (false);
+        double err = 0; for (size_t i = (size_t) (lat + 100); i < L.size(); ++i) err = std::max (err, (double) std::abs (L[i] - in[i - (size_t) lat]));
+        check (err < 0.003, "todo apagado: la voz sale intacta (error)", err);
+    }
+    // volumen: subir compresion, empuje o cinta no dispara el volumen (voz a -18 dBFS)
+    {
+        auto level = [] (const Params& p)
+        {
+            auto L = sing (196.0, 3.0); double s = 0; for (float v : L) s += v * v;
+            const float g = (float) (std::pow (10.0, -18.0 / 20.0) / std::sqrt (s / L.size()));
+            for (auto& v : L) v *= g;
+            auto R = L; Chain c; c.prepare (SR); run (c, p, L, R);
+            double o = 0; for (size_t i = (size_t) SR; i < L.size(); ++i) o += L[i] * L[i];
+            return 10.0 * std::log10 (o / (L.size() - SR)) + 18.0;
+        };
+        double worst = 0;
+        for (int m = 0; m < numComps; ++m)
+            for (float a : { 0.25f, 0.6f, 1.0f }) { Params p = flat(); p.compOn = true; p.comp = m; p.compAmt = a; worst = std::max (worst, std::abs (level (p))); }
+        for (int col = 0; col < numColours; ++col)
+            for (float d : { 0.3f, 1.0f }) { Params p = flat(); p.preOn = true; p.colour = col; p.drive = d; worst = std::max (worst, std::abs (level (p))); }
+        { Params p = flat(); p.tape = 1.0f; worst = std::max (worst, std::abs (level (p))); }
+        check (worst < 4.0, "compresion, empuje y cinta: cambio maximo de volumen (dB)", worst);
+        { Params p; const double d = level (p); check (std::abs (d) < 3.0, "valores de fabrica: cambio de volumen (dB)", d); }
+    }
     // afinacion apagada: el tono no cambia
     {
         Chain c; c.prepare (SR);

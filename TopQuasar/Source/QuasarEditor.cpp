@@ -245,7 +245,7 @@ void Visor::paintTune (juce::Graphics& g)
     g.setColour (std::abs (cents) < 8.0f ? col::green : col::amber);
     if (v) g.fillEllipse (bar.getCentreX() + cents / 50.0f * 62.0f - 5.0f, bar.getY() - 2.0f, 10.0f, 10.0f);
     g.setColour (col::text); g.setFont (font (12.0f));
-    g.drawText (v ? "Cantaste " + juce::String (juce::roundToInt (cents)) + " centavos" : juce::String ("Canta para ver la nota"), 820, 136, 166, 18, juce::Justification::centred);
+    g.drawText (v ? "Cantaste " + juce::String (juce::roundToInt (cents)) + " cents" : juce::String ("Canta para ver la nota"), 820, 136, 166, 18, juce::Justification::centred);
     g.setColour (col::dim); g.setFont (font (11.0f));
     g.drawFittedText ("Gris: lo que cantas\nCian: lo que sale", 826, 168, 150, 34, juce::Justification::centred, 2);
     g.drawFittedText (p.direct ? "Modo directo: para grabar" : "Modo estudio: para mezclar", 826, 206, 150, 18, juce::Justification::centred, 1);
@@ -737,11 +737,11 @@ Editor::Editor (Processor& p) : juce::AudioProcessorEditor (&p), proc (p)
     struct C { const char* power; const char* macro; const char* name; const char* unit; };
     static const C defs[8] { { "tune_on", "tune_speed", "Velocidad", "ms" }, { "har_on", "har_level", "Nivel", "%" },
                              { "pre_on", "pre_drive", "Empuje", "%" }, { "eq_on", "eq4_g", "Presencia", "dB" },
-                             { "comp_on", "comp_amt", "Compresion", "%" }, { "air_on", "air_silk", "Seda", "%" },
+                             { "comp_on", "comp_amt", "Compresi\xc3\xb3n", "%" }, { "air_on", "air_silk", "Seda", "%" },
                              { "sp_on", "rev_amt", "Reverb", "%" }, { "fx_on", "fx_mix", "Cantidad", "%" } };
     for (int i = 0; i < 8; ++i)
     {
-        cards[(size_t) i] = std::make_unique<StageCard> (proc, i, defs[i].power, defs[i].macro, juce::String (defs[i].name), juce::String (defs[i].unit));
+        cards[(size_t) i] = std::make_unique<StageCard> (proc, i, defs[i].power, defs[i].macro, u8 (defs[i].name), juce::String (defs[i].unit));
         cards[(size_t) i]->onSelect = [this] (int k) { selectStage (k); };
         panel.addAndMakeVisible (*cards[(size_t) i]);
         cards[(size_t) i]->setBounds (104 + i * 124 + (i * 4) / 7, 364, 120, 136);
@@ -981,8 +981,8 @@ void Editor::buildDrawer()
         knob (3, "eq_lp", "Corte agudos", "lp", 1040, mid, 100, 72);
     }
     // 5 control
-    pick (4, "comp_char", "Caracter", 24, r1 + 24);
-    knob (4, "comp_amt", "Compresion", "%", 220, r1 + 30, 120, 130);
+    pick (4, "comp_char", "Car\xc3\xa1""cter", 24, r1 + 24);
+    knob (4, "comp_amt", "Compresi\xc3\xb3n", "%", 220, r1 + 30, 120, 130);
     knob (4, "comp_color", "Claro / oscuro", "%", 360, r1 + 40);
     knob (4, "ds_amt", "De-esser", "%", 540, r1 + 40);
     knob (4, "ds_freq", "Zona de la S", "Hz", 656, r1 + 40);

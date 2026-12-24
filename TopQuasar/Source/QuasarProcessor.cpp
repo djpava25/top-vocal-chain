@@ -42,9 +42,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::createLayout()
     pct ("mix", "Mezcla", 100.0f);
     onOff ("bypass", "Apagado", false);
     onOff ("direct", "Modo directo (grabar)", false);
-    onOff ("safety", "Proteccion de salida", true);
+    onOff ("safety", "Protecci\xc3\xb3n de salida", true);
 
-    onOff ("tune_on", "Afinacion", true);
+    onOff ("tune_on", "Afinaci\xc3\xb3n", true);
     choice ("tune_key", "Tonalidad", keyNames(), 0);
     choice ("tune_scale", "Escala", scaleNames(), 0);
     onOff ("tune_custom", "Notas a mano", false);
@@ -93,8 +93,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::createLayout()
 
     flt ("gate", "Puerta", -80.0f, -20.0f, -80.0f, "dB");
     onOff ("comp_on", "Compresor", true);
-    choice ("comp_char", "Caracter del compresor", compNames(), 0);
-    pct ("comp_amt", "Compresion", 45.0f);
+    choice ("comp_char", "Car\xc3\xa1""cter del compresor", compNames(), 0);
+    pct ("comp_amt", "Compresi\xc3\xb3n", 45.0f);
     pct ("comp_color", "Color del compresor", 50.0f);
     pct ("ds_amt", "De-esser", 30.0f);
     flt ("ds_freq", "De-esser frecuencia", 4000.0f, 14000.0f, 8000.0f, "Hz", 7500.0f, 1.0f);

@@ -79,6 +79,7 @@ struct TuneSettings
     double spread = 0.4;      // 0 .. 1 (humanizar coros: desafinado y retraso)
     std::array<VoiceSettings, numVoices> voice {};
     double dblMix = 0.0, dblWidth = 1.0;
+    bool power = true;        // apagado: la voz principal sale intacta (retrasada lo mismo)
 };
 
 struct TuneMeters
@@ -131,6 +132,9 @@ public:
         while (size < preDelay + 16) size <<= 1;
         preL.assign ((size_t) size, 0.0f); preR.assign ((size_t) size, 0.0f); preMask = size - 1;
         size = 1;
+        while (size < latency + 16) size <<= 1;
+        dryL.assign ((size_t) size, 0.0f); dryR.assign ((size_t) size, 0.0f); dryMask = size - 1;
+        size = 1;
         while (size < (int) (sr * 1.5)) size <<= 1;
         ringC.assign ((size_t) size, 0.0f); ringP.assign ((size_t) size, 0.0f);
         ringH.assign ((size_t) size, 0.0f); ringN.assign ((size_t) size, -1.0f); ringMask = size - 1;
@@ -148,6 +152,8 @@ public:
             v.w = 0; v.semis = 0.0; v.gain = 0.0; v.lfo = 0.13 + 0.47 * (double) (&v - voices.data());
         }
         std::fill (preL.begin(), preL.end(), 0.0f); std::fill (preR.begin(), preR.end(), 0.0f);
+        std::fill (dryL.begin(), dryL.end(), 0.0f); std::fill (dryR.begin(), dryR.end(), 0.0f);
+        onMix = -1.0;
         std::fill (ringC.begin(), ringC.end(), 0.0f); std::fill (ringP.begin(), ringP.end(), 0.0f);
         std::fill (ringH.begin(), ringH.end(), 0.0f); std::fill (ringN.begin(), ringN.end(), -1.0f);
         now = 0; recCount = 0; ctrlIdx = 0; lastCtrlT = -1;
@@ -210,6 +216,19 @@ public:
             if (directMode) cycle.process (l, r, R != nullptr, period, ratio);
             else            psola.process (l, r, R != nullptr, period, ratio, formantRatio);
             if (! R) r = l;
+
+            // afinacion apagada: la voz original, retrasada lo mismo (cambio con fundido)
+            dryL[(size_t) (now & dryMask)] = xl; dryR[(size_t) (now & dryMask)] = xr;
+            if (onMix < 0.0) onMix = s.power ? 1.0 : 0.0;
+            onMix += ((s.power ? 1.0 : 0.0) - onMix) * coefGain;
+            if (onMix < 0.9999)
+            {
+                const long long dr = now - latency;
+                const float dl = dr >= 0 ? dryL[(size_t) (dr & dryMask)] : 0.0f;
+                const float drr = dr >= 0 ? dryR[(size_t) (dr & dryMask)] : 0.0f;
+                l = dl + (float) onMix * (l - dl);
+                r = drr + (float) onMix * (r - drr);
+            }
 
             // ---- coros
             float hl = 0.0f, hr = 0.0f;
@@ -431,8 +450,9 @@ private:
     tvc::PitchShifter dblL, dblR;
     int hopSamples = 136, preDelay = 0, latency = 0, decim = 4, frameDec = 552, tauMaxDec = 172;
     double dsr = 12000.0;
-    std::vector<float> preL, preR, ringC, ringP, ringH, ringN;
-    long long preMask = 0, ringMask = 0;
+    std::vector<float> preL, preR, dryL, dryR, ringC, ringP, ringH, ringN;
+    long long preMask = 0, dryMask = 0, ringMask = 0;
+    double onMix = -1.0;
     std::vector<Rec> recs;
     long long now = 0, recCount = 0, ctrlIdx = 0, lastCtrlT = -1;
     float lastVal = 0.0f, lastPer = 0.0f, lastH = 0.0f;

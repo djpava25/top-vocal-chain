@@ -58,12 +58,12 @@ inline const juce::StringArray& roomNames()
 }
 inline const juce::StringArray& divNames()
 {
-    static const juce::StringArray s { "1/16", "1/8 tresillo", "1/8", "1/8 puntillo", "1/4", "1/4 puntillo", "1/2", "1 compas" };
+    static const juce::StringArray s { "1/16", "1/8 tresillo", "1/8", "1/8 puntillo", "1/4", "1/4 puntillo", "1/2", u8 ("1 comp\xc3\xa1s") };
     return s;
 }
 inline const juce::StringArray& fxNames()
 {
-    static const juce::StringArray s { "Vacio", u8 ("Tel\xc3\xa9""fono"), "Radio vieja", u8 ("Meg\xc3\xa1""fono"), "Lo-Fi", "Chorus", "Phaser",
+    static const juce::StringArray s { u8 ("Vac\xc3\xado"), u8 ("Tel\xc3\xa9""fono"), "Radio vieja", u8 ("Meg\xc3\xa1""fono"), "Lo-Fi", "Chorus", "Phaser",
                                        "Flanger", u8 ("Tr\xc3\xa9molo"), "Ancho", u8 ("Distorsi\xc3\xb3n"), "Barrido", "Robot", "Octava grave" };
     return s;
 }

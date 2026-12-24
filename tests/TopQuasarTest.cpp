@@ -79,14 +79,15 @@ int tests()
         p.prepareToPlay (SR, 512);
         Singer s;
         float rms = 0.0f;
-        check (run (p, s, 200, &rms) && rms > 0.02f, "valores de fabrica: suena y sin valores rotos (rms " + juce::String (rms, 3) + ")");
+        const bool first = run (p, s, 200, &rms);
+        check (first && rms > 0.02f, "valores de fabrica: suena y sin valores rotos (rms " + juce::String (rms, 3) + ")");
         check (p.getLatencySamples() == p.chain.latency (false), "latencia avisada al DAW: " + juce::String (p.getLatencySamples()) + " muestras");
 
         for (int i = 0; i < (int) p.presets().size(); ++i)
         {
             p.applyPreset (i);
             float r = 0.0f;
-            const bool ok = run (p, s, 90, &r);
+            bool ok = run (p, s, 90, &r);
             check (ok && r > 0.005f, "preset " + juce::String::fromUTF8 (p.presets()[(size_t) i].name) + " (rms " + juce::String (r, 3) + ")");
         }
         for (int i = 0; i < (int) qz::fxCombos().size(); ++i)
@@ -94,7 +95,7 @@ int tests()
             p.applyFxCombo (i);
             float r = 0.0f;
             const bool ok = run (p, s, 60, &r);
-            check (ok && r > 0.001f, "efectos " + juce::String (qz::fxCombos()[(size_t) i].name) + " (rms " + juce::String (r, 3) + ")");
+            check (ok && r > 0.001f, "efectos " + juce::String::fromUTF8 (qz::fxCombos()[(size_t) i].name) + " (rms " + juce::String (r, 3) + ")");
         }
         p.setValue ("direct", 1.0f);
         check (run (p, s, 100), "modo directo: sin valores rotos");
@@ -169,15 +170,22 @@ int photo (const juce::String& path)
     e->setSize (qz::uiW, qz::uiH);
     for (int i = 0; i < 200; ++i) { run (p, s, 3); e->refresh(); }
 
-    // dos vistas: la etapa de afinacion y la de tono, una debajo de la otra
-    juce::Image sheet (juce::Image::RGB, qz::uiW, qz::uiH * 2 + 12, true, juce::SoftwareImageType());
+    // la vista principal grande y debajo las otras siete etapas a media medida
+    const int hw = qz::uiW / 2, hh = qz::uiH / 2;
+    juce::Image sheet (juce::Image::RGB, qz::uiW, qz::uiH + hh * 4 + 40, true, juce::SoftwareImageType());
     {
         juce::Graphics g (sheet);
         g.fillAll (juce::Colours::black);
         e->selectStage (0); e->refresh();
         g.drawImageAt (e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f), 0, 0);
-        e->selectStage (3); e->refresh();
-        g.drawImageAt (e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f), 0, qz::uiH + 12);
+        p.setValue ("fx1_type", 1.0f); p.setValue ("fx2_type", 5.0f); p.setValue ("dly_amt", 25.0f); p.setValue ("rev_amt", 30.0f);
+        for (int k = 1; k < 8; ++k)
+        {
+            e->selectStage (k);
+            for (int i = 0; i < 60; ++i) { run (p, s, 3); e->refresh(); }
+            const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 0.5f);
+            g.drawImageAt (img, ((k - 1) % 2) * hw, qz::uiH + 8 + ((k - 1) / 2) * (hh + 8));
+        }
     }
     juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (path));
     out.deleteFile();

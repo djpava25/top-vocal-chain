@@ -344,7 +344,7 @@ public:
         for (auto& c : tone) for (auto& q : c) q.reset();
         for (auto& c : airf) for (auto& q : c) q.reset();
         for (auto& d : dryRing) std::fill (d.begin(), d.end(), 0.0f);
-        dryPos = 0; inG = outG = -1.0f; procMix = -1.0f; wetMix = -1.0f;
+        dryPos = 0; inG = outG = -1.0f; procMix = -1.0f; wetMix = -1.0f; compGain = tapeGain = -1.0f; duckEnv = 0.0f; duckNow = 1.0f;
         eqKey = airKey = toneKey = -1.0e30; spaceWasOn = delayWasOn = false;
     }
 
@@ -393,6 +393,24 @@ private:
         if (p.lp < 19900.0f) b[6].setLowPass (s, std::min ((double) p.lp, top), 0.707); else b[6].setIdentity();
     }
 
+    // compensacion del compresor, medida con una voz a -18 dBFS: que subir COMPRESION no suba el volumen
+    static float compTrimDb (int character, float amt) noexcept
+    {
+        static const float t[numComps][5] { { 0.5f, 3.3f, 4.5f, 8.6f, 12.4f }, { -0.1f, 1.9f, 4.4f, 8.9f, 11.2f },
+                                            { 0.5f, 2.0f, 2.6f, 6.7f, 10.5f }, { -0.1f, 4.3f, 5.3f, 7.5f, 9.2f } };
+        const float x = std::clamp (amt, 0.0f, 1.0f) * 4.0f;
+        const int i = std::min ((int) x, 3);
+        const float* row = t[std::clamp (character, 0, numComps - 1)];
+        return 0.8f - (row[i] + (x - (float) i) * (row[i + 1] - row[i]));
+    }
+    // ganancia con cambio suave
+    static void glide (float* L, float* R, int n, float& now, float targetDb) noexcept
+    {
+        const float to = v3x::db2g (targetDb);
+        if (now < 0.0f) now = to;
+        for (int i = 0; i < n; ++i) { now += (to - now) * 0.002f; L[i] *= now; if (R) R[i] *= now; }
+    }
+
     static float peakOf (const float* L, const float* R, int n) noexcept
     {
         float pk = 0.0f;
@@ -420,6 +438,7 @@ private:
         // 1-2 afinacion y coros
         {
             TuneSettings t = p.tune;
+            t.power = p.tuneOn;
             if (! p.tuneOn) { t.amount = 0.0; t.vibrato = 0.0; t.formant = 0.0; }
             (p.direct ? *live : *studio).process (L, R, n, t);
         }
@@ -430,7 +449,8 @@ private:
         {
             const bool on = p.preOn;
             const int ct = colourType (p.colour);
-            if (on) pre.set (ct, p.drive * 24.0f, 0.5f, p.drive * 3.0f);
+            // volumen compensado: mas empuje da mas color, no mas volumen
+            if (on) pre.set (ct, p.drive * 24.0f, 0.5f, -(10.0f * p.drive - 6.5f * p.drive * p.drive));
             for (int c = 0; c < (R ? 2 : 1); ++c)
             {
                 float* x = c == 0 ? L : R;
@@ -487,6 +507,7 @@ private:
             float gr = 0.0f, dsGr = 0.0f;
             if (p.compOn) gr = dyn.process (L, R, n, compMode (p.comp), p.compAmt * 100.0f, p.compColour);
             else dyn.reset();
+            glide (L, R, n, compGain, p.compOn ? compTrimDb (p.comp, p.compAmt) : 0.0f);
             dsGr = ds.process (L, R, n, p.deess, v3x::focusToDetector (p.deessFreq));
             meters.gr.store (gr);
             meters.deess.store (dsGr);
@@ -504,6 +525,7 @@ private:
                     }
                 }
             }
+            glide (L, R, n, tapeGain, -4.5f * p.tape);
         }
 
         // 6 aire: brillo (estante) y seda (armonicos nuevos solo en lo alto)
@@ -653,6 +675,7 @@ private:
     std::array<float, maxChunk> tmpL {}, tmpR {}, echoL {}, echoR {}, revL {}, revR {};
     int dryPos = 0, ringMask = 0;
     float inG = -1.0f, outG = -1.0f, procMix = -1.0f, wetMix = -1.0f, duckEnv = 0.0f, duckNow = 1.0f;
+    float compGain = -1.0f, tapeGain = -1.0f;
     double eqKey = -1.0e30, airKey = -1.0e30, toneKey = -1.0e30;
     bool spaceWasOn = false, delayWasOn = false;
 };

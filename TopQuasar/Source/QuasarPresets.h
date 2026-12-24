@@ -38,11 +38,11 @@ inline std::vector<Preset> buildPresets()
 
         { "Dembow", "Calle", { { "tune_speed", 12 }, { "pre_color", 4 }, { "pre_drive", 40 }, { "eq2_g", -2 }, { "eq4_g", 4 }, { "comp_char", 3 }, { "comp_amt", 72 },
               { "ds_amt", 40 }, { "tape", 25 }, { "rev_room", 1 }, { "rev_amt", 10 }, { "dly_amt", 8 }, { "dly_div", 2 } } },
-        { "Dembow", "Megafono del barrio", { { "tune_speed", 10 }, { "comp_char", 3 }, { "comp_amt", 70 }, { "fx1_type", 3 }, { "fx1_amt", 75 }, { "dly_amt", 16 }, { "dly_div", 4 } } },
+        { "Dembow", "Meg\xc3\xa1""fono del barrio", { { "tune_speed", 10 }, { "comp_char", 3 }, { "comp_amt", 70 }, { "fx1_type", 3 }, { "fx1_amt", 75 }, { "dly_amt", 16 }, { "dly_div", 4 } } },
 
         { "Bachata", "Sala c\xc3\xa1lida", { { "tune_speed", 60 }, { "tune_human", 55 }, { "tune_flex", 25 }, { "pre_color", 2 }, { "pre_drive", 18 }, { "eq2_g", -1.5f },
               { "eq4_g", 2 }, { "comp_char", 1 }, { "comp_amt", 48 }, { "ds_amt", 30 }, { "rev_room", 2 }, { "rev_amt", 26 }, { "rev_len", 60 }, { "dly_amt", 6 } } },
-        { "Salsa y merengue", "Pregon claro", { { "tune_speed", 70 }, { "tune_human", 60 }, { "tune_flex", 35 }, { "eq_hp", 110 }, { "eq4_g", 3 }, { "eq5_g", 2 },
+        { "Salsa y merengue", "Preg\xc3\xb3n claro", { { "tune_speed", 70 }, { "tune_human", 60 }, { "tune_flex", 35 }, { "eq_hp", 110 }, { "eq4_g", 3 }, { "eq5_g", 2 },
               { "comp_char", 1 }, { "comp_amt", 55 }, { "rev_room", 0 }, { "rev_amt", 18 } } },
 
         { "Pop", "Brillo de estudio", { { "tune_speed", 25 }, { "tune_human", 30 }, { "eq2_g", -2 }, { "eq4_g", 2.5f }, { "eq5_g", 3 }, { "comp_char", 0 }, { "comp_amt", 58 },
@@ -53,7 +53,7 @@ inline std::vector<Preset> buildPresets()
               { "comp_amt", 60 }, { "air_silk", 55 }, { "rev_room", 2 }, { "rev_amt", 24 }, { "dly_amt", 12 }, { "dly_div", 5 }, { "duck", 60 } } },
         { "Balada", "Cerca y grande", { { "tune_speed", 80 }, { "tune_human", 65 }, { "tune_flex", 30 }, { "comp_char", 0 }, { "comp_amt", 52 }, { "rev_room", 0 },
               { "rev_amt", 30 }, { "rev_len", 70 }, { "dly_amt", 8 }, { "dly_div", 4 }, { "duck", 60 } } },
-        { "Drill", "Frio", { { "tune_speed", 6 }, { "eq_hp", 110 }, { "eq2_g", -3.5f }, { "eq4_g", 2 }, { "comp_char", 3 }, { "comp_amt", 66 }, { "tape", 20 },
+        { "Drill", "Fr\xc3\xado", { { "tune_speed", 6 }, { "eq_hp", 110 }, { "eq2_g", -3.5f }, { "eq4_g", 2 }, { "comp_char", 3 }, { "comp_amt", 66 }, { "tape", 20 },
               { "rev_room", 3 }, { "rev_amt", 14 }, { "rev_tone", 35 }, { "dly_amt", 12 }, { "dly_div", 4 } } },
         { "Corridos", "Voz de frente", { { "tune_speed", 55 }, { "tune_human", 45 }, { "pre_color", 2 }, { "pre_drive", 24 }, { "eq4_g", 2.5f }, { "comp_char", 1 },
               { "comp_amt", 58 }, { "rev_room", 1 }, { "rev_amt", 14 } } },
@@ -73,7 +73,7 @@ inline const std::vector<FxCombo>& fxCombos()
         { "Grito en la esquina",    { 3, 10, 0 },  { 75, 25, 50 } },
         { "Cinta gastada",          { 4, 5, 0 },   { 45, 25, 50 } },
         { "Nube rosada",            { 5, 6, 9 },   { 45, 30, 45 } },
-        { "Avion de regreso",       { 7, 0, 0 },   { 65, 50, 50 } },
+        { "Avi\xc3\xb3n de regreso",       { 7, 0, 0 },   { 65, 50, 50 } },
         { "Pulso del beat",         { 8, 0, 0 },   { 60, 50, 50 } },
         { "Muro ancho",             { 9, 5, 0 },   { 75, 25, 50 } },
         { "Subida de intro",      { 11, 2, 0 },  { 90, 40, 50 } },
