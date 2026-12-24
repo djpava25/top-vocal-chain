@@ -11,10 +11,12 @@ function uniforme(e, local) {
   return { camisa: local ? blanco : e.c, pantalon: local ? blanco : gris, ribete: local ? e.c : (os ? '#111' : '#fff'), letra: local ? (os ? '#111' : e.c) : (os ? '#111' : '#fff'), borde: local ? (os ? e.c : '#fff') : (os ? '#fff' : '#0007'), gorra: os ? '#131313' : e.c, visera: e.c, casco: os ? '#131313' : e.c, ini: e.ini, gLetra: os ? e.c : e.c2, gBorde: os ? '#131313' : '#0000', pecho: e.co };
 }
 const conTexto = o => { o.texto = Pel.texto(o); return o; };
-function hacerYo(y = G?.yo, e = G ? EQ[G.eq] : PAIS[0], local = true) { // sin equipo todavía, viste de Dominicana
-  if (yo) yo.quitar(); y = y || { piel: 2, num: 27, bate: 0, barba: 1, cadena: 1, nombre: '' }; const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12);
-  yo = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'heroe', piel: TONO[y.piel], barba: y.barba ? 1 : 0, cara: y.cara || 0, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, guantillas: 1, guantilla: '#f4f3ee', num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#17181c' }));
-  Mo.S.add(yo.g); yo.g.scale.x = y.zurdo ? -1 : 1; yo.zurdo = !!y.zurdo; yo.puno = [1, 1]; modo === 'menu' ? ponMenu() : ponBate(); return yo;
+function heroe(y, e, local) {
+  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), m = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'heroe', piel: TONO[y.piel], barba: y.barba ? 1 : 0, cara: y.cara || 0, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, guantillas: 1, guantilla: '#f4f3ee', num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#17181c' }));
+  m.g.scale.x = y.zurdo ? -1 : 1; m.zurdo = !!y.zurdo; return m;
+}
+function hacerYo(y = G?.yo || lin().yo, e = G ? EQ[G.eq] : PAIS[0], local = true) { // sin equipo todavía, viste de Dominicana
+  if (yo) yo.quitar(); yo = heroe(y || { piel: 2, num: 27, bate: 0, barba: 1, cadena: 1, nombre: '' }, e, local); Mo.S.add(yo.g); yo.puno = [1, 1]; modo === 'menu' ? ponMenu() : ponBate(); return yo;
 }
 const lado = () => (yo?.zurdo ? -1 : 1);
 function recogerBate() { if (bateSuelto) { Mo.S.remove(bateSuelto.m); bateSuelto = null; } if (yo) yo.lleva = true; }
@@ -39,8 +41,9 @@ const mirarA = (m, x, z) => { m.g.rotation.y = Math.atan2(x - m.g.position.x, z 
 const girar = (m, a, dt, k = 9) => { let d = a - m.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.g.rotation.y += d * (1 - Math.exp(-k * dt)); };
 const marcha = (m, v) => { const r = v > 4.4; m.anim(r ? 'corre' : 'trote', { ciclo: true, vel: v / Pel.vel(r ? 'corre' : 'trote'), mezcla: .18 }); };
 function ir(m, x, z, v, dt) { const dx = x - m.g.position.x, dz = z - m.g.position.z, d = Math.hypot(dx, dz); if (d < .12) return true; const s = Math.min(d, v * dt); m.g.position.x += dx / d * s; m.g.position.z += dz / d * s; girar(m, Math.atan2(dx, dz), dt); marcha(m, v); return false; }
-const colorMio = () => (partidoCaribe() ? PAIS[0] : EQ[G.eq]), partidoCaribe = () => G?.partido?.fase === 'caribe';
-function hacerCorredores(bases) { quitar(corr); const e = colorMio(), U = uniforme(e, G.partido ? G.partido.casa : true); for (let b = 1; b < 4; b++) if (bases[b]) { const m = Pel.crear(conTexto({ ...U, tipo: 'corr', piel: [0, .1, .4, .22][b], barba: b % 2, cara: b, num: String(4 + b * 7), apellido: String(bases[b]).split(' ').pop(), chico: 1 })); m.base = b; const d = BASES[b + 1].clone().sub(BASES[b]).normalize(); m.g.position.copy(BASES[b]).addScaledVector(d, 2.8); mirarA(m, 0, 0); m.anim('listo', { ciclo: true, t: rnd(1.6), mezcla: 0 }); Mo.S.add(m.g); corr.push(m); } }
+let AL = null; // en un duelo en línea, quién batea: { e, local, mio, orden }
+const colorMio = () => AL ? AL.e : partidoCaribe() ? PAIS[0] : EQ[G.eq], partidoCaribe = () => G?.partido?.fase === 'caribe', localMio = () => AL ? AL.local : G?.partido ? G.partido.casa : true;
+function hacerCorredores(bases) { quitar(corr); const e = colorMio(), U = uniforme(e, localMio()); for (let b = 1; b < 4; b++) if (bases[b]) { const q = AL?.orden.find(o => o.nombre === bases[b]), m = Pel.crear(conTexto({ ...U, tipo: 'corr', piel: q ? TONO[q.piel] : [0, .1, .4, .22][b], barba: q ? q.barba : b % 2, cara: q ? q.cara : b, num: String(q ? q.num : 4 + b * 7), apellido: String(bases[b]).split(' ').pop(), chico: 1 })); m.base = b; const d = BASES[b + 1].clone().sub(BASES[b]).normalize(); m.g.position.copy(BASES[b]).addScaledVector(d, 2.8); mirarA(m, 0, 0); m.anim('listo', { ciclo: true, t: rnd(1.6), mezcla: 0 }); Mo.S.add(m.g); corr.push(m); } }
 
 /* ---------- Ruta de corrido: se abre antes de cada base como en la vida real ---------- */
 const _d = V();
@@ -49,8 +52,16 @@ const _p = V(), _q = V();
 function correr(m, s, hasta, dt, v, clip) { ruta(s, hasta, _p); const f = _q.copy(_p).sub(m.g.position); if (m.sale) { const k = m.sale.k = Math.min(1, m.sale.k + dt * 1.15); _p.addScaledVector(m.sale.o, 1 - smooth(k)); f.copy(_p).sub(m.g.position); } if (f.lengthSq() > 1e-7) girar(m, Math.atan2(f.x, f.z), dt, 11); m.g.position.copy(_p); clip ? m.anim(clip, { ciclo: true, vel: v / Pel.vel('trote') * .92, mezcla: .3 }) : marcha(m, v); }
 
 /* ---------- Planos de cámara ---------- */
-function camMenu(ya) { const alto = Mo.w / Mo.h < 1; Cam.vista = alto ? .20 : 0; Cam.vx = alto ? 0 : .16; const p = V(.25, 1.42, -.35), m = V(0, 1.12, -5); ya ? Cam.corte(p, m, 25) : Cam.va_(p, m, 25, 3); Est.foco(V(0, 0, -5), 7); }
+function camMenu(ya) { const alto = Mo.w / Mo.h < 1; Cam.vista = alto ? .20 : 0; Cam.vx = alto ? 0 : Math.min(.27, 227 / Mo.w); // en pantallas anchas el panel va a la derecha
+  const p = V(.25, 1.42, -.35), m = V(0, 1.12, -5); ya ? Cam.corte(p, m, 25) : Cam.va_(p, m, 25, 3); Est.foco(V(0, 0, -5), 7); }
 function camBate(ya) { Cam.vista = 0; Cam.vx = 0; const p = V(.30 * lado(), 1.86, 6.1), m = V(-.15 * lado(), 1.55, -3); ya ? Cam.corte(p, m, 26) : Cam.va_(p, m, 26, 6); Est.foco(V(0, 0, -7), 14); verReceptor(false); }
+
+// Cuando te toca lanzar: la cámara de televisión, desde el center field. El cuadro se ajusta a lo que dejan libre el marcador y el panel
+function camLanza(ya) {
+  const a = Mo.w / Mo.h, L = $('#lanza'), alto = a < 1, arr = Math.min(.28, 104 / Mo.h), tapa = alto && !L.hidden ? L.offsetHeight / Mo.h : 0, v = Math.max(5.95 / Math.max(.3, 1 - tapa - arr), alto ? 3.6 / a : 0), f = alto ? 2 * Math.atan(Math.tan(v * RAD / 2) * a) / RAD : v / 1.12;
+  $('#hud').style.setProperty('--al', (alto ? L.offsetHeight : 0) + 'px'); Cam.vista = (tapa - arr) * .5; Cam.vx = alto || L.hidden ? 0 : Math.min(.27, 227 / Mo.w); const p = V(-3, 6.4, -52), m = V(-.1, .32, -6.4); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true);
+}
+const camTurno = ya => AL && !AL.mio ? camLanza(ya) : camBate(ya);
 
 let toque = null; // función activa que recibe el toque sobre el plato
 function puntoPlato(ev) { const r = Mo.C, b = $('#mundo').getBoundingClientRect(), v = V((ev.clientX - b.left) / b.width * 2 - 1, -((ev.clientY - b.top) / b.height * 2 - 1), .5).unproject(r).sub(r.position), t = -r.position.z / v.z; return r.position.clone().addScaledVector(v, t); }
@@ -60,22 +71,26 @@ const IMPACTO = .11, SW0 = .045;
 const idleBate = () => { if (yo.act !== 'guardia') yo.anim('guardia', { ciclo: true, mezcla: .35 }); };
 
 // Un lanzamiento completo. Devuelve qué pasó y, si hubo contacto, el batazo.
-function lanzamiento(nv, facil) {
+// En un duelo (op): dado = el lanzamiento que escogió el rival, remoto = lo que hizo el bateador del otro lado, según llegue
+function lanzamiento(nv, facil, op = {}) {
   return new Promise(fin => {
-    const L = NV[nv], tipo = Math.random() < (facil ? .82 : .5) ? 'Recta' : L.tipos[rnd(L.tipos.length) | 0], T_ = L.T * VELT[tipo] * rnd(.96, 1.04) * (facil ? 1.05 : 1), q = QUIEBRE[tipo], br = V(q[0], q[1], 0).multiplyScalar(facil ? .55 : 1);
-    let x, y; if (Math.random() < (facil ? .92 : .64)) { x = rnd(-.24, .24); y = rnd(ZONA.a + .06, ZONA.b - .06); } else { const a = rnd(6.283); x = Math.cos(a) * rnd(.36, .52); y = .85 + Math.sin(a) * rnd(.45, .6); if (Math.abs(x) < ZONA.w + .05 && y > ZONA.a - .05 && y < ZONA.b + .05) x = (x < 0 ? -1 : 1) * .38; }
-    y = Math.max(.28, y); const obj = V(x, y, 0), at = G.yo.at, ojo = clamp(1 - at.ojo / 130, .2, 1), mph = Math.round(L.mph / Math.sqrt(VELT[tipo]) / (tipo === 'Recta' ? 1 : 1.03) * rnd(.98, 1.03));
-    const t0 = reloj, tS = t0 + Pel.ev('lanza.suelta'), tP = tS + T_, tId = tP - IMPACTO; let P0 = null, sw = null, hecho = false, sono = false, paso1 = false; camBate(); Fx.zona.visible = true; pit.g.position.copy(pit.casa); pit.g.rotation.y = 0; pit.anim('lanza', { mezcla: .25 });
+    const L = NV[nv], tipo = op.dado?.tipo || (Math.random() < (facil ? .82 : .5) ? 'Recta' : L.tipos[rnd(L.tipos.length) | 0]), T_ = op.dado?.T || L.T * VELT[tipo] * rnd(.96, 1.04) * (facil ? 1.05 : 1), q = QUIEBRE[tipo], br = V(q[0], q[1], 0).multiplyScalar(facil ? .55 : 1);
+    let x, y; if (op.dado) ({ x, y } = op.dado); else if (Math.random() < (facil ? .92 : .64)) { x = rnd(-.24, .24); y = rnd(ZONA.a + .06, ZONA.b - .06); } else { const a = rnd(6.283); x = Math.cos(a) * rnd(.36, .52); y = .85 + Math.sin(a) * rnd(.45, .6); if (Math.abs(x) < ZONA.w + .05 && y > ZONA.a - .05 && y < ZONA.b + .05) x = (x < 0 ? -1 : 1) * .38; }
+    if (!op.dado) y = Math.max(.28, y); const obj = V(x, y, 0), at = op.at || G.yo.at, bor = op.dado ? borde(x, y) : 1, ojo = clamp(1 - at.ojo / 130, .2, 1), mph = op.dado?.mph || Math.round(L.mph / Math.sqrt(VELT[tipo]) / (tipo === 'Recta' ? 1 : 1.03) * rnd(.98, 1.03));
+    const t0 = reloj, tS = t0 + Pel.ev('lanza.suelta'), tP = tS + T_, tId = tP - IMPACTO; let P0 = null, sw = null, hecho = false, sono = false, paso1 = false, cerrado = false; camTurno(); Fx.zona.visible = true; pit.g.position.copy(pit.casa); pit.g.rotation.y = 0; pit.anim('lanza', { mezcla: .25 });
     const b = Fx.bola, sale = r => { if (hecho) return; hecho = true; toque = null; Juego.prox = null; Fx.verAro(false); Fx.verMira(false); Fx.estela(false); fin({ tipo, mph, x, y, ...r }); };
     Juego.prox = { x, y, t: tId, zona: Math.abs(x) <= ZONA.w + .04 && y >= ZONA.a - .04 && y <= ZONA.b + .04 };
-    toque = ev => {
-      if (sw || reloj < tS + .1) return; const a = ev.punto || puntoPlato(ev), err = reloj - tId, c = F.contacto(a.x - x, a.y - y, err, at, nv, UI.poder); if (c) c.yaw *= lado();
-      // el swing arranca para que el bate llegue junto con la bola
+    const tira = (a, c, err) => { // el swing arranca para que el bate llegue junto con la bola
       const falta = c ? clamp(tP - reloj, .062, .5) : IMPACTO, ini = c ? reloj + Math.max(0, falta - IMPACTO) : reloj, dur = Math.min(falta, IMPACTO); sw = { a, c, err, ini, tC: ini + dur, vel: (Pel.clips.tc - SW0) / dur, ya: false };
-      const r = F.radio(at, nv, UI.poder); Fx.verMira(true, a, r, c ? '#ffd21a' : '#ffffff'); Son.abanico();
+      Fx.verMira(true, a, F.radio(at, nv, op.remoto ? op.remoto()?.pod : UI.poder) * bor, c ? '#ffd21a' : '#ffffff'); Son.abanico();
     };
+    toque = op.remoto ? null : ev => { if (sw || cerrado || reloj < tS + .1) return; const a = ev.punto || puntoPlato(ev), err = reloj - tId, c = F.contacto(a.x - x, a.y - y, err, at, nv, UI.poder, bor); if (c) c.yaw *= lado(); tira(a, c, err); op.alSwing?.({ a, c, err }); };
     paso = (t, dt) => {
       const e = t - t0;
+      if (op.remoto && !sw && !cerrado) { // lo que hizo el rival: si aún no llega, la bola lo espera en cámara lenta
+        const R = op.remoto(); if (!R) ritmo = t > tP - .05 ? 0 : t > tP - .17 ? .08 : 1; else { if (ritmo < .2) ritmo = 1; if (!R.a) cerrado = true; else if (t >= tId + R.e) tira(V(R.a[0], R.a[1], 0), R.c, R.e); }
+      }
+      if (op.alPasar && !sw && !cerrado && t > tId + F.ventana(at, nv, UI.poder) * bor + .012) { cerrado = true; toque = null; op.alPasar(); }
       if (!sw && t > tS - .22 && !paso1) { paso1 = true; yo.anim('carga', { mezcla: .14 }); }
       if (sw && !sw.ya && t >= sw.ini) { sw.ya = true; const pt = sw.c ? obj : sw.a, d = lado() * pt.x + .98; yo.swing((d - .66) / .64, (pt.y - .42) / .86, SW0 + (t - sw.ini) * sw.vel, sw.vel, .07); }
       if (sw?.ya && yo.vel !== 1 && yo.t > Pel.clips.tc + .02) yo.vel = 1;
@@ -84,9 +99,9 @@ function lanzamiento(nv, facil) {
       const u = (t - tS) / T_;
       if (sw?.c && t >= sw.tC) { const q_ = sw.c.q; Son.batazo(q_); try { navigator.vibrate?.(q_ > .8 ? 40 : 18); } catch {} Fx.chispas(b.position, 10 + q_ * 26 | 0, ['#fff', '#ffd23f', '#ff8a3a'], 5, 4); Cam.golpe = .05 + q_ * .09; if (q_ > .9) ritmo = .22, setTimeout(() => { ritmo = 1; }, 150); return sale({ res: 'contacto', c: sw.c, err: sw.err, obj: b.position.clone().setZ(0) }); }
       const s = Math.min(u, 1.12); b.position.set(lerp(P0.x, x - br.x, s) + br.x * s * s, lerp(P0.y, y - br.y, s) + br.y * s * s + 4 * s * (1 - s) * .30 * T_, lerp(P0.z, 0, s)); b.rotation.x -= dt * 26; b.scale.setScalar(lerp(1.75, 1.25, clamp(s))); Fx.estela(true, b.position, '#ffffff', .42, .026, .16);
-      if (t < tId + .05 && !sw) { const f = Math.max(0, 1 - u * u) * ojo, r = .085 + clamp((tId - t) / (tId - tS)) * .5; Fx.verAro(true, x - br.x * f, y - br.y * f, r, .45 + .55 * clamp(u * 1.4), t > tId - .10 ? '#ffffff' : '#ffd21a'); } else Fx.verAro(false);
+      if (t < tId + .05 && !sw && !op.remoto) { const f = Math.max(0, 1 - u * u) * ojo, r = .085 + clamp((tId - t) / (tId - tS)) * .5; Fx.verAro(true, x - br.x * f, y - br.y * f, r, .45 + .55 * clamp(u * 1.4), t > tId - .10 ? '#ffffff' : '#ffd21a'); } else Fx.verAro(false);
       if (u > 1.08 && !sono) { sono = true; Son.mascota(); b.visible = false; Fx.estela(false); if (!sw) idleBate(); }
-      if (t > tP + .55) { const zona = Juego.prox?.zona; if (sw) sale({ res: 'abanico', err: sw.err, lejos: Math.abs(sw.err) <= F.ventana(at, nv, UI.poder) }); else sale({ res: zona ? 'cantado' : 'bola' }); }
+      if (t > tP + .55) { const zona = Juego.prox?.zona; if (op.remoto) sale({ res: op.remoto().res, err: sw?.err }); else if (sw) sale({ res: 'abanico', err: sw.err, lejos: Math.abs(sw.err) <= F.ventana(at, nv, UI.poder) }); else sale({ res: zona ? 'cantado' : 'bola' }); }
     };
   });
 }
@@ -104,7 +119,7 @@ function animarJugada(j, velC, derbi) {
     // el que va por la bola se coloca un poco detrás de ella
     let meta = null; if (f) { const h = Math.atan2(j.p.x, -j.p.z), at = j.aire && j.p.y > 1.25 ? .34 : .42; meta = V(j.p.x + Math.sin(h) * at, 0, j.p.z - Math.cos(h) * at); f.ini = f.g.position.clone(); }
     yo.sale = null; let ret = false, bi = false, agarro = false, golpeMuro = false, son1 = false, fuera = false; const corridos = corr.map(m => ({ m, mv: j.movs.find(v => v[0] === m.base), s: m.base + 2.8 / 27.4, ini: m.g.position.clone() }));
-    let sYo = 0; const cBola = V().copy(b.position); let camK = 0; toque = () => { if (reloj - t0 > .5) ritmo = 2.6; };
+    let sYo = 0, tv = AL && !AL.mio ? 1 : 0; const cBola = V().copy(b.position); let camK = 0; toque = () => { if (reloj - t0 > .5) ritmo = 2.6; };
     paso = (_, dt) => {
       const t = reloj - t0, i = t / DT; let q = null; if (rec && !rec.g.visible && t > .8 && Mo.C.position.y > 3) verReceptor(true); for (const w of tiros) if (t >= w.t) q = w;
       // bola
@@ -124,7 +139,8 @@ function animarJugada(j, velC, derbi) {
       // cámara
       const bp = b.position, lej = Math.hypot(bp.x, bp.z), fl = clamp(lej / 62); cBola.lerp(bp, 1 - Math.exp(-9 * dt));
       if (j.tipo === 'hit' && t > Math.max(tC + .1, dur - 1.6) && t > j.t + .3) { if (!camK) { camK = 1; const y = yo.g.position, h = V(y.x, 0, y.z + 19.4).normalize(); Cam.corte(V(y.x - h.x * 5.2 + 1.2, 1.35, y.z - h.z * 5.2 + 1.2), V(y.x, 1.12, y.z), 21); yo.mira = Mo.C.position; Est.foco(y, 8); Est.animo = Math.max(Est.animo, 1); } }
-      else { Cam.vista = 0; Cam.va_(V(cBola.x * .5, lerp(4.2, 17, fl) + Math.max(0, cBola.y - 12) * .35, lerp(10.6, cBola.z * .52 + 13, fl)), V(cBola.x * .93, cBola.y * .78 + .3, cBola.z * .97 - 3), lerp(24, 19.5, fl) * (f && j.tipo !== 'foul' ? lerp(1, j.f > 4 ? .56 : .74, smooth((t - j.t + 1.5) / 1.3) * (tiros.length ? 1 - smooth((t - tiros[0].t + .2) / .7) : 1)) : 1), t < .5 ? 5 : 3.6); Est.foco(V(cBola.x * .9, 0, cBola.z * .9), lerp(14, 24, fl)); }
+      else if (tv && t < .2) { /* deja ver el contacto antes de cortar */ }
+      else { Cam.vista = 0; if (tv) { tv = 0; Cam.vx = 0; Cam.corte(V(cBola.x * .4, 5, 11), V(cBola.x * .9, cBola.y * .8 + .3, cBola.z - 3), 24); verReceptor(false); } Cam.va_(V(cBola.x * .5, lerp(4.2, 17, fl) + Math.max(0, cBola.y - 12) * .35, lerp(10.6, cBola.z * .52 + 13, fl)), V(cBola.x * .93, cBola.y * .78 + .3, cBola.z * .97 - 3), lerp(24, 19.5, fl) * (f && j.tipo !== 'foul' ? lerp(1, j.f > 4 ? .56 : .74, smooth((t - j.t + 1.5) / 1.3) * (tiros.length ? 1 - smooth((t - tiros[0].t + .2) / .7) : 1)) : 1), t < .5 ? 5 : 3.6); Est.foco(V(cBola.x * .9, 0, cBola.z * .9), lerp(14, 24, fl)); }
       if (t > dur) { ritmo = 1; toque = null; Fx.estela(false); b.visible = false; paso = null; yo.sale = null; corr.forEach(m => { m.sale = null; }); fin(); }
     };
   });
@@ -132,7 +148,7 @@ function animarJugada(j, velC, derbi) {
 // Vuelta al cuadro y baile en el plato
 function celebrarHR(j, txt) {
   return new Promise(fin => {
-    const t0 = reloj, e = colorMio(), local = G.partido ? G.partido.casa : true, U = uniforme(e, local); let fase = 0; Est.animo = 1.6; limpiaBolas(); quitar(corr);
+    const t0 = reloj, e = colorMio(), U = uniforme(e, localMio()); let fase = 0; Est.animo = 1.6; limpiaBolas(); quitar(corr);
     if (!amigos.length) for (let i = 0; i < 3; i++) { const m = Pel.crear(conTexto({ ...U, tipo: 'corr', piel: [.05, .4, .2][i], barba: i % 2, cara: (i + 1) % 4, num: String([10, 32, 3][i]), apellido: APELL[i * 5 + 2], chico: 1 })); Mo.S.add(m.g); amigos.push(m); }
     const pos = [[-1.5, -.9], [1.45, -.7], [.2, -1.9]]; amigos.forEach((m, i) => { m.g.position.set(pos[i][0], 0, pos[i][1]); mirarA(m, 0, .4); m.anim('celebra', { ciclo: true, t: i * 1.1, mezcla: 0 }); }); verReceptor(false); campo.forEach(m => { if (m !== pit) m.g.position.copy(m.casa); m.anim('parado', { ciclo: true, mezcla: 0 }); });
     let s = 1.12, listo = false; const acaba = () => { if (listo) return; listo = true; toque = null; paso = null; quitar(amigos); fin(); }; toque = () => { if (reloj - t0 > .6) { if (!fase) { fase = 1; ini2(); } else acaba(); } };
@@ -149,7 +165,7 @@ function celebrarHR(j, txt) {
   });
 }
 function limpiaBolas() { Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Fx.bola.visible = false; Fx.zona.visible = false; }
-function reponer(bases) { modo = 'juego'; ritmo = 1; limpiaBolas(); quitar(amigos); posDefensa(true); ponBate(); yo.sale = null; hacerCorredores(bases); Fx.zona.visible = true; camBate(true); paso = () => {}; }
+function reponer(bases) { modo = 'juego'; ritmo = 1; limpiaBolas(); quitar(amigos); posDefensa(true); ponBate(); yo.sale = null; hacerCorredores(bases); Fx.zona.visible = true; camTurno(true); paso = () => {}; }
 
 /* ---------- Presentación del estadio, estilo televisión ---------- */
 function vuelo(h, seg = 7.5) {

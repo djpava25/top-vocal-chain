@@ -29,14 +29,16 @@ const vacio = () => ({ jj: 0, vb: 0, h: 0, d2: 0, d3: 0, hr: 0, ci: 0, bb: 0, k:
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .82;
 const avg = s => s.vb ? (s.h / s.vb).toFixed(3).replace(/^0/, '') : '.000', nivelAt = a => Math.round((a.pod + a.con + a.vel + a.ojo) / 4), costo = v => v >= 99 ? 0 : v < 50 ? 1 : v < 70 ? 2 : 3;
 
+const borde = (x, y) => 1.2 - .6 * smooth((Math.max(Math.abs(x) / .27, Math.abs(y - .85) / .35) - .35) / .75); // en los duelos, el margen del bateador: 1.2 por el medio, .6 en las esquinas
+
 /* ---------- Física del batazo ---------- */
 const G0 = 9.81, ROCE = .0046, DT = 1 / 60, TIRO = 32;
 const F = {
   ventana: (at, nv, poder) => (.092 + at.con * .00034 - nv * .006) * (poder ? .68 : 1),
   radio: (at, nv, poder) => (.168 + at.con * .00072 - nv * .008) * (poder ? .76 : 1),
   // dx, dy: distancia del toque a la bola. terr: segundos, negativo = temprano
-  contacto(dx, dy, terr, at, nv, poder) {
-    const W = this.ventana(at, nv, poder), Rr = this.radio(at, nv, poder), d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
+  contacto(dx, dy, terr, at, nv, poder, bor = 1) {
+    const W = this.ventana(at, nv, poder) * bor, Rr = this.radio(at, nv, poder) * bor, d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
     if (d > 1 || tt > 1) return null;
     const q = clamp(1 - .5 * d * d - .5 * tt * tt);
     const vel = 17 + 32.6 * Math.pow(q, 1.3) * (.908 + at.pod * .0014) + (poder ? 2.9 * q : 0) + gauss();

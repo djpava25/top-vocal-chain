@@ -6,7 +6,7 @@ const HDR = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const Cam = { p: V(0, 1.7, 8), m: V(0, 1.3, -6), f: 26, k: 0, ma: V(0, 1.3, -6), fa: 26, golpe: 0, vista: 0, va: 0, deriva: 0 };
 {
   const fv = f => { const a = Mo.w / Mo.h; return a < 1 ? Math.min(82, 2 * Math.atan(Math.tan(f * RAD / 2) / a) / RAD) : f * 1.12; };
-  const pone = () => { const C = Mo.C; C.fov = fv(Cam.fa); C.lookAt(Cam.ma); if (Cam.va > .001 || Cam.vx) C.setViewOffset(Mo.w, Mo.h, Mo.w * (Cam.vx || 0), Mo.h * Cam.va, Mo.w, Mo.h); else if (C.view?.enabled) C.clearViewOffset(); C.updateProjectionMatrix(); };
+  const pone = () => { const C = Mo.C; C.fov = fv(Cam.fa); C.lookAt(Cam.ma); if (Math.abs(Cam.va) > .001 || Cam.vx) C.setViewOffset(Mo.w, Mo.h, Mo.w * (Cam.vx || 0), Mo.h * Cam.va, Mo.w, Mo.h); else if (C.view?.enabled) C.clearViewOffset(); C.updateProjectionMatrix(); };
   Mo.encuadre = () => { if (Mo.C) Mo.C.fov = fv(Cam.fa); };
   Cam.corte = (p, m, f) => { Cam.p.copy(p); Cam.m.copy(m); if (f) Cam.f = f; Cam.k = 0; Mo.C.position.copy(p); Cam.ma.copy(m); Cam.fa = Cam.f; Cam.va = Cam.vista; pone(); };
   Cam.va_ = (p, m, f, k = 4) => { Cam.p.copy(p); Cam.m.copy(m); if (f) Cam.f = f; Cam.k = k; };
@@ -20,7 +20,7 @@ const Fx = {};
 {
   let S, bola, som, estela, zona, aro, mira, chis, polvo, papel;
   const N = 28, hist = [];
-  const calco = (frag, un, w = 1, h = 1) => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { time: Mo.tiempo, ...un }, vertexShader: 'varying vec2 u;void main(){u=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SH('varying vec2 u;uniform float time;' + frag) }); const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.renderOrder = 20; o.visible = false; S.add(o); return o; };
+  const calco = (frag, un, w = 1, h = 1) => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { time: Mo.tiempo, ...un }, vertexShader: 'varying vec2 u;void main(){u=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SH('varying vec2 u;uniform float time;' + frag) }); const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.renderOrder = 20; o.visible = false; S.add(o); return o; };
   const puntos = (n, suma) => {
     const g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 4), T = new Float32Array(n); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('c', new THREE.BufferAttribute(C, 4)); g.setAttribute('t', new THREE.BufferAttribute(T, 1));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: suma ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { h: { value: 800 } }, vertexShader: 'attribute vec4 c;attribute float t;uniform float h;varying vec4 k;void main(){k=c;vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(t*h*projectionMatrix[1][1]/-v.z,220.);if(c.a<=0.)gl_Position=vec4(2.,2.,2.,1.);}', fragmentShader: SH(suma ? 'varying vec4 k;void main(){float r=length(gl_PointCoord-.5)*2.;float a=exp(-r*r*5.)+smoothstep(.35,.0,r);if(r>1.)discard;gl_FragColor=vec4(k.rgb*a*k.a,1.);}' : 'varying vec4 k;void main(){float r=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.1,r);if(a<=0.)discard;gl_FragColor=vec4(k.rgb,a*a*k.a);}') });
