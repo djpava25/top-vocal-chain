@@ -1,0 +1,132 @@
+// Equipos, calendario, física del batazo y reglas del partido. Aquí no se dibuja nada.
+const EQ = [
+  { id: 'licey', n: 'Tigres del Licey', ap: 'Tigres', art: 'los', de: 'del Licey', co: 'Licey', ab: 'LIC', c: '#1746b3', c2: '#ffffff', ini: 'SD', est: 'quisqueya' },
+  { id: 'escogido', n: 'Leones del Escogido', ap: 'Leones', art: 'los', de: 'del Escogido', co: 'Escogido', ab: 'ESC', c: '#c4141d', c2: '#ffffff', ini: 'SD', est: 'quisqueya' },
+  { id: 'aguilas', n: 'Águilas Cibaeñas', ap: 'Águilas', art: 'las', de: 'Cibaeñas', co: 'Águilas', ab: 'AGU', c: '#f3bd12', c2: '#111111', ini: 'STI', est: 'cibao', osc: 1 },
+  { id: 'estrellas', n: 'Estrellas Orientales', ap: 'Estrellas', art: 'las', de: 'Orientales', co: 'Estrellas', ab: 'EST', c: '#0f7a3d', c2: '#ffffff', ini: 'SPM', est: 'tetelo' },
+  { id: 'toros', n: 'Toros del Este', ap: 'Toros', art: 'los', de: 'del Este', co: 'Toros', ab: 'TOR', c: '#e8651a', c2: '#ffffff', ini: 'LR', est: 'micheli' },
+  { id: 'gigantes', n: 'Gigantes del Cibao', ap: 'Gigantes', art: 'los', de: 'del Cibao', co: 'Gigantes', ab: 'GIG', c: '#7a2531', c2: '#ffffff', ini: 'SFM', est: 'javier' },
+];
+const PAIS = [
+  { id: 'rd', n: 'República Dominicana', ap: 'Dominicana', de: 'Selección campeona', co: 'Dominicana', ab: 'DOM', c: '#0b2f82', c2: '#cf1226', ini: 'RD', est: 'quisqueya' },
+  { id: 've', n: 'Venezuela', ap: 'Venezuela', de: 'Campeón de Venezuela', co: 'Venezuela', ab: 'VEN', c: '#7d1733', c2: '#f3bd12', ini: 'V', est: 'quisqueya' },
+  { id: 'pr', n: 'Puerto Rico', ap: 'Puerto Rico', de: 'Campeón de Puerto Rico', co: 'Puerto Rico', ab: 'PUR', c: '#c4141d', c2: '#ffffff', ini: 'PR', est: 'quisqueya' },
+  { id: 'mx', n: 'México', ap: 'México', de: 'Campeón de México', co: 'México', ab: 'MEX', c: '#0c5b3a', c2: '#ffffff', ini: 'M', est: 'quisqueya' },
+];
+const equipo = i => i >= 10 ? PAIS[i - 10] : EQ[i];
+// Nivel de los lanzadores: sube con cada temporada
+const NV = [
+  { n: 'Novato', T: 1.26, mph: 88, tipos: ['Recta', 'Cambio', 'Curva'] },
+  { n: 'Regular', T: 1.15, mph: 90, tipos: ['Recta', 'Cambio', 'Curva', 'Slider'] },
+  { n: 'Titular', T: 1.05, mph: 92, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker'] },
+  { n: 'Estrella', T: .96, mph: 94, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker'] },
+  { n: 'Leyenda', T: .88, mph: 96, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker'] },
+];
+const APELL = ['Rosario', 'Peralta', 'De los Santos', 'Encarnación', 'Mejía', 'Tavárez', 'Polanco', 'Familia', 'Castillo', 'Ureña', 'Paulino', 'Liriano', 'Brito', 'Ogando', 'Severino', 'Arias', 'Mateo', 'Abreu', 'Guzmán', 'Báez'];
+const PIELES = ['#c98f66', '#a06a45', '#7a4b30', '#5b3522', '#3a2118'], TONO = [.95, .62, .36, .16, 0], BATES = ['#b98245', '#231914', '#7a1d1d', '#1c4d6b', '#d8b06a'];
+const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo' }, DESC = { pod: 'Batazos más lejos', con: 'Más margen al batear', vel: 'Corres más rápido', ojo: 'Lees mejor los lanzamientos' };
+const vacio = () => ({ jj: 0, vb: 0, h: 0, d2: 0, d3: 0, hr: 0, ci: 0, bb: 0, k: 0 });
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .82;
+const avg = s => s.vb ? (s.h / s.vb).toFixed(3).replace(/^0/, '') : '.000', nivelAt = a => Math.round((a.pod + a.con + a.vel + a.ojo) / 4), costo = v => v >= 99 ? 0 : v < 50 ? 1 : v < 70 ? 2 : 3;
+
+/* ---------- Física del batazo ---------- */
+const G0 = 9.81, ROCE = .0046, DT = 1 / 60, TIRO = 32;
+const F = {
+  ventana: (at, nv, poder) => (.092 + at.con * .00034 - nv * .006) * (poder ? .68 : 1),
+  radio: (at, nv, poder) => (.168 + at.con * .00072 - nv * .008) * (poder ? .76 : 1),
+  // dx, dy: distancia del toque a la bola. terr: segundos, negativo = temprano
+  contacto(dx, dy, terr, at, nv, poder) {
+    const W = this.ventana(at, nv, poder), Rr = this.radio(at, nv, poder), d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
+    if (d > 1 || tt > 1) return null;
+    const q = clamp(1 - .5 * d * d - .5 * tt * tt);
+    const vel = 17 + 32.6 * Math.pow(q, 1.3) * (.908 + at.pod * .0014) + (poder ? 2.9 * q : 0) + gauss();
+    const la = 13 - dy / Rr * 42 + (poder ? 5 : 0) + gauss() * 5; // tocar debajo de la bola la eleva
+    const yaw = clamp(terr / W, -1, 1) * 60 + gauss() * 6;
+    return { q, vel, la: clamp(la, -35, 78), yaw, tt: terr / W };
+  },
+  trayecto(vel, la, yaw, p0) {
+    const a = la * RAD, y = yaw * RAD, v = V(Math.sin(y) * Math.cos(a) * vel, Math.sin(a) * vel, -Math.cos(y) * Math.cos(a) * vel), p = p0.clone(), pts = [p.clone()];
+    const o = { pts, bote: -1, hr: false, regla: false, dist: 0, cruce: -1, muro: -1 };
+    for (let i = 1; i < 780; i++) {
+      const s = v.length(); v.multiplyScalar(1 - ROCE * s * DT); v.y -= G0 * DT * (o.bote < 0 && la > 8 ? .93 : 1); p.addScaledVector(v, DT); // el efecto de la bola la sostiene un poco
+      if (p.y < .04) { p.y = .04; if (o.bote < 0) { o.bote = i; o.dist = Math.hypot(p.x, p.z); } if (Math.abs(v.y) > 1.2) { v.y *= -.42; v.x *= .72; v.z *= .72; } else { v.y = 0; const f = Math.max(0, 1 - 1.1 * DT - 2.2 * DT / Math.max(.3, s)); v.x *= f; v.z *= f; } }
+      const ang = Math.atan2(p.x, -p.z), r = Math.hypot(p.x, p.z), rm = Est.radio(ang);
+      if (o.cruce < 0 && r > rm - .15) { const enj = Math.abs(ang) <= Math.PI / 4; if (p.y > (enj ? Est.muro() + .1 : 1.2)) { o.cruce = i; if (enj && o.bote < 0) o.hr = true; else if (o.bote >= 0) o.regla = true; } else { if (o.muro < 0) o.muro = i; const n = V(Math.sin(ang), 0, -Math.cos(ang)), vr = v.dot(n); if (vr > 0) v.addScaledVector(n, -1.35 * vr); p.x = n.x * (rm - .2); p.z = n.z * (rm - .2); } }
+      pts.push(p.clone()); if (v.length() < .25 && p.y < .1) break; if (o.cruce > 0 && i > o.cruce + 170) break;
+    }
+    if (o.bote < 0) o.dist = Math.hypot(p.x, p.z);
+    const b = pts[Math.max(1, o.bote < 0 ? pts.length - 1 : o.bote)], ab = Math.atan2(b.x, -b.z); o.foul = !o.hr && Math.abs(Math.hypot(b.x, b.z) < 20 ? yaw * RAD : ab) > Math.PI / 4 || Math.abs(yaw) > 47; if (o.foul) o.hr = false;
+    if (o.hr) { // distancia que habría recorrido sin gradas
+      const q = pts[Math.min(pts.length - 1, o.cruce)].clone(), w = pts[Math.min(pts.length - 1, o.cruce)].clone().sub(pts[o.cruce - 1]).divideScalar(DT); for (let i = 0; i < 400 && q.y > 0; i++) { w.multiplyScalar(1 - ROCE * w.length() * DT); w.y -= G0 * DT * .93; q.addScaledVector(w, DT); } o.dist = Math.hypot(q.x, q.z); }
+    return o;
+  },
+  puestos: () => { const r = Est.radio(0) / 125; return [[0, -17.6, 'P'], [18.6, -25, '1B'], [9, -38, '2B'], [-9.5, -38, 'SS'], [-19, -25, '3B'], [-39 * r, -80 * r, 'LF'], [0, -98 * r, 'CF'], [39 * r, -80 * r, 'RF']]; },
+  tBase: (n, v) => .55 + n * 27.4 / (v * (n > 2 ? 1.05 : 1)) + (n > 1 ? .3 * (n - 1) : 0),
+  jugada(tr, nv, velC, bases, outs) {
+    const ps = this.puestos(), vf = 5.4 + nv * .12, vo = 6.9 + nv * .15, r = { tipo: '', n: 0, movs: [], carreras: 0, outs: 0, tiros: [], tr };
+    const mueve = (de, a) => { r.movs.push([de, a]); if (a >= 4) r.carreras++; };
+    if (tr.foul) { r.tipo = 'foul'; return r; }
+    if (tr.hr) { r.tipo = 'hr'; r.n = 4; for (let b = 3; b > 0; b--) if (bases[b]) mueve(b, 4); mueve(0, 4); return r; }
+    let best = null; const lim = tr.regla ? tr.cruce : tr.pts.length;
+    const mira = i => { const p = tr.pts[Math.min(i, tr.pts.length - 1)], t = i * DT; if (p.y > 2.5) return; ps.forEach((f, j) => { if (best) return; const d = Math.hypot(p.x - f[0], p.z - f[1]), reac = j ? .38 : .62; if (reac + Math.max(0, d - 1.1) / (j > 4 ? vo : vf) <= t) best = { j, t, p, aire: tr.bote < 0 || i < tr.bote }; }); };
+    for (let i = 4; i < lim && !best; i += 2) mira(i); if (!tr.regla) for (let i = lim; i < lim + 900 && !best; i += 4) mira(i);
+    if (!best) { r.tipo = 'hit'; r.n = 2; r.regla = true; for (let b = 3; b > 0; b--) if (bases[b]) mueve(b, Math.min(4, b + 2)); mueve(0, 2); return r; }
+    r.f = best.j; r.t = best.t; r.p = best.p.clone(); r.aire = best.aire; const inf = best.j < 5, dTiro = b => Math.hypot(best.p.x - BASES[b].x, best.p.z - BASES[b].z); r.pase = inf ? .85 : 1.3 + (tr.muro > 0 && !best.aire ? rnd(.2, 2.3) : 0);
+    if (best.aire) { r.tipo = 'elevado'; r.linea = best.t < 1.5; r.outs = 1; if (bases[3] && outs < 2 && !inf && Math.hypot(best.p.x, best.p.z) > 68 && Math.random() < .85) { mueve(3, 4); r.sac = true; r.tiros = [4]; } return r; }
+    const llega = b => best.t + r.pase + dTiro(b) / TIRO;
+    let n = 0; while (n < 3 && this.tBase(n + 1, velC) + (n ? .35 : 0) < llega(n + 1)) n++;
+    if (!n && !inf) n = 1;
+    if (!n) { r.tipo = 'rodado'; r.outs = 1; if (bases[1] && outs < 2 && best.j && Math.random() < .42) { r.outs = 2; r.doble = true; r.tiros = [2, 1]; if (outs + 2 < 3) { if (bases[3]) mueve(3, 4); if (bases[2]) mueve(2, 3); } } else { r.tiros = [1]; if (outs < 2) { if (bases[3] && (bases[2] && bases[1] || Math.random() < .55)) mueve(3, 4); else if (bases[3]) r.q3 = 1; if (bases[2] && !r.q3) mueve(2, 3); if (bases[1]) { if (!(r.q3 && bases[2])) mueve(1, 2); } } } return r; }
+    r.tipo = 'hit'; r.n = n; r.tiros = [Math.min(3, n + 1)]; if (bases[3]) mueve(3, 4); if (bases[2]) mueve(2, n > 1 || Math.random() < (outs === 2 ? .85 : .6) ? 4 : 3); const tapa = r.movs.some(m => m[0] === 2 && m[1] === 3);
+    if (bases[1]) mueve(1, n === 1 ? (!tapa && Math.random() < .22 ? 3 : 2) : n === 2 ? (Math.random() < .45 ? 4 : 3) : 4); mueve(0, n); return r;
+  },
+};
+
+/* ---------- Partido: estado guardable, se retoma en tu turno ---------- */
+const P = {
+  nuevo: h => ({ riv: h.riv, casa: h.casa, est: h.est, tarde: h.tarde, fase: h.fase, f: h.f, ent: 1, alta: true, outs: 0, bases: [0, 0, 0, 0], idx: 0, yo: 0, el: 0, lin: [[0], []], hits: [0, 0], linea: vacio(), log: [], fin: false, intro: 0 }),
+  mio: m => m.alta !== m.casa,
+  turno(m) { // avanza hasta que te toque batear ('yo') o termine ('fin')
+    for (let s = 0; s < 900; s++) {
+      if (m.outs >= 3) { m.outs = 0; m.bases = [0, 0, 0, 0]; if (m.alta) { m.alta = false; if (m.ent >= 9 && (m.casa ? m.yo > m.el : m.el > m.yo)) return this.cerrar(m); m.lin[1][m.ent - 1] = 0; } else { if (m.ent >= 9 && m.yo !== m.el) return this.cerrar(m); m.alta = true; m.ent++; m.lin[0][m.ent - 1] = 0; if (m.ent > 9) m.bases[2] = 'Corredor'; } }
+      if (!m.alta && m.ent >= 9 && (m.casa ? m.yo > m.el : m.el > m.yo)) return this.cerrar(m);
+      const mio = this.mio(m); if (mio && m.idx === 2) return 'yo';
+      const quien = mio ? APELL[(m.idx * 2 + G.eq * 3) % 20] : ''; if (mio) m.idx = (m.idx + 1) % 9;
+      const a = (mio ? .02 : m.f * .09 - .03), x = Math.random(); let n = 0, t = '';
+      if (x < .085) { this.boleto(m, quien || 'x'); t = 'base por bolas'; } else if (x < .24 + a) { n = 1; t = 'sencillo'; } else if (x < .285 + a) { n = 2; t = 'doble'; } else if (x < .29 + a) { n = 3; t = 'triple'; } else if (x < .315 + a) { n = 4; t = 'jonrón'; } else { m.outs++; t = ['ponchado', 'rodado y out', 'elevado y out'][rnd(3) | 0]; }
+      if (n) { m.hits[m.alta ? 0 : 1]++; let c = 0; const nb = [0, 0, 0, 0]; for (let b = 3; b > 0; b--) if (m.bases[b]) { const d = b + n + (n === 1 && b === 2 && Math.random() < .55 ? 1 : 0); if (d > 3) c++; else nb[d] = m.bases[b]; } if (n > 3) c++; else nb[n] = quien || 'x'; m.bases = nb; this.anota(m, c); if (c) t += c > 1 ? `, ${c} carreras` : ', 1 carrera'; }
+      if (mio) m.log.push(`${quien}: ${t}`); if (m.log.length > 4) m.log.shift();
+    } return this.cerrar(m);
+  },
+  anota(m, c) { if (!c) return; if (this.mio(m)) m.yo += c; else m.el += c; const l = m.lin[m.alta ? 0 : 1]; l[m.ent - 1] = (l[m.ent - 1] || 0) + c; },
+  boleto(m, q) { if (m.bases[1]) { if (m.bases[2]) { if (m.bases[3]) this.anota(m, 1); m.bases[3] = m.bases[2]; } m.bases[2] = m.bases[1]; } m.bases[1] = q; },
+  cerrar(m) { m.fin = true; return 'fin'; },
+  aplica(m, j) { const nb = m.bases.slice(); const mv = [...j.movs].sort((a, b) => b[0] - a[0]); for (const [d] of mv) if (d) nb[d] = 0; if (j.doble) nb[1] = 0; for (const [d, a] of mv) if (a < 4) nb[a] = d ? m.bases[d] : G.yo.nombre; m.bases = nb; m.outs += j.outs; if (m.outs < 3 || j.tipo !== 'rodado') this.anota(m, j.carreras); },
+};
+
+/* ---------- Torneo: serie regular, Round Robin, Serie Final y Serie del Caribe ---------- */
+let G = null;
+const REG = 10, RRJ = 6;
+const CAL = (() => { const R = []; let r = [1, 2, 3, 4, 5]; for (let v = 0; v < 5; v++) { const o = [0, ...r]; R.push([0, 1, 2].map(i => (v + i) % 2 ? [o[i], o[5 - i]] : [o[5 - i], o[i]])); r = [r[4], ...r.slice(0, 4)]; } return R.concat(R.map(j => j.map(([a, b]) => [b, a]))); })();
+const RR4 = [[[0, 3], [1, 2]], [[2, 0], [3, 1]], [[0, 1], [2, 3]], [[3, 0], [2, 1]], [[0, 2], [1, 3]], [[1, 0], [3, 2]]]; // [visita, casa]
+const T = {
+  nueva: (eq, nv, extra = {}) => ({ fase: 'reg', j: 0, tabla: EQ.map((_, i) => ({ g: 0, p: 0, f: i === eq ? 0 : clamp(rnd(-.55, .55) + nv * .07, -.6, .85) })), rr: null, serie: null, stats: vacio(), ...extra }),
+  orden(t = G.tabla, ids) { return t.map((x, i) => ({ ...x, i: ids ? ids[i] : i })).sort((a, b) => b.g - a.g || (a.i === G.eq ? -1 : b.i === G.eq ? 1 : b.f - a.f)); },
+  par() { if (G.fase === 'reg') return CAL[(G.j + G.temp - 1) % REG].find(p => p.includes(G.eq)); return RR4[G.j].map(p => p.map(k => G.rr.eqs[k])).find(p => p.includes(G.eq)); },
+  hoy() { // el juego que toca
+    const f = G.fase; if (f === 'reg' || f === 'rr') { const [v, c] = this.par(), casa = c === G.eq, riv = casa ? v : c; return { fase: f, riv, casa, est: EQ[c].est, tarde: f === 'reg' && G.j % 5 === 4, f: G.tabla[riv].f + (f === 'rr' ? .12 : 0), tit: f === 'reg' ? `Juego ${G.j + 1} de ${REG}` : `Round Robin, juego ${G.j + 1} de ${RRJ}` }; }
+    if (f === 'final') { const s = G.serie, n = s.g + s.p, casa = n % 2 === 0 ? s.casa : !s.casa; return { fase: f, riv: s.riv, casa, est: EQ[casa ? G.eq : s.riv].est, tarde: false, f: Math.max(.2, G.tabla[s.riv].f + .2), tit: `Serie Final, juego ${n + 1}` }; }
+    const s = G.serie; return { fase: 'caribe', riv: s.riv, casa: s.g % 2 === 0, est: 'quisqueya', tarde: false, f: .45 + s.g * .15, tit: s.g ? 'Final de la Serie del Caribe' : 'Semifinal de la Serie del Caribe' };
+  },
+  otros(pares, t, ids) { for (const [a, b] of pares) { const A = ids ? ids.indexOf(a) : a, B = ids ? ids.indexOf(b) : b; if (a === G.eq || b === G.eq) continue; const w = Math.random() < .5 + (G.tabla[a].f - G.tabla[b].f) * .35; t[w ? A : B].g++; t[w ? B : A].p++; } },
+  // Anota el resultado y dice qué pasó en el torneo
+  cierra(m, gano) {
+    if (m.fase === 'reg') { G.tabla[G.eq][gano ? 'g' : 'p']++; G.tabla[m.riv][gano ? 'p' : 'g']++; this.otros(CAL[(G.j + G.temp - 1) % REG], G.tabla); G.j++; if (G.j < REG) return null; const o = this.orden(), pos = o.findIndex(x => x.i === G.eq); if (pos > 3) return this.fin({ fuera: 'reg', pos: pos + 1 }); G.fase = 'rr'; G.j = 0; G.rr = { eqs: o.slice(0, 4).map(x => x.i), t: [0, 1, 2, 3].map(() => ({ g: 0, p: 0, f: 0 })) }; return { paso: 'rr', pos: pos + 1 }; }
+    if (m.fase === 'rr') { const { eqs, t } = G.rr, y = eqs.indexOf(G.eq), r = eqs.indexOf(m.riv); t[y][gano ? 'g' : 'p']++; t[r][gano ? 'p' : 'g']++; this.otros(RR4[G.j].map(p => p.map(k => eqs[k])), t, eqs); G.j++; if (G.j < RRJ) return null; const o = this.orden(t, eqs), pos = o.findIndex(x => x.i === G.eq); if (pos > 1) return this.fin({ fuera: 'rr', pos: pos + 1 }); G.fase = 'final'; G.serie = { riv: o[pos ? 0 : 1].i, g: 0, p: 0, casa: pos === 0 }; return { paso: 'final' }; }
+    if (m.fase === 'final') { const s = G.serie; s[gano ? 'g' : 'p']++; if (s.g < 2 && s.p < 2) return null; if (s.p > 1) return this.fin({ fuera: 'final' }); G.titulos++; G.fase = 'caribe'; const r = [11, 12, 13].sort(() => Math.random() - .5); G.serie = { riv: r[0], sig: r[1], g: 0, p: 0 }; return { paso: 'campeon' }; }
+    const s = G.serie; if (!gano) return this.fin({ campeon: true, caribe: 'perdio' }); s.g++; if (s.g > 1) { G.caribes = (G.caribes || 0) + 1; return this.fin({ campeon: true, caribe: 'gano' }); } s.riv = s.sig; return { paso: 'caribe2' };
+  },
+  fin(r) { // cierra la temporada
+    const s = G.stats, pr = s.vb ? s.h / s.vb : 0, mvp = pr >= .38 && s.hr >= 6; const sube = G.nv < 4 && (r.fuera !== 'reg' || pr >= .3); const f = { ed: G.yo.edad, eq: G.eq, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera }; G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); G.oferta = [0, 1, 2, 3, 4, 5].filter(i => i !== G.eq).sort(() => Math.random() - .5).slice(0, 2); return { ...r, cierre: f, sube, de };
+  },
+};

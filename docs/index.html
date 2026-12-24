@@ -241,6 +241,17 @@ code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 .badgebox::after{inset:-16px;border:1px solid #3ff0ff33;border-top-color:var(--cy);box-shadow:0 0 30px -12px var(--cy)}
 @media (prefers-reduced-motion:no-preference){.badgebox::before{animation:spin 30s linear infinite}.badgebox::after{animation:spin 6s linear infinite}}
 .badge{width:118px;height:118px;color:var(--gold);filter:drop-shadow(0 0 18px #ff7a3d99)}
+/* game: three windows onto the ballpark */
+.game .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,4vw,64px);align-items:center}
+.game p{color:var(--soft);margin:14px 0 0;max-width:36em}
+.game .btn{margin-top:26px}
+.phones{display:flex;justify-content:center;align-items:center;gap:clamp(8px,1.4vw,18px);perspective:1200px}
+.phones img{width:31%;border-radius:clamp(12px,1.7vw,24px);box-shadow:0 0 0 1px #ffffff2e,0 0 0 5px #0b0822,0 0 0 6px var(--pc,#a27bff77),0 0 70px -18px var(--pc,#a27bff),0 34px 60px -26px #000;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.phones img:nth-child(1){--pc:#3ff0ff88;transform:rotateY(16deg) scale(.93)}
+.phones img:nth-child(2){--pc:#ff8c3eaa}
+.phones img:nth-child(3){--pc:#ff5a9288;transform:rotateY(-16deg) scale(.93)}
+.phones:hover img:nth-child(1),.phones:hover img:nth-child(3){transform:rotateY(0) scale(.96)}
+.phones:focus-visible{outline:3px solid var(--cy);outline-offset:8px;border-radius:18px}
 /* footer: an eclipse closes the page */
 footer{overflow:hidden}
 .eclipse{position:relative;width:clamp(220px,30vw,380px);aspect-ratio:1;margin:0 auto clamp(28px,4vw,48px);border-radius:50%;background:#020107;box-shadow:0 0 0 2px #fff6,0 0 18px 4px #ffe6adcc,0 0 60px 18px #ff8c3e77,0 0 140px 50px #ff4f9b33,0 0 260px 90px #a27bff22,inset 0 0 40px -6px #ffd77e66}
@@ -318,9 +329,10 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
 @media (max-width:999px){.hud{display:none}}
 .card.warpin{animation:warpin .8s cubic-bezier(.16,.8,.2,1) both;animation-delay:calc(var(--d,0s)*2)}
 @keyframes warpin{from{opacity:0;transform:perspective(900px) translateZ(-520px) rotateX(16deg);filter:blur(8px) brightness(2)}}
-@media (max-width:900px){.hero{min-height:0}.hero>.wrap,.brand .wrap{grid-template-columns:minmax(0,1fr)}.system{max-width:620px;margin-top:8px}.scroll-cue{display:none}}
+@media (max-width:900px){.hero{min-height:0}.hero>.wrap,.brand .wrap,.game .wrap{grid-template-columns:minmax(0,1fr)}.system{max-width:620px;margin-top:8px}.scroll-cue{display:none}}
 @media (max-width:720px){.packs,.cols,.dlg{grid-template-columns:minmax(0,1fr)}.dlg .pic img{max-height:46vh}#q{width:100%}}
-@media (max-width:600px){.top nav{margin-left:0;width:100%}.top nav a{padding:8px 10px}.facts{grid-template-columns:minmax(0,1fr)}.sat figcaption{font-size:11px}.sector::after{width:28px}.hero{padding-bottom:110px}}
+@media (max-width:820px){.top nav{gap:0}.top nav a{padding:10px 6px}}
+@media (max-width:600px){.top nav{margin-left:0;width:100%;flex-wrap:nowrap;justify-content:space-between}.top nav a{padding:8px clamp(4px,1.5vw,10px);font-size:clamp(13px,3.75vw,15px);white-space:nowrap}.facts{grid-template-columns:minmax(0,1fr)}.sat figcaption{font-size:11px}.sector::after{width:28px}.hero{padding-bottom:110px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .rv{opacity:1;translate:none;filter:none;scale:1;transition:none}#nebula{transition:none}}
 </style>
 </head>
@@ -341,6 +353,7 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
       <a href="#plugins">Plugins</a>
       <a href="#descargas">Descargas</a>
       <a href="#instalar">Instalar</a>
+      <a href="#juego">Juego</a>
       <a href="#marca">La marca</a>
     </nav>
     <button class="snd" id="snd" type="button" aria-pressed="false" aria-label="Sonido espacial" hidden><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="lbl">Sonido</span></button>
@@ -448,11 +461,28 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
   </div>
 </section>
 
+<section class="band dark game" id="juego">
+  <div class="wrap">
+    <div class="rv">
+      <span class="sector" aria-hidden="true">Sector 04</span>
+      <h2>Batazo</h2>
+      <p>Un juego de béisbol en 3D, gratis y sin anuncios, en la pelota invernal dominicana. Creas tu pelotero, escoges uno de los seis equipos y juegas hasta la Serie del Caribe, en el celular o en la computadora.</p>
+      <a class="btn red" href="batazo/">Jugar ahora</a>
+      <p class="small">Juego de fanático, sin relación oficial con la LIDOM ni con sus equipos.</p>
+    </div>
+    <a class="phones rv" href="batazo/" aria-label="Jugar Batazo" style="--d:.12s">
+      <img src="img/batazo-1.jpg" alt="Turno al bate de noche en Santiago, con el Monumento al fondo" width="520" height="1125" loading="lazy">
+      <img src="img/batazo-2.jpg" alt="Pelotero de Dominicana dándole la vuelta al cuadro después de un jonrón" width="520" height="1125" loading="lazy">
+      <img src="img/batazo-3.jpg" alt="Derbi de jonrones en el play del barrio" width="520" height="1125" loading="lazy">
+    </a>
+  </div>
+</section>
+
 <section class="band brand" id="marca">
   <div class="wrap">
     <div class="rv">
       <div class="badgebox"><svg class="badge" aria-hidden="true"><use href="#hm"/></svg></div>
-      <span class="sector" aria-hidden="true">Sector 04</span>
+      <span class="sector" aria-hidden="true">Sector 05</span>
       <h2>Sobre AnalogHM</h2>
       <p>AnalogHM es la marca de fabricante de Dj Pava Hm Music. Cada plugin tiene nombre, panel y motor de sonido propios, pensados para que suenen y se manejen como equipo de estudio real.</p>
     </div>
