@@ -1,11 +1,11 @@
 // Equipos, calendario, física del batazo y reglas del partido. Aquí no se dibuja nada.
 const EQ = [
-  { id: 'licey', n: 'Tigres del Licey', ap: 'Tigres', art: 'los', de: 'del Licey', co: 'Licey', ab: 'LIC', c: '#1746b3', c2: '#ffffff', ini: 'SD', est: 'quisqueya' },
-  { id: 'escogido', n: 'Leones del Escogido', ap: 'Leones', art: 'los', de: 'del Escogido', co: 'Escogido', ab: 'ESC', c: '#c4141d', c2: '#ffffff', ini: 'SD', est: 'quisqueya' },
-  { id: 'aguilas', n: 'Águilas Cibaeñas', ap: 'Águilas', art: 'las', de: 'Cibaeñas', co: 'Águilas', ab: 'AGU', c: '#f3bd12', c2: '#111111', ini: 'STI', est: 'cibao', osc: 1 },
-  { id: 'estrellas', n: 'Estrellas Orientales', ap: 'Estrellas', art: 'las', de: 'Orientales', co: 'Estrellas', ab: 'EST', c: '#0f7a3d', c2: '#ffffff', ini: 'SPM', est: 'tetelo' },
-  { id: 'toros', n: 'Toros del Este', ap: 'Toros', art: 'los', de: 'del Este', co: 'Toros', ab: 'TOR', c: '#e8651a', c2: '#ffffff', ini: 'LR', est: 'micheli' },
-  { id: 'gigantes', n: 'Gigantes del Cibao', ap: 'Gigantes', art: 'los', de: 'del Cibao', co: 'Gigantes', ab: 'GIG', c: '#7a2531', c2: '#ffffff', ini: 'SFM', est: 'javier' },
+  { id: 'licey', n: 'Tigres del Licey', ap: 'Tigres', art: 'los', de: 'del Licey', co: 'Licey', ab: 'LIC', c: '#1746b3', c2: '#ffffff', ini: 'L', est: 'quisqueya' },
+  { id: 'escogido', n: 'Leones del Escogido', ap: 'Leones', art: 'los', de: 'del Escogido', co: 'Escogido', ab: 'ESC', c: '#c4141d', c2: '#ffffff', ini: 'E', est: 'quisqueya' },
+  { id: 'aguilas', n: 'Águilas Cibaeñas', ap: 'Águilas', art: 'las', de: 'Cibaeñas', co: 'Águilas', ab: 'AGU', c: '#f3bd12', c2: '#111111', ini: 'A', est: 'cibao', osc: 1 },
+  { id: 'estrellas', n: 'Estrellas Orientales', ap: 'Estrellas', art: 'las', de: 'Orientales', co: 'Estrellas', ab: 'EST', c: '#0f7a3d', c2: '#ffffff', ini: 'E', est: 'tetelo' },
+  { id: 'toros', n: 'Toros del Este', ap: 'Toros', art: 'los', de: 'del Este', co: 'Toros', ab: 'TOR', c: '#e8651a', c2: '#ffffff', ini: 'T', est: 'micheli' },
+  { id: 'gigantes', n: 'Gigantes del Cibao', ap: 'Gigantes', art: 'los', de: 'del Cibao', co: 'Gigantes', ab: 'GIG', c: '#7a2531', c2: '#ffffff', ini: 'G', est: 'javier' },
 ];
 const PAIS = [
   { id: 'rd', n: 'República Dominicana', ap: 'Dominicana', de: 'Selección campeona', co: 'Dominicana', ab: 'DOM', c: '#0b2f82', c2: '#cf1226', ini: 'RD', est: 'quisqueya' },
@@ -21,10 +21,14 @@ const NV = [
   { n: 'Titular', T: 1.05, mph: 92, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker'] },
   { n: 'Estrella', T: .96, mph: 94, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker'] },
   { n: 'Leyenda', T: .88, mph: 96, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker'] },
+  { n: 'Inmortal', T: .80, mph: 98, tipos: ['Recta', 'Cambio', 'Curva', 'Slider', 'Sinker', 'Splitter'], aprieta: 1, tapa: .26 }, // para quien ya lo tiene todo: menos margen y esconden mejor la bola
 ];
 const APELL = ['Rosario', 'Peralta', 'De los Santos', 'Encarnación', 'Mejía', 'Tavárez', 'Polanco', 'Familia', 'Castillo', 'Ureña', 'Paulino', 'Liriano', 'Brito', 'Ogando', 'Severino', 'Arias', 'Mateo', 'Abreu', 'Guzmán', 'Báez'];
-const PIELES = ['#c98f66', '#a06a45', '#7a4b30', '#5b3522', '#3a2118'], TONO = [.95, .62, .36, .16, 0], BATES = ['#b98245', '#231914', '#7a1d1d', '#1c4d6b', '#d8b06a'];
+const PIELES = ['#c98f66', '#a06a45', '#7a4b30', '#5b3522', '#3a2118'], BATES = ['#b98245', '#231914', '#7a1d1d', '#1c4d6b', '#d8b06a'];
 const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo' }, DESC = { pod: 'Batazos más lejos', con: 'Más margen al batear', vel: 'Corres más rápido', ojo: 'Lees mejor los lanzamientos' };
+// Especialidades: lo que se compra con puntos cuando ya entrenaste lo básico
+const ESPEC = [{ k: 'frio', n: 'Sangre fría', d: 'Más margen con corredor en segunda o tercera', p: 45 }, { k: 'pared', n: 'Contra la pared', d: 'Más margen cuando tienes dos strikes', p: 60 }, { k: 'lector', n: 'Lector de lanzadores', d: 'Sabes qué viene desde que suelta la bola', p: 80 }, { k: 'cierre', n: 'Dueño del cierre', d: 'Tus batazos salen más duros desde la séptima', p: 100 }];
+const atributos = (m, str) => { const a = { ...G.yo.at }, e = G.yo.esp || {}; if (e.frio && (m.bases[2] || m.bases[3])) a.con += 24; if (e.pared && str > 1) a.con += 24; if (e.cierre && m.ent > 6) a.pod += 24; return a; };
 const vacio = () => ({ jj: 0, vb: 0, h: 0, d2: 0, d3: 0, hr: 0, ci: 0, bb: 0, k: 0 });
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .82;
 const avg = s => s.vb ? (s.h / s.vb).toFixed(3).replace(/^0/, '') : '.000', nivelAt = a => Math.round((a.pod + a.con + a.vel + a.ojo) / 4), costo = v => v >= 99 ? 0 : v < 50 ? 1 : v < 70 ? 2 : 3;
@@ -34,8 +38,8 @@ const borde = (x, y) => 1.2 - .6 * smooth((Math.max(Math.abs(x) / .27, Math.abs(
 /* ---------- Física del batazo ---------- */
 const G0 = 9.81, ROCE = .0046, DT = 1 / 60, TIRO = 32;
 const F = {
-  ventana: (at, nv, poder) => (.092 + at.con * .00034 - nv * .006) * (poder ? .68 : 1),
-  radio: (at, nv, poder) => (.168 + at.con * .00072 - nv * .008) * (poder ? .76 : 1),
+  ventana: (at, nv, poder) => (.092 + at.con * .00034 - nv * .006 - (NV[nv].aprieta ? .010 : 0)) * (poder ? .68 : 1),
+  radio: (at, nv, poder) => (.168 + at.con * .00072 - nv * .008 - (NV[nv].aprieta ? .018 : 0)) * (poder ? .76 : 1),
   // dx, dy: distancia del toque a la bola. terr: segundos, negativo = temprano
   contacto(dx, dy, terr, at, nv, poder, bor = 1) {
     const W = this.ventana(at, nv, poder) * bor, Rr = this.radio(at, nv, poder) * bor, d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
@@ -95,7 +99,7 @@ const P = {
       const mio = this.mio(m); if (mio && m.idx === 2) return 'yo';
       const quien = mio ? APELL[(m.idx * 2 + G.eq * 3) % 20] : ''; if (mio) m.idx = (m.idx + 1) % 9;
       const a = (mio ? .02 : m.f * .09 - .03), x = Math.random(); let n = 0, t = '';
-      if (x < .085) { this.boleto(m, quien || 'x'); t = 'base por bolas'; } else if (x < .24 + a) { n = 1; t = 'sencillo'; } else if (x < .285 + a) { n = 2; t = 'doble'; } else if (x < .29 + a) { n = 3; t = 'triple'; } else if (x < .315 + a) { n = 4; t = 'jonrón'; } else { m.outs++; t = ['ponchado', 'rodado y out', 'elevado y out'][rnd(3) | 0]; }
+      if (x < .085) { this.boleto(m, quien || 'x'); t = 'base por bolas'; } else if (x < .24 + a) { n = 1; t = 'sencillo'; } else if (x < .285 + a) { n = 2; t = 'doble'; } else if (x < .29 + a) { n = 3; t = 'triple'; } else if (x < .315 + a) { n = 4; t = 'jonrón'; } else { m.outs++; t = ['ponchado', 'rodado y out', 'elevado y out'][rnd(3) | 0]; if (mio && t === 'ponchado') m.lanz = { k: (m.lanz?.k || 0) + 1 }; }
       if (n) { m.hits[m.alta ? 0 : 1]++; let c = 0; const nb = [0, 0, 0, 0]; for (let b = 3; b > 0; b--) if (m.bases[b]) { const d = b + n + (n === 1 && b === 2 && Math.random() < .55 ? 1 : 0); if (d > 3) c++; else nb[d] = m.bases[b]; } if (n > 3) c++; else nb[n] = quien || 'x'; m.bases = nb; this.anota(m, c); if (c) t += c > 1 ? `, ${c} carreras` : ', 1 carrera'; }
       if (mio) m.log.push(`${quien}: ${t}`); if (m.log.length > 4) m.log.shift();
     } return this.cerrar(m);
@@ -129,6 +133,6 @@ const T = {
     const s = G.serie; if (!gano) return this.fin({ campeon: true, caribe: 'perdio' }); s.g++; if (s.g > 1) { G.caribes = (G.caribes || 0) + 1; return this.fin({ campeon: true, caribe: 'gano' }); } s.riv = s.sig; return { paso: 'caribe2' };
   },
   fin(r) { // cierra la temporada
-    const s = G.stats, pr = s.vb ? s.h / s.vb : 0, mvp = pr >= .38 && s.hr >= 6; const sube = G.nv < 4 && (r.fuera !== 'reg' || pr >= .3); const f = { ed: G.yo.edad, eq: G.eq, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera }; G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); G.oferta = [0, 1, 2, 3, 4, 5].filter(i => i !== G.eq).sort(() => Math.random() - .5).slice(0, 2); return { ...r, cierre: f, sube, de };
+    const s = G.stats, pr = s.vb ? s.h / s.vb : 0, mvp = pr >= .38 && s.hr >= 6; const sube = G.nv < NV.length - 1 && (r.fuera !== 'reg' || pr >= .3); const f = { ed: G.yo.edad, eq: G.eq, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera }; G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); Banco.cierre(); return { ...r, cierre: f, sube, de };
   },
 };

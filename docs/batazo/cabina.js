@@ -1,0 +1,49 @@
+// La cabina: qué dicen el narrador y el comentarista en cada momento del juego.
+const Cab = {};
+{
+  const az = p => Math.random() < p, ID = { ve: 'ven', pr: 'pr', mx: 'mex' }, eqv = e => ID[e.id] || e.id;
+  let toco7 = null; const alante = c => c === 'alante' && az(.75) ? 'alante_' + eqv(AL ? AL.e : colorMio()) : c; // quién se fue arriba, con nombre
+
+  /* ---------- Antes del turno ---------- */
+  Cab.abre = (m, v, c) => { // presentación: saludo, estadio, quiénes juegan y qué piensa el comentarista
+    const f = m.fase; Son.habla([m.tarde ? 'tarde' : 'noche', 'en_' + m.est, 'vis_' + eqv(v), 'loc_' + eqv(c), ...(f === 'final' ? ['final', 'c_final'] : f === 'caribe' ? ['caribe'] : ['c_previa'])], { dura: 7 }); toco7 = null;
+  };
+  Cab.turno = m => { // mientras se ve la pizarra y tu pelotero se acomoda
+    const l = m.linea, d = m.yo - m.el, b = [1, 2, 3].filter(i => m.bases[i]).join(''), v = l.vb + l.bb, F = [], pa = !v || az(.4); if (pa) Son.parlante(+G.yo.num || 0);
+    if (b === '123') F.push('llenas', 'c_llenas'); else {
+      if (m.ent === 7 && toco7 !== m) { toco7 = m; F.push('septimo'); } else if (m.ent >= 9 && Math.abs(d) < 3) F.push('noveno'); else if (!v) F.push('bate_' + eqv(colorMio()), ...(b ? [] : ['primero'])); else if (m.ult === 'hr') F.push('l_hr'); else if (l.h > 1) F.push('l_2'); else if (m.ult === 'k' && az(.7)) F.push('l_k'); else if (m.ult === 'bb' && az(.6)) F.push('l_bb'); else if (l.h) F.push(az(.6) ? 'l_1' : 'turno'); else F.push(l.vb > 1 && az(.6) ? 'l_0' : 'turno');
+      if (b && az(.85)) F.push('sit_' + b); else if (m.ent > 2 && az(.7)) F.push(d ? d > 0 ? d === 1 ? 'dif_g1' : d > 2 ? 'dif_g3' : 'turno' : d === -1 ? 'dif_a1' : d === -2 ? 'dif_a2' : 'dif_a3' : 'dif_0'); if (az(.55)) F.push('c_turno');
+    }
+    Son.habla([...new Set(F)], { corta: false, dura: 5, espera: pa ? 2.3 : 0 });
+  };
+  Cab.lanzador = () => Son.cola('c_lanz', { dura: 2.5 });
+  Cab.lanza = () => { if (az(.16)) Son.cola('sena', { dura: .4 }); };
+
+  /* ---------- Lanzamientos: res es 'bola', 'cantado', 'abanico' o 'foul' ---------- */
+  Cab.lance = (res, bol, str, previo = str) => {
+    Son.habla(res === 'bola' ? 'bola' : res === 'foul' ? (previo > 1 && az(.6) ? 'foulvivo' : 'foul') : res === 'abanico' ? 'fallo' : 'strike');
+    if (bol === 3 && str === 2) { if (res !== 'foul' && az(.85)) Son.cola('cuenta_32', { dura: 2 }); } else if (bol === 3 && !str) { if (az(.8)) Son.cola('cuenta_30', { dura: 2 }); } else if (str === 2 && res !== 'foul' && res !== 'bola' && az(.5)) Son.cola('cuenta_2s', { dura: 2 }); else if (res === 'abanico' && az(.3)) Son.cola('c_fallo', { dura: 2 }); else if (res === 'foul' && az(.22)) Son.cola('c_foul', { dura: 2 });
+  };
+  Cab.ponche = (ev = 'ponche') => { Son.habla(ev); if (ev === 'ponche' && az(.7)) Son.cola('c_ponche', { dura: 4 }); };
+  Cab.boleto = entra => { Son.habla(entra ? 'boletoc' : 'boleto'); if (az(.5)) Son.cola('c_boleto', { dura: 3 }); };
+
+  /* ---------- Batazos ---------- */
+  // El batazo largo se va contando mientras la bola vuela; el final se dice justo cuando cruza o cae
+  Cab.larga = (seg, ses) => luego(260, ses, () => { const f = [Son.elige('largo')]; if (!f[0]) return; let t = .3 + f[0].d; for (const s of ['seva1', 'seva2', 'seva3']) { const e = Son.elige(s); if (!e || t + e.d * .72 > seg) break; f.push(e); t += e.d + .1; } Son.habla(f, { pausa: .08, dura: 3 }); });
+  Cab.jonron = (car, cambio) => { const F = [car > 3 ? 'hrlleno' : 'hr']; if (cambio) F.push(alante(cambio)); else if (car === 1) { if (az(.4)) F.push('hrsolo'); } else if (car < 4) F.push('entra' + car); Son.habla(F, { dura: 6 }); };
+  Cab.otravez = hr => Son.cola(hr ? ['c_rep', 'c_hr'] : 'c_rep', { dura: 4 });
+  Cab.fiesta = () => { if (Son.fila.length < 1) Son.cola('c_hr', { dura: 2 }); };
+  Cab.publico = () => { if (az(.7)) Son.cola('c_publico', { dura: 1.5 }); };
+  Cab.hit = (j, cambio) => {
+    const p = j.tr.pts[Math.min(j.tr.pts.length - 1, Math.max(8, j.tr.bote > 0 ? j.tr.bote : 40))], a = Math.atan2(p.x, -p.z); Son.habla([j.n === 1 ? (az(.62) ? a < -.24 ? 'hit_l' : a > .24 ? 'hit_r' : 'hit_c' : 'hit') : j.n === 2 ? 'doble' : 'triple', ...(j.carreras ? [alante(cambio) || 'entra' + Math.min(3, j.carreras)] : [])], { dura: 5 });
+    if (az(j.n > 1 ? .7 : .55)) Son.cola(j.n > 1 ? 'c_doble' : 'c_hit', { dura: 3 });
+  };
+  Cab.out = (j, tr) => {
+    const hondo = j.tipo === 'elevado' && tr.dist > 88 && !j.linea; Son.habla(j.tipo === 'rodado' ? j.doble ? 'matanza' : 'rodado' : j.sac ? 'sac' : hondo ? 'hondofin' : j.linea ? 'lineaout' : 'out'); if (az(hondo ? .8 : .5)) Son.cola(j.doble ? 'c_matanza' : j.tipo === 'rodado' ? 'c_rodado' : hondo ? 'c_hondo' : 'c_out', { dura: 3 });
+  };
+  // Si la carrera empata o da la ventaja se dice eso, que es lo que importa. a y b: el marcador de antes
+  Cab.cambio = (a, b, car) => !car || a > b || a + car < b ? '' : a + car === b ? 'empata' : 'alante';
+
+  /* ---------- Final ---------- */
+  Cab.final = (gano, camp, dejado, me, riv) => Son.habla(camp ? ['campeones', 'c_campeon'] : gano ? [dejado ? 'dejado' : az(.65) ? 'gana_' + eqv(me) : 'ganamos', 'c_gano'] : [az(.65) ? 'lleva_' + eqv(riv) : 'perdimos', 'c_perdio'], { dura: 6 });
+}

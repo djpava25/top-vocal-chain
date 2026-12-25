@@ -1,0 +1,58 @@
+BATAZO: LICENCIAS DE TERCEROS
+
+Batazo es un juego de fanatico, gratis, de Dj Pava Hm Music. No tiene relacion oficial con la LIDOM, sus equipos ni sus estadios.
+
+------------------------------------------------------------
+Microsoft Rocketbox (cuerpos, caras, ropa y publico, modificados)
+https://github.com/microsoft/Microsoft-Rocketbox
+
+MIT License
+Copyright (c) Microsoft Corporation.
+
+------------------------------------------------------------
+three.js (motor 3D)
+https://threejs.org
+
+MIT License
+Copyright (c) 2010-2023 three.js authors
+
+------------------------------------------------------------
+noble-secp256k1 (cifrado del juego en linea)
+https://github.com/paulmillr/noble-secp256k1
+
+MIT License
+Copyright (c) 2019 Paul Miller (https://paulmillr.com)
+
+------------------------------------------------------------
+Texto de la licencia MIT, que aplica a los tres de arriba:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------
+Letras: Saira Condensed, Molle y Graduate, bajo la SIL Open Font License 1.1
+https://openfontlicense.org
+
+------------------------------------------------------------
+Movimientos: a partir de capturas de mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+
+------------------------------------------------------------
+Voces: sinteticas, generadas por computadora con Supertonic 3 (Supertone Inc.,
+modelo bajo la licencia BigScience Open RAIL-M) y sherpa-onnx (Apache 2.0).
+No son la voz de ninguna persona real ni imitan a ningun narrador.
