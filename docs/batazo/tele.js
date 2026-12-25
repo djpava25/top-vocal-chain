@@ -33,6 +33,33 @@ const Tele = {};
     await toma(1.5, ses, (t, u) => { pone(V(.7, 1.60, -14.9), V(.6, 1.62, -15.3), V(0, 1.42, -18.2), V(0, 1.44, -18.2), 25, u); Est.foco(V(0, 1, -18.3), 2.6); }); if (ses !== sesion) return;
     yo.mira = null; yo.anim('parado', { ciclo: true, mezcla: 0 }); yo.g.rotation.y = 2.5 * k; yo.gestoFijo = [0, 0]; await toma(1.5, ses, (t, u) => { pone(V(.55 * k, 1.58, -2.5), V(.35 * k, 1.60, -2.2), V(-.95 * k, 1.50, .6), V(-.95 * k, 1.52, .6), 24, u); Est.foco(V(-.95 * k, .9, .6), 2.4); }); yo.gestoFijo = null;
   };
+  // Tu pitcher: de frente mientras lees cómo va la entrada, al abrir el juego, cuando poncha, cuando sale el mánager y cuando se va
+  const cara = V(0, 1.86, -18.4), pecho = V(0, 1.55, -18.4);
+  Tele.loma = ses => {
+    paso = () => {}; if (!Ajustes.tele) return; const t0 = reloj, v = alto(); Fx.zona.visible = false; $('#hud').hidden = true; pit.g.rotation.y = 0; pit.anim('set', { ciclo: true, mezcla: 0 }); Cam.vista = v ? .235 : 0; Cam.vx = v ? 0 : Math.min(.27, 227 / Mo.w);
+    paso = () => { if (ses !== sesion) return; const u = Math.sin((reloj - t0) * .22) * .5 + .5; pone(V(.62, 1.70, -15.2), V(-.42, 1.74, -15.0), cara, cara, v ? 25 : 28, u); Est.foco(V(0, 1, -18.4), 2.4); };
+  };
+  Tele.abridor = async (ses, e, sub, datos, seg = 2.6) => {
+    if (!Ajustes.tele) return; Fx.zona.visible = false; $('#hud').hidden = true; $('#lanza').hidden = true; Cam.vista = 0; Cam.vx = 0; pit.g.rotation.y = 0; pit.anim('set', { ciclo: true, mezcla: 0 }); Tele.rotulo(e, G.yo.num, G.yo.nombre, sub, datos);
+    await toma(seg, ses, (t, u) => { pone(V(1.0, 1.60, -14.3), V(.62, 1.66, -14.9), pecho, V(0, 1.66, -18.4), 24, u); Est.foco(V(0, 1, -18.4), 2.4); }); Tele.rotulo();
+  };
+  Tele.poncho = async (ses, n, largo) => { // largo: también se ve al que se va para la banca
+    if (!Ajustes.tele) return espera(1500); await espera(560); if (ses !== sesion) return; $('#hud').hidden = true; Fx.zona.visible = false; Cam.vista = 0; Cam.vx = 0; pit.g.rotation.y = .35; pit.anim('celebra', { ciclo: true, t: .3, mezcla: 0 });
+    await toma(1.5, ses, (t, u) => { pone(V(.8, 1.66, -14.7), V(.62, 1.70, -15.2), V(0, 1.58, -18.3), V(0, 1.62, -18.3), 26, u); Est.foco(V(0, 1, -18.3), 2.6); }); if (ses !== sesion || !largo) return; const k = lado();
+    yo.mira = null; yo.anim('parado', { ciclo: true, mezcla: 0 }); yo.g.rotation.y = 2.5 * k; yo.gestoFijo = [0, 0]; await toma(1.3, ses, (t, u) => { pone(V(.55 * k, 1.58, -2.5), V(.35 * k, 1.60, -2.2), V(-.95 * k, 1.50, .6), V(-.95 * k, 1.52, .6), 24, u); Est.foco(V(-.95 * k, .9, .6), 2.4); }); yo.gestoFijo = null; void n;
+  };
+  Tele.lamento = async ses => { // le dieron el jonrón: tu pitcher se queda mirando para atrás
+    if (!Ajustes.tele) return; limpiaBolas(); $('#hud').hidden = true; Cam.vista = 0; Cam.vx = 0; pit.g.position.copy(pit.casa); pit.g.rotation.y = 2.5; pit.anim('parado', { ciclo: true, t: .6, mezcla: 0 });
+    await toma(1.9, ses, (t, u) => { pit.g.rotation.y = lerp(2.5, .7, smooth((t - .75) / .8)); pone(V(1.9, 1.62, -15.2), V(1.6, 1.66, -15.5), V(0, 1.62, -18.35), V(0, 1.62, -18.35), 25, u); Est.foco(V(0, 1, -18.4), 2.6); }); pit.g.rotation.y = 0;
+  };
+  Tele.visita = ses => { // el mánager en la lomita, de espaldas a la cámara a medias
+    paso = () => {}; const de = colorG(), U = uniforme(de, G.partido?.casa), m = Pel.crear(conTexto({ ...U, tipo: 'npc', cara: 6, barba: 2, num: '44', apellido: '', gordo: .035, sinGuante: 1, chico: 1 })), t0 = reloj, v = alto(); limpiaBolas(); $('#hud').hidden = true; m.g.position.set(.52, .22, -17.55); m.g.rotation.y = Math.atan2(-.52, -.85); m.anim('parado', { ciclo: true, mezcla: 0 }); Mo.S.add(m.g); amigos.push(m); pit.g.rotation.y = .5; pit.anim('parado', { ciclo: true, mezcla: 0 }); Cam.vista = v ? .20 : 0; Cam.vx = v ? 0 : Math.min(.27, 227 / Mo.w);
+    paso = () => { if (ses !== sesion) return; const u = Math.sin((reloj - t0) * .2) * .5 + .5; pone(V(-1.9, 1.72, -14.9), V(-1.5, 1.76, -14.7), V(.22, 1.70, -18.0), V(.22, 1.70, -18.0), v ? 30 : 32, u); Est.foco(V(.2, 1, -18), 2.8); };
+  };
+  Tele.salida = async (ses, e, datos, bien, seg = 3) => {
+    if (!Ajustes.tele) { UI.canto(bien ? 'Gran salida' : 'Sales del juego', ''); return espera(1500); } quitar(amigos); Fx.zona.visible = false; $('#hud').hidden = true; Cam.vista = 0; Cam.vx = 0; const P0 = V(-1.2, 0, -16.6), d = V(-.86, 0, .5); pit.g.position.copy(P0); pit.g.rotation.y = Math.atan2(d.x, d.z); pit.anim('camina', { ciclo: true, mezcla: 0 }); pit.vel = 1.05 / Pel.vel('camina'); Tele.rotulo(e, G.yo.num, G.yo.nombre, bien ? 'Lo despiden de pie' : 'Sale del juego', datos); if (bien) Est.animo = Math.max(Est.animo, 1.5);
+    await toma(seg, ses, (t, u, dt) => { const p = pit.g.position; p.addScaledVector(d, 1.05 * dt); pone(V(p.x - 3.1, 1.5, p.z + 2.9), V(p.x - 3.0, 1.55, p.z + 2.7), V(p.x, 1.38, p.z), V(p.x, 1.42, p.z), 27, u); Est.foco(V(p.x, .9, p.z), 3); }); pit.vel = 1; pit.g.position.copy(pit.casa); Tele.rotulo();
+  };
   Tele.publico = async (ses, seg = 1.7) => {
     if (!Ajustes.tele || Est.nombre === 'barrio' || Est.nombre === 'academia') return; const s = rnd() < .5 ? -1 : 1; Cam.vista = 0; Cam.vx = 0; $('#hud').hidden = true; Est.animo = Math.max(Est.animo, 1.4);
     await toma(seg, ses, (t, u) => { a.lerpVectors(V(-1.5 * s, 2.0, 1), V(-2.4 * s, 2.2, 3), u); b.lerpVectors(V(-13 * s, 4.9, 19), V(-14.5 * s, 5.2, 18), u); Cam.corte(a, b, 25); Tele.nitido(); Est.foco(V(0, 0, 0), 12); });
@@ -56,7 +83,7 @@ const Tele = {};
   // Los buscones detrás del home, con libreta y cronómetro, antes de la prueba
   Tele.buscones = async ses => {
     limpiarCampo(); const R = ['#efece2', '#2c4a7a', '#7a2f28', '#3d5a45', '#c9b48a'], G_ = ['#22314f', '#b9b29d', '#1c1c1e', '#8a2f26', '#2f4d3a'], L = [[-2.1, 5.9, .35], [-.75, 6.3, .1], [.55, 6.0, -.12], [1.9, 6.4, -.3], [3.0, 5.7, -.5]]; L.forEach(([x, z, r], i) => { const m = Pel.crear(conTexto({ tipo: 'npc', cara: [6, 11, 4, 9, 2][i], barba: [2, 0, 3, 1, 0][i], camisa: R[i], pantalon: ['#b9ad92', '#3a3f4a', '#8d8672', '#2b2f38', '#a39a82'][i], ribete: R[i], franja: 0, letra: '#0000', borde: '#0000', gorra: G_[i], visera: G_[i], gLetra: '#0000', gBorde: '#0000', ini: '', num: '', apellido: '', pecho: '', gordo: [.03, 0, .035, .01, .02][i], sinGuante: 1, chico: 1 })); m.g.position.set(x, 0, z); m.g.rotation.y = Math.PI + r; m.anim('parado', { ciclo: true, t: rnd(2), mezcla: 0 }); Mo.S.add(m.g); amigos.push(m); });
-    yo.g.visible = true; yo.g.position.set(-14, 0, -16); Fx.zona.visible = false; $('#hud').hidden = true; Cam.vista = 0; Cam.vx = 0; Son.habla(['p_intro', 'c_prueba'], { dura: 7 }); const e = $('#cintillo'); e.innerHTML = `<div class="lugar"><b>Día de prueba</b><span>Seis organizaciones · un solo chance</span></div><p>60 yardas y diez lanzamientos</p>`; e.hidden = false;
+    yo.g.visible = true; yo.g.position.set(-14, 0, -16); Fx.zona.visible = false; $('#hud').hidden = true; Cam.vista = 0; Cam.vx = 0; Son.habla(['p_intro', 'c_prueba'], { dura: 7 }); const e = $('#cintillo'); e.innerHTML = `<div class="lugar"><b>Día de prueba</b><span>Seis organizaciones · un solo chance</span></div><p>${segun('60 yardas y diez lanzamientos', 'El radar y diez tiros al guante')}</p>`; e.hidden = false;
     await toma(5.4, ses, (t, u) => { pone(V(-1.9 + u * 3.4, 1.55, 1.9), V(-1.9 + u * 3.4, 1.55, 1.9), V(-1.1 + u * 2.6, 1.34, 6.1), V(-1.1 + u * 2.6, 1.34, 6.1), alto() ? 34 : 30, u); Est.foco(V(0, 1, 6), 4); }); e.hidden = true; Tele.nitido();
   };
   // El perreo: se queda mirándola, suelta el bate a su manera y arranca caminando. 1 latigazo, 2 dejarlo caer, 3 caminarla

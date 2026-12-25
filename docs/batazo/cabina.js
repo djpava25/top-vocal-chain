@@ -2,6 +2,7 @@
 const Cab = {};
 {
   const az = p => Math.random() < p, ID = { ve: 'ven', pr: 'pr', mx: 'mex' }, eqv = e => ID[e.id] || e.id, apo = e => EQ.includes(e) || PAIS.includes(e) ? eqv(e) : e.ap.toLowerCase().normalize('NFD').replace(/[^a-z]/g, ''); // en las otras ligas se dice solo el apodo
+  Cab.apodo = apo;
   let toco7 = null; const alante = c => c === 'alante' && az(.75) ? 'alante_' + apo(AL ? AL.e : colorMio()) : c; // quién se fue arriba, con nombre
 
   /* ---------- Antes del turno ---------- */

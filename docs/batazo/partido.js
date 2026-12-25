@@ -15,14 +15,14 @@ function heroe(y, e, local) {
   const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), m = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, guantillas: 1, guantilla: '#f4f3ee', num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#1b1c20' }));
   m.g.scale.x = y.zurdo ? -1 : 1; m.zurdo = !!y.zurdo; return m;
 }
-function hacerYo(y = G?.yo || lin().yo, e = G ? miEq() : PAIS[0], local = true) { // sin equipo todavía, viste de Dominicana
-  if (yo) yo.quitar(); yo = heroe(y || { cara: 1, num: 27, bate: 0, medias: 1, cadena: 1, nombre: '' }, e, local); Mo.S.add(yo.g); yo.puno = [1, 1]; modo === 'menu' ? ponMenu() : ponBate(); return yo;
+function hacerYo(y = G?.yo || lin().yo, e = G ? miEq() : PAIS[0], local = true) { // sin equipo todavía, viste de Dominicana; el pitcher posa con su guante
+  if (yo) yo.quitar(); yo = modo !== 'juego' && y && !batea(y) ? defensor(y, e, local) : heroe(y || { cara: 1, num: 27, bate: 0, medias: 1, cadena: 1, nombre: '' }, e, local); Mo.S.add(yo.g); yo.puno = [1, 1]; modo === 'menu' ? ponMenu() : ponBate(); return yo;
 }
 const lado = () => (yo?.zurdo ? -1 : 1);
 function recogerBate() { if (bateSuelto) { Mo.S.remove(bateSuelto.m); bateSuelto = null; } if (yo) yo.lleva = true; }
 function ponBate() { recogerBate(); yo.g.visible = true; yo.g.position.set(-.98 * lado(), 0, .62); yo.g.rotation.y = Math.PI / 2 * lado(); yo.casco(true); yo.puno = [1, 1]; yo.mira = V(0, 1.7, -18); yo.anim('guardia', { ciclo: true, mezcla: 0 }); }
 const MENU = V(0, 0, -4.2);
-function ponMenu() { recogerBate(); yo.g.visible = true; yo.g.position.copy(MENU); yo.g.rotation.y = .16 * lado(); yo.casco(false); yo.puno = [.35, 1]; yo.mira = null; yo.anim('menu', { ciclo: true, t: 1, mezcla: 0 }); }
+function ponMenu() { recogerBate(); yo.g.visible = true; yo.g.position.copy(MENU); yo.g.rotation.y = .16 * lado(); yo.casco(false); yo.puno = [.35, 1]; yo.mira = null; yo.anim(yo.o.guante ? 'parado' : 'menu', { ciclo: true, t: 1, mezcla: 0 }); }
 const quitar = l => { l.forEach(m => m.quitar()); l.length = 0; };
 function limpiarCampo() { if (banca) { for (const L of [banca.mio, banca.riv]) if (L.campo[0] !== campo[0]) for (const m of [...L.campo, L.rec, L.amp]) m?.quitar(); banca = null; } quitar(campo); quitar(corr); quitar(amigos); pit?.quitar(); rec?.quitar(); amp?.quitar(); pit = rec = amp = null; }
 const BARRIO = ['#d8402f', '#f0c03a', '#2f7fb0', '#eeeae0', '#3a8a55', '#e07a2a', '#6a4a9a', '#1c1c1e'];
@@ -31,7 +31,7 @@ function hacerRival(e, local, barrio, op = {}) { // op: tu propio equipo, contig
   if (!op.banca) limpiarCampo(); const U = e && uniforme(e, local), num = [45, 25, 12, 1, 5, 23, 7, 34, 19];
   const de = e?.bar, bajo = barrio || de;
   const gi = op.banca ? 3 : 0, o = (i, x = {}) => de ? { ...U, tipo: 'npc', cara: [0, 1, 7, 3, 8, 5, 2, 9, 6][i], barba: [1, 0, 2, 0, 0, 0, 3, 0, 1][i], ...(i % 4 === 3 ? { camisa: BARRIO[(i + 3) % 8], ribete: BARRIO[(i + 3) % 8], pecho: '', num: '' } : { num: String(num[i]) }), pantalon: ['#39465c', '#c9c4b6', '#55606e', '#2b2f38', '#b9b3a2'][i % 5], ...(i % 3 === 2 ? { gorra: BARRIO[(i + 5) % 8], visera: BARRIO[(i + 5) % 8], ini: '' } : {}), apellido: '', chico: i ? 1 : 0, ...x } : barrio ? { tipo: 'npc', cara: [0, 1, 7, 3, 8, 5, 2, 9, 6][i], camisa: BARRIO[i % 8], pantalon: ['#39465c', '#c9c4b6', '#55606e', '#2b2f38'][i % 4], ribete: BARRIO[(i + 3) % 8], franja: 0, letra: '#fff', borde: '#0008', gorra: BARRIO[(i + 5) % 8], visera: BARRIO[(i + 5) % 8], ini: '', gLetra: '#0000', gBorde: '#0000', num: '', apellido: '', pecho: '', chico: 1, ...x } : { ...U, tipo: 'npc', cara: [1, 5, 3, 0, 8, 2, 9, 7, 6][(i + gi) % 9], barba: [0, 0, 1, 2, 0, 0, 0, 3, 0][i], medias: [0, 0, 1, 0, 0, 1, 0, 0, 0][i], gordo: i === 1 ? .02 : i === 4 ? .012 : 0, num: String(num[i]), apellido: apell()[(i * 3 + gi + (e.ab.charCodeAt(0) % 7)) % 20], chico: i ? 1 : 0, ...x };
-  pit = Pel.crear(conTexto(o(0, op.banca ? { chico: 1 } : {}))); pit.g.position.set(0, bajo ? .10 : .254, -18.4); Mo.S.add(pit.g); pit.base0 = pit.g.position.clone();
+  pit = op.yo === 0 ? defensor(G.yo, e, local) : Pel.crear(conTexto(o(0, op.banca ? { chico: 1 } : {}))); pit.g.position.set(0, bajo ? .10 : .254, -18.4); Mo.S.add(pit.g); pit.base0 = pit.g.position.clone();
   F.puestos().forEach((p, i) => { if (!i) { campo.push(pit); return; } const m = i === op.yo ? defensor(G.yo, e, local) : Pel.crear(conTexto(o(i))); m.casa = V(p[0], 0, p[1]); m.g.position.copy(m.casa); Mo.S.add(m.g); campo.push(m); }); pit.casa = pit.base0.clone();
   if (!barrio) { rec = Pel.crear(conTexto(o(8, { tipo: 'rec', medias: 0 }))); Mo.S.add(rec.g); amp = Pel.crear(conTexto({ ...o(7), tipo: 'amp', camisa: de ? '#4a5a48' : '#1b1d22', pantalon: de ? '#39465c' : '#6b6e74', ribete: de ? '#4a5a48' : '#1b1d22', franja: 0, letra: '#0000', borde: '#0000', gorra: '#1b1d22', visera: '#1b1d22', gLetra: '#fff', ini: '', num: '', apellido: '', pecho: '', cara: 11, barba: 0, sinGuante: 1, gordo: .03, cuero: '#1b1d22' })); Mo.S.add(amp.g); }
   posDefensa(true);
@@ -42,8 +42,8 @@ const mirarA = (m, x, z) => { m.g.rotation.y = Math.atan2(x - m.g.position.x, z 
 const girar = (m, a, dt, k = 9) => { let d = a - m.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.g.rotation.y += d * (1 - Math.exp(-k * dt)); };
 const marcha = (m, v) => { const r = v > 4.4; m.anim(r ? 'corre' : 'trote', { ciclo: true, vel: v / Pel.vel(r ? 'corre' : 'trote'), mezcla: .18 }); };
 function ir(m, x, z, v, dt) { const dx = x - m.g.position.x, dz = z - m.g.position.z, d = Math.hypot(dx, dz); if (d < .12) return true; const s = Math.min(d, v * dt); m.g.position.x += dx / d * s; m.g.position.z += dz / d * s; girar(m, Math.atan2(dx, dz), dt); marcha(m, v); return false; }
-let AL = null; // en un duelo en línea, quién batea: { e, local, mio, orden }
-const colorMio = () => AL ? AL.e : partidoCaribe() ? PAIS[0] : miEq(), partidoCaribe = () => G?.partido?.fase === 'caribe', localMio = () => AL ? AL.local : G?.partido ? G.partido.casa : true;
+let AL = null; // en un duelo en línea, o cuando lanzas tú en la carrera, quién batea: { e, local, mio, orden }
+const colorG = () => partidoCaribe() ? PAIS[0] : miEq(), colorMio = () => AL ? AL.e : colorG(), partidoCaribe = () => G?.partido?.fase === 'caribe', localMio = () => AL ? AL.local : G?.partido ? G.partido.casa : true;
 function hacerCorredores(bases, e = colorMio(), local = localMio()) { quitar(corr); const U = uniforme(e, local); for (let b = 1; b < 4; b++) if (bases[b]) { const q = AL?.orden.find(o => o.nombre === bases[b]), m = Pel.crear(conTexto({ ...U, tipo: 'corr', piel: q ? q.piel : undefined, barba: q ? q.barba : b % 3, cara: q ? q.cara : [0, 2, 8, 3][b], num: String(q ? q.num : 4 + b * 7), apellido: String(bases[b]).split(' ').pop(), chico: 1 })); m.base = b; const d = BASES[b + 1].clone().sub(BASES[b]).normalize(); m.g.position.copy(BASES[b]).addScaledVector(d, 2.8); mirarA(m, 0, 0); m.anim('listo', { ciclo: true, t: rnd(1.6), mezcla: 0 }); Mo.S.add(m.g); corr.push(m); } }
 
 /* ---------- Ruta de corrido: se abre antes de cada base como en la vida real ---------- */
@@ -61,7 +61,7 @@ function camBate(ya) { Cam.vista = 0; Cam.vx = 0; const p = V(.34 * lado(), 2.02
 // Cuando te toca lanzar: la cámara de televisión, desde el center field. El cuadro se ajusta a lo que dejan libre el marcador y el panel
 function camLanza(ya) {
   const a = Mo.w / Mo.h, L = $('#lanza'), alto = a < 1, arr = Math.min(.28, 104 / Mo.h), tapa = alto && !L.hidden ? L.offsetHeight / Mo.h : 0, v = Math.max(5.95 / Math.max(.3, 1 - tapa - arr), alto ? 3.6 / a : 0), f = alto ? 2 * Math.atan(Math.tan(v * RAD / 2) * a) / RAD : v / 1.12;
-  $('#hud').style.setProperty('--al', (alto ? L.offsetHeight : 0) + 'px'); Cam.vista = (tapa - arr) * .5; Cam.vx = alto || L.hidden ? 0 : Math.min(.27, 227 / Mo.w); const p = V(-3, 6.4, -52), m = V(-.1, .32, -6.4); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true);
+  $('#hud').style.setProperty('--al', (alto ? L.offsetHeight : 0) + 'px'); Cam.vista = (tapa - arr) * .5; Cam.vx = alto || L.hidden ? 0 : Math.min(.27, 227 / Mo.w); const z = pit?.zurdo ? -1 : 1, p = V(-3 * z, 6.4, -52), m = V(-.1 * z, .32, -6.4); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true);
 }
 const camTurno = ya => AL && !AL.mio ? camLanza(ya) : camBate(ya);
 
@@ -76,10 +76,10 @@ const idleBate = () => { if (yo.act !== 'guardia') yo.anim('guardia', { ciclo: t
 // En un duelo (op): dado = el lanzamiento que escogió el rival, remoto = lo que hizo el bateador del otro lado, según llegue
 function lanzamiento(nv, facil, op = {}) {
   return new Promise(fin => {
-    const L = NV[nv], tipo = op.dado?.tipo || (Math.random() < (facil ? .82 : .5) ? 'Recta' : L.tipos[rnd(L.tipos.length) | 0]), T_ = op.dado?.T || L.T * VELT[tipo] * rnd(.96, 1.04) * (facil ? 1.05 : 1), q = QUIEBRE[tipo], br = V(q[0], q[1], 0).multiplyScalar(facil ? .55 : 1);
+    const L = NV[nv], tipo = op.dado?.tipo || (Math.random() < (facil ? .82 : .5) ? 'Recta' : L.tipos[rnd(L.tipos.length) | 0]), T_ = op.dado?.T || L.T * VELT[tipo] * rnd(.96, 1.04) * (facil ? 1.05 : 1), q = op.dado?.br || QUIEBRE[tipo], br = V(q[0], q[1], 0).multiplyScalar(facil ? .55 : 1);
     let x, y; if (op.dado) ({ x, y } = op.dado); else if (Math.random() < (facil ? .92 : .64)) { x = rnd(-.24, .24); y = rnd(ZONA.a + .06, ZONA.b - .06); if (!facil && L.estudia && Math.random() < L.estudia) { let v = Mapa.vale(Mapa.z(x, y)); for (let i = 0; i < 2; i++) { const a = rnd(-.25, .25), b = rnd(ZONA.a + .05, ZONA.b - .05), w = Mapa.vale(Mapa.z(a, b)); if (w < v) { v = w; x = a; y = b; } } } } else { const a = rnd(6.283); x = Math.cos(a) * rnd(.36, .52); y = .85 + Math.sin(a) * rnd(.45, .6); if (Math.abs(x) < ZONA.w + .05 && y > ZONA.a - .05 && y < ZONA.b + .05) x = (x < 0 ? -1 : 1) * .38; }
     if (!op.dado) y = Math.max(.28, y); const obj = V(x, y, 0), at = op.at || G.yo.at, bor = op.dado ? borde(x, y) : 1, ojo = clamp(1 - at.ojo / 130 + (L.tapa || 0), .2, 1), mph = op.dado?.mph || Math.round(L.mph / Math.sqrt(VELT[tipo]) / (tipo === 'Recta' ? 1 : 1.03) * rnd(.98, 1.03));
-    const t0 = reloj, tS = t0 + Pel.ev('lanza.suelta'), tP = tS + T_, tId = tP - IMPACTO; let P0 = null, sw = null, hecho = false, sono = false, paso1 = false, cerrado = false; camTurno(); Fx.zona.visible = true; pit.g.position.copy(pit.casa); pit.g.rotation.y = 0; pit.anim('lanza', { mezcla: .25 });
+    const salto = op.salto || 0, t0 = reloj, tS = t0 + Pel.ev('lanza.suelta') - salto, tP = tS + T_, tId = tP - IMPACTO; let P0 = null, sw = null, hecho = false, sono = false, paso1 = false, cerrado = false; camTurno(); Fx.zona.visible = true; pit.g.position.copy(pit.casa); pit.g.rotation.y = 0; pit.anim('lanza', { t: salto, mezcla: .25 });
     const b = Fx.bola, sale = r => { if (hecho) return; hecho = true; toque = null; Juego.prox = null; Fx.verAro(false); Fx.verMira(false); Fx.estela(false); fin({ tipo, mph, x, y, ...r }); };
     Juego.prox = { x, y, t: tId, zona: Math.abs(x) <= ZONA.w + .04 && y >= ZONA.a - .04 && y <= ZONA.b + .04 };
     const tira = (a, c, err) => { // el swing arranca para que el bate llegue junto con la bola
@@ -195,7 +195,7 @@ function vuelo(h, seg = 7.5) {
     paso = () => { const u = (reloj - t0) / seg, e = u < 1 ? (1 - Math.pow(1 - u, 1.9)) : 1; cp.getPoint(e, a); cm.getPoint(e, b); if (u <= 0.02) Cam.corte(a, b, 30); Cam.va_(a, b, lerp(34, 24, e), 30); Est.foco(V(0, 0, -4), e > .75 ? 10 : 24); if (u > 1.06) acaba(); };
   });
 }
-function salirAlMenu() { sesion++; Capa.limpia(); Juego.def = Juego.rob = null; $('#pod').hidden = false; $('#canto').className = ''; UI.pitch(''); UI.nota(''); UI.presenta(null); Son.timbre(false); Tele.limpia(); toque = null; paso = null; ritmo = 1; modo = 'menu'; Fx.limpia(); limpiarCampo(); esperas.length = 0; hacerYo(); camMenu(true); pizarraMenu(); Son.ambiente('menu'); }
+function salirAlMenu() { sesion++; if (!Du.on) { AL = null; $('#lanza').hidden = true; $('#hud').className = ''; } Capa.limpia(); Juego.def = Juego.rob = null; $('#pod').hidden = false; $('#canto').className = ''; UI.pitch(''); UI.nota(''); UI.presenta(null); Son.timbre(false); Tele.limpia(); toque = null; paso = null; ritmo = 1; modo = 'menu'; Fx.limpia(); limpiarCampo(); esperas.length = 0; hacerYo(); camMenu(true); pizarraMenu(); Son.ambiente('menu'); }
 
 /* ---------- Un cuadro del juego ---------- */
 const _s = [];

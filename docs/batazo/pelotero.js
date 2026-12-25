@@ -62,11 +62,11 @@ else if(z==17){vec3 e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gCav=e.z;gFor=1.;c=uCal
 else if(z==23){c=uFra;gTela=1.;gRug=.8;c*=.9+.16*step(.5,fract(vU.x*150.));}
 else if(z==4||z==5){vec3 k=texture2D(tC,vU).rgb,e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gFor=1.;gCav=e.z;c=mix(vec3(.02),z==4?uZap:uSue,smoothstep(.05,.62,k.r));gRug=z==4?.38:.6;if(uPol>0.)c=mix(c,vec3(.30,.135,.062),.35*uPol*smoothstep(.3,.6,nz(vB*40.)));}
 else if(z==6){vec3 e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gFor=1.;gCav=e.z;c=uGor*(.93+.12*nz(vB*vec3(700.,900.,700.)));gRug=.86;gTela=1.;
- vec2 q=vec2(.5+vB.x/.074,(vB.y-1.829)/.058);if(vBn.z>.15&&vB.z>.1&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 x=texture2D(tTx,vec2(q.x*.25,.5+q.y*.25*.8));c=mix(c,x.rgb*(.86+.2*step(.5,fract((q.x+q.y)*16.))),x.a);}}
+ vec2 q=vec2(.5+vB.x/.074,(vB.y-1.829)/.058);if(vBn.z>.15&&vB.z>.1&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 x=texture2D(tTx,vec2(q.x*.25,.5+q.y*.0996));c=mix(c,x.rgb*(.86+.2*step(.5,fract((q.x+q.y)*16.))),x.a);}}
 else if(z==7){vec3 e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gFor=1.;gCav=e.z;c=uVis*(.93+.12*nz(vB*vec3(700.)));gRug=.86;gTela=1.;if(vBn.y<-.2){c=vec3(.055,.062,.055);}}
 else if(z==8){vec2 q=vec2(vU.x,vU.y);c=texture2D(tOjo,q).rgb;float h=(vB.y-uOj.y);c*=vec3(.80,.74,.70)*mix(.30,1.,smoothstep(.0085,-.001,h))*mix(.7,1.,smoothstep(-.0105,-.004,h));gRug=.055;}
 else if(z==21){c=texture2D(tOjo,vU).rgb*.8;gRug=.3;}
-else if(z==9){c=uCas*(.96+.06*nz(vB*30.));gRug=.17+.10*smoothstep(.4,.8,nz(vB*18.));vec2 q=vec2(.5+vB.x/.080,(vB.y-1.832)/.064);if(vBn.z>.2&&vB.z>.1&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 x=texture2D(tTx,vec2(q.x*.25,.5+q.y*.25*.8));c=mix(c,x.rgb,x.a);}
+else if(z==9){c=uCas*(.96+.06*nz(vB*30.));gRug=.17+.10*smoothstep(.4,.8,nz(vB*18.));vec2 q=vec2(.5+vB.x/.080,(vB.y-1.832)/.064);if(vBn.z>.2&&vB.z>.1&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 x=texture2D(tTx,vec2(q.x*.25,.5+q.y*.0996));c=mix(c,x.rgb,x.a);}
  {float r=length(vec2(vB.z-.004,vB.y-1.738));if(vB.x>.05){c=mix(vec3(.004),c,smoothstep(.0135,.0155,r));gRug=mix(.9,gRug,smoothstep(.0135,.0155,r));}
  vec2 v=vec2(abs(vB.x)-.034,vB.z+.004);if(vB.y>1.9){float o=1.;for(int i=0;i<3;i++){vec2 w=abs(v-vec2(0.,float(i)*.032-.032))-vec2(.0025,.0095);o=min(o,length(max(w,0.))-.002);}c=mix(vec3(.004),c,smoothstep(0.,.0015,o));}}}
 else if(z==22){c=vec3(.022);gRug=.95;}
@@ -159,7 +159,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     };
     P.hueso = (n, out = V()) => { hu[BI[n]].updateWorldMatrix(true, false); return hu[BI[n]].getWorldPosition(out); };
     P.mano = (S, out = V()) => { const h = hu[BI['mano' + S]], mk = D._['m' + S]; h.updateWorldMatrix(true, false); out.set(mk[0][0] + mk[2][0] * .085 + mk[3][0] * .03 - D._.j[BI['mano' + S]][0], mk[0][1] + mk[2][1] * .085 + mk[3][1] * .03 - D._.j[BI['mano' + S]][1], mk[0][2] + mk[2][2] * .085 + mk[3][2] * .03 - D._.j[BI['mano' + S]][2]); return out.applyMatrix4(h.matrixWorld); };
-    P.quitar = () => { P.fuera = true; g.parent?.remove(g); mat.dispose(); o.texto?.dispose?.(); sk.dispose?.(); };
+    P.quitar = () => { P.fuera = true; g.parent?.remove(g); mat.dispose(); const t = o.texto; t?.dispose?.(); if (t?.image?.getContext) t.image.width = t.image.height = 0; sk.dispose?.(); }; // el lienzo de las letras se suelta en el acto: en el iPhone la memoria de lienzos es poca y al lanzar cambia el bateador a cada rato
     P.anim(o.inicio || 'parado', { ciclo: true, t: rnd(3) }); return P;
   };
 }

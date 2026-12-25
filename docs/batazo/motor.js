@@ -9,7 +9,7 @@ const RAD = Math.PI / 180;
 const Mo = { tiempo: { value: 0 }, calidad: 2 };
 
 /* ---------- Carga con progreso real ---------- */
-const conVer = u => u + (window.SITIO?.v ? '?v=' + SITIO.v : ''); // en la página, cada versión pide sus propios archivos y no mezcla con los guardados
+const conVer = u => u + (window.SITIO?.v ? '?v=' + (SITIO.h?.[u] || SITIO.v) : ''); // en la página, cada versión pide sus propios archivos y no mezcla con los guardados
 const Carga = {
   hecho: 0, total: 1, aviso: () => {},
   async bytes(url) { // baja un archivo; los .gz se abren aquí mismo
