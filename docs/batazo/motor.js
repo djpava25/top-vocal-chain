@@ -45,19 +45,21 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
     mBri = sh('uniform sampler2D t;uniform vec2 p;uniform float k;vec3 s(vec2 o){vec3 c=min(texture2D(t,u+o*p).rgb,vec3(24.));float b=max(c.r,max(c.g,c.b));return c*(max(0.,b-k)/max(b,1e-4))/(1.+b*.12);}void main(){gl_FragColor=vec4((s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.25,1.);}', { t: { value: null }, p: { value: new THREE.Vector2() }, k: { value: 1.05 } });
     mBlu = sh('uniform sampler2D t;uniform vec2 d;void main(){vec4 c=texture2D(t,u)*.227;c+=(texture2D(t,u+d*1.385)+texture2D(t,u-d*1.385))*.316;c+=(texture2D(t,u+d*3.231)+texture2D(t,u-d*3.231))*.0703;gl_FragColor=c;}', { t: { value: null }, d: { value: new THREE.Vector2() } });
     mLej = sh(`uniform sampler2D t,z;uniform vec4 lente;uniform vec2 pl,px;float dis(float d){return pl.x*pl.y/(pl.y-d*(pl.y-pl.x));}void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==2?-1.:1.,i<2?-1.:1.)*px;float d=dis(texture2D(z,u+o).r),k=clamp((abs(d-lente.x)-lente.y)/d*lente.z,0.,1.);k=max(k,.004);s+=vec4(min(texture2D(t,u+o).rgb,vec3(12.))*k,k);}gl_FragColor=s*.25;}`, { t: { value: null }, z: { value: null }, lente: { value: new THREE.Vector4() }, pl: { value: new THREE.Vector2(.25, 1400) }, px: { value: new THREE.Vector2() } });
-    mFin = Mo.final = sh(`uniform sampler2D t,b0,b1,b2,z,le;uniform float ex,bl,vi,time,des,ca,nit;uniform vec3 som,luz;uniform vec2 px,pl;uniform vec4 lente;
-      float dis(float d){return pl.x*pl.y/(pl.y-d*(pl.y-pl.x));}
+    mFin = Mo.final = sh(`uniform sampler2D t,b0,b1,b2,z,le;uniform float ex,bl,vi,time,des,ca,nit;uniform vec3 som,luz;uniform vec2 px,pl,rm;uniform vec4 lente;
+      float dis(float d){return pl.x*pl.y/(pl.y-d*(pl.y-pl.x));} float des_(float d){return clamp((abs(d-lente.x)-lente.y)/d*lente.z,0.,1.);} // des_: qué tan fuera de foco está algo a esa distancia
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       float az(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       void main(){vec2 q=u-.5;vec3 c;
         if(ca>0.){c=vec3(texture2D(t,u+q*ca).r,texture2D(t,u).g,texture2D(t,u-q*ca).b);}else c=texture2D(t,u).rgb;
         if(nit>0.){vec3 m=(texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb)*.25;c=max(c+clamp(c-m,-.22*c,.22*c)*nit,0.);}
-        if(lente.z>0.){float d=dis(texture2D(z,u).r),k=clamp((abs(d-lente.x)-lente.y)/d*lente.z,0.,1.);vec4 f=texture2D(le,u);c=mix(c,f.rgb/max(f.a,1e-3),smoothstep(.02,.45,k));}
+        if(lente.z>0.){float d=dis(texture2D(z,u).r),k=des_(d);if(k>.004){
+          if(k<.52){float a=k,n=1.;vec3 s=c;vec2 g=vec2(1.,0.);for(int i=0;i<12;i++){float ra=sqrt((float(i)+.5)/12.)*a;g=mat2(-.7374,.6755,-.6755,-.7374)*g;vec2 o=u+g*ra*rm;float e=dis(texture2D(z,o).r),p=e>d-.12?1.:clamp(des_(e)/ra,0.,1.);s+=min(texture2D(t,o).rgb,vec3(10.))*p;n+=p;}c=s/n;}
+          vec4 f=texture2D(le,u);c=mix(c,f.rgb/max(f.a,1e-3),smoothstep(.2,.52,k));}}
         vec3 b=texture2D(b0,u).rgb*.42+texture2D(b1,u).rgb*.34+texture2D(b2,u).rgb*.30;
         c=c+b*bl; c*=ex*(1.-vi*smoothstep(.25,1.05,length(q*vec2(.92,1.12))*1.25));
         c=aces(c); c=mix(c,c*c*(3.-2.*c),.12); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(c*som,c*luz,smoothstep(.0,.75,l)); c=mix(vec3(l),c,des);
         c=pow(clamp(c,0.,1.),vec3(1./2.2)); c+=(az(u*vec2(913.,711.)+fract(time)*7.)-.5)*.018; gl_FragColor=vec4(c,1.);}`,
-      { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, ex: { value: 1 }, bl: { value: .5 }, vi: { value: .30 }, time: Mo.tiempo, des: { value: .92 }, ca: { value: 0 }, som: { value: new THREE.Vector3(.96, 1, 1.05) }, luz: { value: new THREE.Vector3(1.03, 1, .96) }, px: { value: new THREE.Vector2() }, z: { value: null }, le: { value: null }, nit: { value: .55 }, lente: { value: new THREE.Vector4() }, pl: { value: new THREE.Vector2(.25, 1400) } });
+      { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, ex: { value: 1 }, bl: { value: .5 }, vi: { value: .30 }, time: Mo.tiempo, des: { value: .92 }, ca: { value: 0 }, som: { value: new THREE.Vector3(.96, 1, 1.05) }, luz: { value: new THREE.Vector3(1.03, 1, .96) }, px: { value: new THREE.Vector2() }, z: { value: null }, le: { value: null }, nit: { value: .55 }, lente: { value: new THREE.Vector4() }, rm: { value: new THREE.Vector2(.0165, .0165) }, pl: { value: new THREE.Vector2(.25, 1400) } });
     Mo.lente = mFin.uniforms.lente.value; // x: distancia enfocada, y: margen nítido, z: fuerza (0 = todo nítido)
     Mo.pr = Math.min(devicePixelRatio || 1, 2); Mo.medir();
   };
@@ -72,7 +74,7 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
     R.setRenderTarget(rt); R.clear(); R.render(Mo.S, Mo.C);
     mBri.uniforms.t.value = rt.texture; mBri.uniforms.p.value.set(1 / rt.width, 1 / rt.height); pasa(mBri, br[0][0]);
     for (let i = 0; i < 3; i++) { const [A, B] = br[i]; if (i) { mBlu.uniforms.t.value = br[i - 1][0].texture; mBlu.uniforms.d.value.set(.5 / A.width, 0); pasa(mBlu, A); } for (let k = 0; k < (i ? 2 : 1); k++) { mBlu.uniforms.t.value = A.texture; mBlu.uniforms.d.value.set((1 + k) / A.width, 0); pasa(mBlu, B); mBlu.uniforms.t.value = B.texture; mBlu.uniforms.d.value.set(0, (1 + k) / A.height); pasa(mBlu, A); } }
-    const u = mFin.uniforms, L = u.lente.value; if (L.z > 0 && rt.depthTexture) { const [A, B] = lj, q = mLej.uniforms; q.t.value = rt.texture; q.z.value = rt.depthTexture; q.lente.value.copy(L); q.px.value.set(.75 / rt.width, .75 / rt.height); pasa(mLej, A); for (let k = 0; k < 3; k++) { mBlu.uniforms.t.value = A.texture; mBlu.uniforms.d.value.set((.8 + k * 1.1) / A.width, 0); pasa(mBlu, B); mBlu.uniforms.t.value = B.texture; mBlu.uniforms.d.value.set(0, (.8 + k * 1.1) / A.height); pasa(mBlu, A); } u.le.value = A.texture; u.z.value = rt.depthTexture; } else L.z = 0;
+    const u = mFin.uniforms, L = u.lente.value; if (L.z > 0 && rt.depthTexture) { const [A, B] = lj, q = mLej.uniforms; q.t.value = rt.texture; q.z.value = rt.depthTexture; q.lente.value.copy(L); q.px.value.set(.75 / rt.width, .75 / rt.height); pasa(mLej, A); for (let k = 0; k < 3; k++) { mBlu.uniforms.t.value = A.texture; mBlu.uniforms.d.value.set((.8 + k * 1.1) / A.width, 0); pasa(mBlu, B); mBlu.uniforms.t.value = B.texture; mBlu.uniforms.d.value.set(0, (.8 + k * 1.1) / A.height); pasa(mBlu, A); } u.le.value = A.texture; u.z.value = rt.depthTexture; u.rm.value.set(.0165 * rt.height / rt.width, .0165); } else L.z = 0;
     u.px.value.set(1 / rt.width, 1 / rt.height); u.nit.value = Mo.calidad > 1 ? .55 : 0; u.t.value = rt.texture; u.b0.value = br[0][0].texture; u.b1.value = br[1][0].texture; u.b2.value = br[2][0].texture; pasa(mFin, null);
   };
   Mo.directo = false; const pintarHDR = Mo.pintar;
