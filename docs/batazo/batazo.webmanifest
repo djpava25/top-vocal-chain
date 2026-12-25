@@ -1,7 +1,7 @@
 {
   "name": "Batazo",
   "short_name": "Batazo",
-  "description": "Juego de béisbol en 3D de la pelota invernal dominicana.",
+  "description": "Juego de béisbol en 3D: del play del barrio a las Grandes Ligas.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

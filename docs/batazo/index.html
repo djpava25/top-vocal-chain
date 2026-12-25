@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<title>Batazo: la pelota invernal dominicana</title>
-<meta name="description" content="Juego de béisbol en 3D, gratis y sin anuncios. Crea tu pelotero, firma contratos con los seis equipos, llega a la Serie del Caribe o reta en línea a otra persona.">
+<title>Batazo: del play del barrio a las Grandes Ligas</title>
+<meta name="description" content="Juego de béisbol en 3D, gratis y sin anuncios. Empieza en el play de tu barrio, gánate una firma, sube por las ligas menores y llega a la pelota dominicana y a las Grandes Ligas.">
 <link rel="canonical" href="https://analoghm.store/batazo/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="AnalogHM"><meta property="og:locale" content="es_DO"><meta property="og:url" content="https://analoghm.store/batazo/">
-<meta property="og:title" content="Batazo: la pelota invernal dominicana"><meta property="og:description" content="Juego de béisbol en 3D, gratis y sin anuncios. Crea tu pelotero, firma contratos con los seis equipos, llega a la Serie del Caribe o reta en línea a otra persona."><meta property="og:image" content="https://analoghm.store/batazo/portada.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:title" content="Batazo: del play del barrio a las Grandes Ligas"><meta property="og:description" content="Juego de béisbol en 3D, gratis y sin anuncios. Empieza en el play de tu barrio, gánate una firma, sube por las ligas menores y llega a la pelota dominicana y a las Grandes Ligas."><meta property="og:image" content="https://analoghm.store/batazo/portada.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#090d17"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Batazo"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="icono-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="batazo.webmanifest">
@@ -32,7 +32,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;touch-act
 h2{font-size:30px}h3{font-size:22px}
 .gran,.seg{position:relative;width:100%;min-height:58px;padding:12px 18px;font-size:23px;background:none;isolation:isolate}.gran::before,.seg::before{content:"";position:absolute;inset:0 6px;background:var(--oro);transform:skewX(-10deg);z-index:-1}.gran{color:#1a1200}.gran:active,.seg:active{transform:translateY(2px)}
 .seg{min-height:50px;font-size:19px}.gran small,.seg small{display:block;font:500 16px/1.2 "Saira Condensed","Arial Narrow",sans-serif;opacity:.8}.seg::before{background:#ffffff1a}.lin{background:none;text-decoration:underline;min-height:44px;color:var(--sub)}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px}header p,.nota,.info{color:var(--sub)}.niv{display:flex;align-items:baseline;gap:6px;color:var(--sub)}.niv b{font-size:38px;font-weight:900;font-style:italic;color:var(--cal);line-height:1}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}header p{line-height:1.2}header p,.nota,.info{color:var(--sub)}.niv{display:flex;flex:none;align-items:baseline;gap:6px;color:var(--sub)}.niv b{font-size:38px;font-weight:900;font-style:italic;color:var(--cal);line-height:1}
 nav{display:grid;grid-template-columns:repeat(5,auto);border-bottom:1px solid var(--linea)}nav button{min-height:46px;background:none;font-weight:700;position:relative;padding:0 2px;color:var(--sub)}nav button[aria-pressed=true]{color:var(--cal);box-shadow:inset 0 -4px 0 var(--oro)}nav i{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:9px;background:var(--oro)}
 section{display:grid;gap:12px}.cinta-t{font-weight:700;color:var(--sub)}
 .duelo{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}.duelo div{padding:12px 12px 11px;display:grid;color:var(--so);position:relative;isolation:isolate}.duelo div::before{content:"";position:absolute;inset:0;background:var(--eq);transform:skewX(-8deg);z-index:-1}.duelo b{font-size:27px;font-weight:900;font-style:italic;line-height:1}.duelo span{line-height:1.15;font-weight:700}.duelo i{font-weight:700;color:var(--sub)}
@@ -47,7 +47,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 ul{padding:0;list-style:none;display:grid;gap:4px}.log li{color:var(--sub);font-size:17px}.pasos{padding-left:22px;display:grid;gap:8px}.aviso{border-left:5px solid var(--eq);background:#ffffff10;padding:10px 13px;display:grid;gap:4px}.aviso.oro{border-color:var(--oro)}.aviso.oro h3{color:var(--oro)}
 .fila{display:flex;gap:10px}.cre{flex:1}.fila label{color:var(--sub);font-size:16px}.fila label:last-child{width:84px}input{display:block;width:100%;min-height:48px;border:0;border-bottom:3px solid var(--cal);background:#ffffff14;color:var(--cal);padding:6px 10px;font-size:21px;font-weight:700;border-radius:0;-webkit-user-select:text;user-select:text}input::placeholder{color:#8a93a8}
 .campo{display:flex;justify-content:space-between;align-items:center}.campo div{display:flex;gap:7px}.color{width:44px;height:44px;background:var(--c,#ffffff1a);border:3px solid #0b101c;box-shadow:0 0 0 1px #ffffff55}.color.num{font-weight:800}.color[aria-pressed=true]{box-shadow:0 0 0 3px var(--oro)}
-.campo.alto{display:grid;gap:7px;justify-content:stretch}.caras{display:grid!important;grid-template-columns:repeat(6,1fr);gap:7px;width:100%}.cara{aspect-ratio:1;background:#1a2130 url(datos/caras_mini.webp?v=800879b1) 0 0/1200% 100% no-repeat;border:3px solid #0b101c;box-shadow:0 0 0 1px #ffffff38}.cara[aria-pressed=true]{box-shadow:0 0 0 3px var(--oro)}.campo .chip{min-height:44px;padding:0 11px}
+.campo.alto{display:grid;gap:7px;justify-content:stretch}.caras{display:grid!important;grid-template-columns:repeat(6,1fr);gap:7px;width:100%}.cara{aspect-ratio:1;background:#1a2130 url(datos/caras_mini.webp?v=b94937c8) 0 0/1200% 100% no-repeat;border:3px solid #0b101c;box-shadow:0 0 0 1px #ffffff38}.cara[aria-pressed=true]{box-shadow:0 0 0 3px var(--oro)}.campo .chip{min-height:44px;padding:0 11px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}.chip{min-height:44px;padding:0 14px;background:#ffffff17;font-weight:700}.chip[aria-pressed=true]{background:var(--cal);color:var(--tinta)}
 .equipos strong{font-size:21px;font-weight:900;margin-top:4px;font-variant-numeric:tabular-nums}.tit{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.tit span{color:var(--sub);font-weight:700;text-align:right}.info b{color:var(--cal)}
 .ofertas{display:grid;gap:8px}.ofertas button{display:grid;grid-template-columns:1fr auto;grid-template-areas:'a b' 'c d';gap:1px 12px;align-items:baseline;text-align:left;background:#ffffff12;border-left:14px solid var(--eq);padding:9px 14px 10px 13px;min-height:66px}.ofertas b{grid-area:a;font-size:26px;font-weight:900;font-style:italic;line-height:1}.ofertas strong{grid-area:b;white-space:nowrap;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;text-align:right;color:var(--oro)}.ofertas span{grid-area:c;white-space:nowrap;color:var(--sub);font-weight:700}.ofertas small{grid-area:d;color:var(--sub);font-size:16px;text-align:right}
@@ -56,6 +56,11 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 .cuenta-b{display:grid}.cuenta-b span{color:var(--sub)}.cuenta-b b{font-size:44px;font-weight:900;font-style:italic;color:var(--oro);line-height:1;font-variant-numeric:tabular-nums}.contrato{display:grid;gap:1px;background:var(--eq);color:var(--so);padding:11px 14px}.contrato b{font-size:25px;font-weight:900;font-style:italic;line-height:1}.contrato span{font-weight:800}.contrato small{font-size:16px;opacity:.92}
 .compra{display:grid;grid-template-columns:1fr 112px;gap:12px;align-items:center}.compra b{font-size:20px;line-height:1.1}.compra span{display:block;font-size:16px;color:var(--sub);line-height:1.2}.compra button{background:var(--oro);color:#1a1200;min-height:46px;font-weight:900;font-size:18px;font-variant-numeric:tabular-nums}.compra.ya button{background:none;color:var(--sub);opacity:1;font-weight:700}
 .paga{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:baseline}.paga ul{grid-column:1/-1}.paga li{display:flex;justify-content:space-between;gap:12px;color:var(--sub);font-size:17px;font-variant-numeric:tabular-nums}
+.med{display:grid;gap:5px;background:#ffffff0f;padding:9px 12px 9px}.med div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.med span{color:var(--sub);font-size:16px;line-height:1.1}.med b{font-weight:800;font-size:18px;line-height:1.1;text-align:right}.med small{font-size:16px;color:var(--sub);line-height:1.2}.med strong{color:var(--oro);font-weight:900;font-size:19px;font-variant-numeric:tabular-nums}.med .baja{color:#ff7a68}
+.regla{position:relative;height:11px;overflow:hidden;background:linear-gradient(90deg,#ff5a4a66 0 25%,#ffffff26 25%)}.regla i,.regla em{position:absolute;top:0;bottom:0;left:0}.regla i{background:var(--cal)}.regla .mas{background:var(--oro);animation:crece .9s .25s cubic-bezier(.2,.8,.3,1) both;transform-origin:left}.regla .menos{background:#ff5a4a;animation:crece .9s .25s both reverse;transform-origin:left;opacity:.75}@keyframes crece{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+.camino{list-style:none;padding:0;margin:0;display:grid}.camino li{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:baseline;padding:6px 10px 6px 26px;position:relative;color:#7f8aa3;min-height:34px}.camino li::before{content:"";position:absolute;left:6px;top:50%;width:11px;height:11px;transform:translateY(-50%) rotate(45deg);background:#0b101c;border:2px solid #56617a;z-index:1}.camino li:not(:last-child)::after{content:"";position:absolute;left:12.5px;top:50%;height:100%;width:2px;background:#56617a}.camino b{font-weight:800;font-size:19px;line-height:1.1}.camino span{font-size:16px;text-align:right;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.camino .ya{color:var(--sub)}.camino .ya::before{background:var(--oro);border-color:var(--oro)}.camino .ya::after{background:var(--oro)}.camino .aqui{background:var(--eq);color:var(--so);padding-top:9px;padding-bottom:9px}.camino .aqui::before{background:var(--so);border-color:var(--so);width:14px;height:14px;left:5px}.camino .aqui::after{background:var(--oro);z-index:0}.camino .aqui b{font-size:23px;font-weight:900;font-style:italic}
+.habla{font-weight:800;color:var(--oro);font-size:18px}.centro{text-align:center}.triste blockquote{border-color:#7f8aa3}.fono{position:relative;width:92px;height:92px;margin:6px auto 2px;display:grid;place-items:center}.fono svg{width:50px;fill:none;stroke:var(--cal);stroke-width:1.5;stroke-linecap:round;animation:vibra 2.6s infinite;position:relative}.fono i{position:absolute;inset:0;border:3px solid var(--oro);border-radius:50%;opacity:0;animation:onda 2.6s infinite}.fono i:nth-child(2){animation-delay:.35s}.fono i:nth-child(3){animation-delay:.7s}@keyframes onda{0%{transform:scale(.55);opacity:.9}60%,100%{transform:scale(1.25);opacity:0}}@keyframes vibra{0%,46%,100%{transform:none}4%,12%,20%,28%,36%{transform:rotate(-9deg)}8%,16%,24%,32%,40%{transform:rotate(9deg)}}
+.cuento{font-size:21px;font-weight:700;line-height:1.25}.efe span{background:var(--oro)!important;color:#1a1200!important}.efe .menos{background:#ffffff24!important;color:var(--cal)!important}.quien span{background:var(--eq);color:var(--so);font-weight:900;font-style:italic;font-size:18px;padding:6px 13px}.ofertas .esta:disabled{opacity:1}.ofertas .esta strong{color:var(--sub);font-size:19px}
 #viaje{position:absolute;inset:0;z-index:4;background:linear-gradient(104deg,var(--eq) 0 34%,#070a12 34.2%);display:grid;align-content:center;padding:0 24px 0 38%}#viaje p{font-size:21px;font-weight:700;color:var(--sub)}#viaje h2{font-size:38px;margin-top:4px}
 @media(min-width:760px){#panel{left:auto;right:24px;bottom:24px;width:430px;max-height:calc(100% - 48px)}#panel.portada{left:0;right:0;width:auto;bottom:0;padding:0 0 60px 60px}.portada .gran,.portada .seg{max-width:400px}}
 @media(max-width:759px) and (max-height:720px){#panel{max-height:74%;gap:9px;padding-top:12px}.equipos button{min-height:62px;padding:7px 10px}.equipos b{font-size:22px}.equipos small{font-size:14px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gran{min-height:52px}section{gap:9px}h2{font-size:27px}}
@@ -109,19 +114,20 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 <div id="pausa" hidden><h2>Pausa</h2><button class="gran" id="seguir">Seguir jugando</button><button class="seg" id="irse">Salir al menú</button><div class="chips"><button class="chip" data-j="son"></button><button class="chip" data-j="voz"></button><button class="chip" data-j="mus"></button><button class="chip" data-j="tele"></button></div><p>El partido se guarda en tu último turno.</p></div>
 <div id="carga"><div class="logo"><h1>Batazo</h1><div class="cinta"><i style="background:#1746b3"></i><i style="background:#c4141d"></i><i style="background:#f3bd12"></i><i style="background:#0f7a3d"></i><i style="background:#e8651a"></i><i style="background:#7a2531"></i></div></div><p>Abriendo el estadio…</p><div class="avance"><i></i></div></div>
 </div>
-<script>window.SITIO = { volver: '../', v: '800879b1' };</script>
+<script>window.SITIO = { volver: '../', v: 'b94937c8' };</script>
 <script src="lib/three.min.js?v=170c6789"></script>
 <script src="red.js?v=fc01adc6"></script>
 <script src="motor.js?v=9e87fecc"></script>
-<script src="pelotero.js?v=004e5c87"></script>
-<script src="estadio.js?v=4c828eab"></script>
+<script src="pelotero.js?v=a0f8252e"></script>
+<script src="estadio.js?v=682796ac"></script>
 <script src="escena.js?v=f605959d"></script>
-<script src="sonido.js?v=28474f27"></script>
-<script src="reglas.js?v=6006535b"></script>
-<script src="partido.js?v=11da2193"></script>
-<script src="cabina.js?v=ce7aae73"></script>
-<script src="contrato.js?v=9f967cd1"></script>
-<script src="tele.js?v=e7406410"></script>
-<script src="duelo.js?v=252d130b"></script>
-<script src="juego.js?v=09e8ab84"></script>
+<script src="sonido.js?v=c03e01f9"></script>
+<script src="reglas.js?v=ca5e60ad"></script>
+<script src="ligas.js?v=baa9151b"></script>
+<script src="partido.js?v=75b9cb04"></script>
+<script src="cabina.js?v=36ef3729"></script>
+<script src="contrato.js?v=ed01b38c"></script>
+<script src="tele.js?v=ea265901"></script>
+<script src="duelo.js?v=42010e91"></script>
+<script src="juego.js?v=54c648c7"></script>
 </body></html>

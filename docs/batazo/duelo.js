@@ -189,7 +189,7 @@ async function cuenta(ses, R, z, mia) {
     if (j.tipo === 'elevado' && tr.dist > 88 && !j.linea) Cab.larga(j.t, ses);
     if (j.tipo === 'hit') luego(Math.min(1500, (j.t || 1.5) * 800), ses, () => { bien(mia); Est.animo = 1.3; Cab.hit(j, Cab.cambio(...antes, j.carreras)); UI.canto(j.regla ? '¡Doble por regla!' : ['', '¡Palo de hit!', '¡Doblete!', '¡Triple!'][j.n], j.carreras ? mia ? `Remolcas ${j.carreras}` : j.carreras > 1 ? `Entran ${j.carreras}` : 'Entra una' : ''); });
     j.alOut = () => { if (j.tipo === 'elevado') { UI.canto(j.linea ? '¡Out de línea!' : '¡Out!', j.sac ? 'Elevado de sacrificio: entra una' : 'La atraparon'); } else UI.canto(j.doble ? '¡Doble matanza!' : '¡Out en primera!', ''); Cab.out(j, tr); if (!mia) Son.grito(.5); };
-    await animarJugada(j, DVEL); if (ses !== sesion) return; ya(); Du.repone = true; if (D.ent === D0.ent && D.alta === D0.alta || D.fin) marcaDuelo({ ...D, ord: D0.ord }); if (j.tipo === 'hr') { UI.pitch(''); await celebrarHR(j); if (ses !== sesion) return; } return;
+    await animarJugada(j, DVEL); if (ses !== sesion) return; ya(); Du.repone = true; if (D.ent === D0.ent && D.alta === D0.alta || D.fin) marcaDuelo({ ...D, ord: D0.ord }); if (j.tipo === 'hr') { UI.pitch(''); await Tele.perreo(j, ses, AL?.mio ? miPerfil().perreo : 0); if (ses !== sesion) return; await celebrarHR(j); if (ses !== sesion) return; } return;
   }
   const bola = R.res === 'bola', K = !bola && turno, BB = bola && turno;
   if (BB) { UI.canto('Base por bolas', mia ? '¡Buen ojo!' : ''); Cab.boleto(D.c[0] + D.c[1] > D0.c[0] + D0.c[1]); } else if (bola) { UI.canto('Bola', ''); Cab.lance('bola', D.bol, D.str); } else { UI.canto(K ? '¡Ponchado!' : 'Strike', R.res === 'abanico' ? Math.abs(R.e) <= W ? mia ? 'Tocaste lejos de la bola' : 'Abanicó' : lee_ : 'Sin tirarle'); if (K) Cab.ponche(mia ? 'ponche' : R.res === 'cantado' ? 'mirando' : 'ponchaste'); else Cab.lance(R.res, D.bol, D.str); }
@@ -237,7 +237,7 @@ function verPerfil(f) { // quien entra por un enlace y no tiene carrera arma su 
 }
 const olvidaSala = () => { try { localStorage.removeItem('batazo-sala'); } catch {} };
 const entraMesa = M => { Son.frasesDuelo(); if (M.tipo === 'amigo') pon('batazo-sala', { cod: M.cod, dueno: M.dueno, t: Date.now() }); // si el teléfono recarga la página al ir a mandar el enlace, se vuelve a la misma sala
-  Object.assign(M, { eq: lin().eq ?? (G ? G.eq : null), listo: false, otro: null }); const v = Du.conecta(M); caras = ''; verMesa(); return v; };
+  Object.assign(M, { eq: lin().eq ?? (G ? eqLid() : null), listo: false, otro: null }); const v = Du.conecta(M); caras = ''; verMesa(); return v; };
 function abreSala() { const c = Red.codigo().toLowerCase(); entraMesa({ tipo: 'amigo', dueno: true, cod: c, sec: 'amigo/' + c }); }
 function entraSala(c) { entraMesa({ tipo: 'amigo', dueno: false, cod: c, sec: 'amigo/' + c }); }
 async function buscaRival() {
@@ -252,7 +252,7 @@ function ponCaras() { // los dos peloteros de frente, cada uno con el uniforme q
   if (o) { yo.g.position.set(-.52, 0, -4.35); yo.g.rotation.y = .3; const m = heroe(o.yo, o.eq === null ? PAIS[0] : EQ[o.eq], false); m.g.position.set(.6, 0, -4.55); m.g.rotation.y = -.34; m.casco(false); m.puno = [.35, 1]; m.anim('menu', { ciclo: true, t: 2.4, mezcla: 0 }); Mo.S.add(m.g); amigos.push(m); } camMenu(false); if (o) { const alto = Mo.w / Mo.h < 1; Cam.va_(V(.04, 1.5, .1), V(.04, 1.14, -5), alto ? 28 : 25, 3); }
 }
 function verMesa() {
-  const M = Du.mesa; if (!M || Du.on) return; UI.vista = 'mesa'; const o = M.otro, r = o ? esc(Du.rival) : '', amigo = M.tipo === 'amigo', yo_ = M.eq !== null ? EQ[M.eq] : null; UI.tema(yo_ || EQ[G ? G.eq : 0]);
+  const M = Du.mesa; if (!M || Du.on) return; UI.vista = 'mesa'; const o = M.otro, r = o ? esc(Du.rival) : '', amigo = M.tipo === 'amigo', yo_ = M.eq !== null ? EQ[M.eq] : null; UI.tema(yo_ || EQ[eqLid()]);
   const cab = o ? `<h2>${esc(corto(aspecto(miPerfil()).nombre))} contra ${r}</h2><p class="info">${M.choque ? `${r} ya tiene ese equipo. Escoge otro.` : M.listo ? o.listo ? 'Empezando…' : `Esperando a que ${r} escoja su equipo.` : o.listo ? `${r} ya escogió. Ahora te toca a ti.` : Du.real ? 'Escoge tu equipo. No pueden ser los dos del mismo.' : 'Escoge tu equipo para practicar.'}</p>`
     : amigo && M.dueno ? `<h2>Reta a un amigo</h2><p class="info">Mándale el enlace. Cuando entre, empiezan. No cierres esta pantalla.</p><div class="sala"><span>Código</span><b>${M.cod.toUpperCase()}</b></div><button class="gran" id="comparte">Compartir enlace</button>`
     : `<h2>Entrando a la sala</h2><p class="info">${M.tipo === 'azar' ? 'Conectando con tu rival.' : 'Esperando a quien te invitó. Si tarda, dile que abra el juego en la sala.'}</p>`;
