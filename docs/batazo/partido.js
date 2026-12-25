@@ -24,15 +24,15 @@ function ponBate() { recogerBate(); yo.g.visible = true; yo.g.position.set(-.98 
 const MENU = V(0, 0, -4.2);
 function ponMenu() { recogerBate(); yo.g.visible = true; yo.g.position.copy(MENU); yo.g.rotation.y = .16 * lado(); yo.casco(false); yo.puno = [.35, 1]; yo.mira = null; yo.anim('menu', { ciclo: true, t: 1, mezcla: 0 }); }
 const quitar = l => { l.forEach(m => m.quitar()); l.length = 0; };
-function limpiarCampo() { quitar(campo); quitar(corr); quitar(amigos); pit?.quitar(); rec?.quitar(); amp?.quitar(); pit = rec = amp = null; }
+function limpiarCampo() { if (banca) { for (const L of [banca.mio, banca.riv]) if (L.campo[0] !== campo[0]) for (const m of [...L.campo, L.rec, L.amp]) m?.quitar(); banca = null; } quitar(campo); quitar(corr); quitar(amigos); pit?.quitar(); rec?.quitar(); amp?.quitar(); pit = rec = amp = null; }
 const BARRIO = ['#d8402f', '#f0c03a', '#2f7fb0', '#eeeae0', '#3a8a55', '#e07a2a', '#6a4a9a', '#1c1c1e'];
 // Rival completo: lanzador, siete a la defensa, receptor y ampaya
-function hacerRival(e, local, barrio) {
-  limpiarCampo(); const U = e && uniforme(e, local), num = [45, 25, 12, 1, 5, 23, 7, 34, 19];
+function hacerRival(e, local, barrio, op = {}) { // op: tu propio equipo, contigo en tu puesto
+  if (!op.banca) limpiarCampo(); const U = e && uniforme(e, local), num = [45, 25, 12, 1, 5, 23, 7, 34, 19];
   const de = e?.bar, bajo = barrio || de;
-  const o = (i, x = {}) => de ? { ...U, tipo: 'npc', cara: [0, 1, 7, 3, 8, 5, 2, 9, 6][i], barba: [1, 0, 2, 0, 0, 0, 3, 0, 1][i], ...(i % 4 === 3 ? { camisa: BARRIO[(i + 3) % 8], ribete: BARRIO[(i + 3) % 8], pecho: '', num: '' } : { num: String(num[i]) }), pantalon: ['#39465c', '#c9c4b6', '#55606e', '#2b2f38', '#b9b3a2'][i % 5], ...(i % 3 === 2 ? { gorra: BARRIO[(i + 5) % 8], visera: BARRIO[(i + 5) % 8], ini: '' } : {}), apellido: '', chico: i ? 1 : 0, ...x } : barrio ? { tipo: 'npc', cara: [0, 1, 7, 3, 8, 5, 2, 9, 6][i], camisa: BARRIO[i % 8], pantalon: ['#39465c', '#c9c4b6', '#55606e', '#2b2f38'][i % 4], ribete: BARRIO[(i + 3) % 8], franja: 0, letra: '#fff', borde: '#0008', gorra: BARRIO[(i + 5) % 8], visera: BARRIO[(i + 5) % 8], ini: '', gLetra: '#0000', gBorde: '#0000', num: '', apellido: '', pecho: '', chico: 1, ...x } : { ...U, tipo: 'npc', cara: [1, 5, 3, 0, 8, 2, 9, 7, 6][i], barba: [0, 0, 1, 2, 0, 0, 0, 3, 0][i], medias: [0, 0, 1, 0, 0, 1, 0, 0, 0][i], gordo: i === 1 ? .02 : i === 4 ? .012 : 0, num: String(num[i]), apellido: apell()[(i * 3 + (e.ab.charCodeAt(0) % 7)) % 20], chico: i ? 1 : 0, ...x };
-  pit = Pel.crear(conTexto(o(0))); pit.g.position.set(0, bajo ? .10 : .254, -18.4); Mo.S.add(pit.g); pit.base0 = pit.g.position.clone();
-  F.puestos().forEach((p, i) => { if (!i) { campo.push(pit); return; } const m = Pel.crear(conTexto(o(i))); m.casa = V(p[0], 0, p[1]); m.g.position.copy(m.casa); Mo.S.add(m.g); campo.push(m); }); pit.casa = pit.base0.clone();
+  const gi = op.banca ? 3 : 0, o = (i, x = {}) => de ? { ...U, tipo: 'npc', cara: [0, 1, 7, 3, 8, 5, 2, 9, 6][i], barba: [1, 0, 2, 0, 0, 0, 3, 0, 1][i], ...(i % 4 === 3 ? { camisa: BARRIO[(i + 3) % 8], ribete: BARRIO[(i + 3) % 8], pecho: '', num: '' } : { num: String(num[i]) }), pantalon: ['#39465c', '#c9c4b6', '#55606e', '#2b2f38', '#b9b3a2'][i % 5], ...(i % 3 === 2 ? { gorra: BARRIO[(i + 5) % 8], visera: BARRIO[(i + 5) % 8], ini: '' } : {}), apellido: '', chico: i ? 1 : 0, ...x } : barrio ? { tipo: 'npc', cara: [0, 1, 7, 3, 8, 5, 2, 9, 6][i], camisa: BARRIO[i % 8], pantalon: ['#39465c', '#c9c4b6', '#55606e', '#2b2f38'][i % 4], ribete: BARRIO[(i + 3) % 8], franja: 0, letra: '#fff', borde: '#0008', gorra: BARRIO[(i + 5) % 8], visera: BARRIO[(i + 5) % 8], ini: '', gLetra: '#0000', gBorde: '#0000', num: '', apellido: '', pecho: '', chico: 1, ...x } : { ...U, tipo: 'npc', cara: [1, 5, 3, 0, 8, 2, 9, 7, 6][(i + gi) % 9], barba: [0, 0, 1, 2, 0, 0, 0, 3, 0][i], medias: [0, 0, 1, 0, 0, 1, 0, 0, 0][i], gordo: i === 1 ? .02 : i === 4 ? .012 : 0, num: String(num[i]), apellido: apell()[(i * 3 + gi + (e.ab.charCodeAt(0) % 7)) % 20], chico: i ? 1 : 0, ...x };
+  pit = Pel.crear(conTexto(o(0, op.banca ? { chico: 1 } : {}))); pit.g.position.set(0, bajo ? .10 : .254, -18.4); Mo.S.add(pit.g); pit.base0 = pit.g.position.clone();
+  F.puestos().forEach((p, i) => { if (!i) { campo.push(pit); return; } const m = i === op.yo ? defensor(G.yo, e, local) : Pel.crear(conTexto(o(i))); m.casa = V(p[0], 0, p[1]); m.g.position.copy(m.casa); Mo.S.add(m.g); campo.push(m); }); pit.casa = pit.base0.clone();
   if (!barrio) { rec = Pel.crear(conTexto(o(8, { tipo: 'rec', medias: 0 }))); Mo.S.add(rec.g); amp = Pel.crear(conTexto({ ...o(7), tipo: 'amp', camisa: de ? '#4a5a48' : '#1b1d22', pantalon: de ? '#39465c' : '#6b6e74', ribete: de ? '#4a5a48' : '#1b1d22', franja: 0, letra: '#0000', borde: '#0000', gorra: '#1b1d22', visera: '#1b1d22', gLetra: '#fff', ini: '', num: '', apellido: '', pecho: '', cara: 11, barba: 0, sinGuante: 1, gordo: .03, cuero: '#1b1d22' })); Mo.S.add(amp.g); }
   posDefensa(true);
 }
@@ -44,7 +44,7 @@ const marcha = (m, v) => { const r = v > 4.4; m.anim(r ? 'corre' : 'trote', { ci
 function ir(m, x, z, v, dt) { const dx = x - m.g.position.x, dz = z - m.g.position.z, d = Math.hypot(dx, dz); if (d < .12) return true; const s = Math.min(d, v * dt); m.g.position.x += dx / d * s; m.g.position.z += dz / d * s; girar(m, Math.atan2(dx, dz), dt); marcha(m, v); return false; }
 let AL = null; // en un duelo en línea, quién batea: { e, local, mio, orden }
 const colorMio = () => AL ? AL.e : partidoCaribe() ? PAIS[0] : miEq(), partidoCaribe = () => G?.partido?.fase === 'caribe', localMio = () => AL ? AL.local : G?.partido ? G.partido.casa : true;
-function hacerCorredores(bases) { quitar(corr); const e = colorMio(), U = uniforme(e, localMio()); for (let b = 1; b < 4; b++) if (bases[b]) { const q = AL?.orden.find(o => o.nombre === bases[b]), m = Pel.crear(conTexto({ ...U, tipo: 'corr', piel: q ? q.piel : undefined, barba: q ? q.barba : b % 3, cara: q ? q.cara : [0, 2, 8, 3][b], num: String(q ? q.num : 4 + b * 7), apellido: String(bases[b]).split(' ').pop(), chico: 1 })); m.base = b; const d = BASES[b + 1].clone().sub(BASES[b]).normalize(); m.g.position.copy(BASES[b]).addScaledVector(d, 2.8); mirarA(m, 0, 0); m.anim('listo', { ciclo: true, t: rnd(1.6), mezcla: 0 }); Mo.S.add(m.g); corr.push(m); } }
+function hacerCorredores(bases, e = colorMio(), local = localMio()) { quitar(corr); const U = uniforme(e, local); for (let b = 1; b < 4; b++) if (bases[b]) { const q = AL?.orden.find(o => o.nombre === bases[b]), m = Pel.crear(conTexto({ ...U, tipo: 'corr', piel: q ? q.piel : undefined, barba: q ? q.barba : b % 3, cara: q ? q.cara : [0, 2, 8, 3][b], num: String(q ? q.num : 4 + b * 7), apellido: String(bases[b]).split(' ').pop(), chico: 1 })); m.base = b; const d = BASES[b + 1].clone().sub(BASES[b]).normalize(); m.g.position.copy(BASES[b]).addScaledVector(d, 2.8); mirarA(m, 0, 0); m.anim('listo', { ciclo: true, t: rnd(1.6), mezcla: 0 }); Mo.S.add(m.g); corr.push(m); } }
 
 /* ---------- Ruta de corrido: se abre antes de cada base como en la vida real ---------- */
 const _d = V();
@@ -195,13 +195,13 @@ function vuelo(h, seg = 7.5) {
     paso = () => { const u = (reloj - t0) / seg, e = u < 1 ? (1 - Math.pow(1 - u, 1.9)) : 1; cp.getPoint(e, a); cm.getPoint(e, b); if (u <= 0.02) Cam.corte(a, b, 30); Cam.va_(a, b, lerp(34, 24, e), 30); Est.foco(V(0, 0, -4), e > .75 ? 10 : 24); if (u > 1.06) acaba(); };
   });
 }
-function salirAlMenu() { sesion++; $('#pod').hidden = false; $('#canto').className = ''; UI.pitch(''); UI.nota(''); UI.presenta(null); Son.timbre(false); Tele.limpia(); toque = null; paso = null; ritmo = 1; modo = 'menu'; Fx.limpia(); limpiarCampo(); esperas.length = 0; hacerYo(); camMenu(true); pizarraMenu(); Son.ambiente('menu'); }
+function salirAlMenu() { sesion++; Capa.limpia(); Juego.def = Juego.rob = null; $('#pod').hidden = false; $('#canto').className = ''; UI.pitch(''); UI.nota(''); UI.presenta(null); Son.timbre(false); Tele.limpia(); toque = null; paso = null; ritmo = 1; modo = 'menu'; Fx.limpia(); limpiarCampo(); esperas.length = 0; hacerYo(); camMenu(true); pizarraMenu(); Son.ambiente('menu'); }
 
 /* ---------- Un cuadro del juego ---------- */
 const _s = [];
 function cuadro(real) {
   const dt = Math.min(.05, real) * ritmo; reloj += dt; Mo.tiempo.value += dt; for (let i = esperas.length - 1; i >= 0; i--) if (reloj >= esperas[i].f) esperas.splice(i, 1)[0].r();
-  paso?.(reloj, dt); const L = [yo, ...campo, rec, amp, ...corr, ...amigos]; _s.length = 0; for (const m of L) if (m && m.g.visible) { m.tick(dt); const p = m.g.position; _s.push([p.x, p.y, p.z, m === yo ? .55 : .62, .8]); }
+  paso?.(reloj, dt); const L = [yo, ...campo, rec, amp, ...corr, ...amigos]; _s.length = 0; for (const m of L) if (m && m.g.visible) { m.tick(dt); const p = m.g.position, a = m.g.rotation.y, q = m.pose.p, x = q[0] * m.g.scale.x, z = q[2]; _s.push([p.x + Math.cos(a) * x + Math.sin(a) * z, p.y, p.z - Math.sin(a) * x + Math.cos(a) * z, m === yo ? .55 : .62, .8]); } // la sombra sigue al cuerpo aunque el movimiento lo lleve lejos de su punto
   vuelaBate(dt);
   if (Fx.bola.visible) { const p = Fx.bola.position; _s.push([p.x, 0, p.z, Math.max(.10, Fx.bola.scale.x * .06), 1]); }
   Fx.sombras(_s); Fx.tick(dt); Est.tick(dt); Cam.tick(dt); Mo.pintar();

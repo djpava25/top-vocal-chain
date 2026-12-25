@@ -25,11 +25,11 @@ const NV = [
 ];
 const APELL = ['Rosario', 'Peralta', 'De los Santos', 'Encarnación', 'Mejía', 'Tavárez', 'Polanco', 'Familia', 'Castillo', 'Ureña', 'Paulino', 'Liriano', 'Brito', 'Ogando', 'Severino', 'Arias', 'Mateo', 'Abreu', 'Guzmán', 'Báez'];
 const PIELES = ['#c98f66', '#a06a45', '#7a4b30', '#5b3522', '#3a2118'], BATES = ['#b98245', '#231914', '#7a1d1d', '#1c4d6b', '#d8b06a'];
-const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo' }, DESC = { pod: 'Batazos más lejos', con: 'Más margen al batear', vel: 'Corres más rápido', ojo: 'Lees mejor los lanzamientos' };
+const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo', gua: 'Guante', bra: 'Brazo' }, DESC = { pod: 'Batazos más lejos', con: 'Más margen al batear', vel: 'Corres y robas más rápido', ojo: 'Lees mejor los lanzamientos', gua: 'Llegas a más bolas y no se te caen', bra: 'Tiras más duro y más derecho' };
 // Especialidades: lo que se compra con puntos cuando ya entrenaste lo básico
 const ESPEC = [{ k: 'frio', n: 'Sangre fría', d: 'Más margen con corredor en segunda o tercera', p: 45 }, { k: 'pared', n: 'Contra la pared', d: 'Más margen cuando tienes dos strikes', p: 60 }, { k: 'lector', n: 'Lector de lanzadores', d: 'Sabes qué viene desde que suelta la bola', p: 80 }, { k: 'cierre', n: 'Dueño del cierre', d: 'Tus batazos salen más duros desde la séptima', p: 100 }];
 const atributos = (m, str) => { const a = { ...G.yo.at }, e = G.yo.esp || {}; if (e.frio && (m.bases[2] || m.bases[3])) a.con += 24; if (e.pared && str > 1) a.con += 24; if (e.cierre && m.ent > (m.inn || 9) - 3) a.pod += 24; return a; };
-const vacio = () => ({ jj: 0, vb: 0, h: 0, d2: 0, d3: 0, hr: 0, ci: 0, bb: 0, k: 0 });
+const vacio = () => ({ jj: 0, vb: 0, h: 0, d2: 0, d3: 0, hr: 0, ci: 0, bb: 0, k: 0, br: 0, cr: 0, dj: 0, de: 0, dg: 0, dh: 0 }); // br y cr: bases robadas y cogido robando; dj, de y dg: jugadas, errores y jugadas grandes a la defensa
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * .82;
 const avg = s => s.vb ? (s.h / s.vb).toFixed(3).replace(/^0/, '') : '.000', nivelAt = a => Math.round((a.pod + a.con + a.vel + a.ojo) / 4), costo = v => v >= 99 ? 0 : v < 50 ? 1 : v < 70 ? 2 : 3;
 
@@ -108,9 +108,9 @@ const P = {
     for (let s = 0; s < 900; s++) {
       if (m.outs >= 3) { m.outs = 0; m.bases = [0, 0, 0, 0]; if (m.alta) { m.alta = false; if (m.ent >= IN && (m.casa ? m.yo > m.el : m.el > m.yo)) return this.cerrar(m); m.lin[1][m.ent - 1] = 0; } else { if (m.ent >= IN && m.yo !== m.el) return this.cerrar(m); m.alta = true; m.ent++; m.lin[0][m.ent - 1] = 0; if (m.ent > IN) m.bases[2] = 'Corredor'; } }
       if (!m.alta && m.ent >= IN && (m.casa ? m.yo > m.el : m.el > m.yo)) return this.cerrar(m);
-      const mio = this.mio(m); if (mio && m.idx === 2) return 'yo';
+      const mio = this.mio(m); if (mio && m.idx === 2) return 'yo'; if (!mio && Defensa.toca(m)) return 'def';
       const quien = mio ? apell()[(m.idx * 2 + G.eq * 3) % 20] : ''; if (mio) m.idx = (m.idx + 1) % 9;
-      const a = (mio ? .02 : m.f * .09 - .03), x = Math.random(); let n = 0, t = '';
+      const a = (mio ? .02 : m.f * .09 - .03 + (Defensa.i() > 0 ? .012 : 0)), x = Math.random(); let n = 0, t = '';
       if (x < .085) { this.boleto(m, quien || 'x'); t = 'base por bolas'; } else if (x < .24 + a) { n = 1; t = 'sencillo'; } else if (x < .285 + a) { n = 2; t = 'doble'; } else if (x < .29 + a) { n = 3; t = 'triple'; } else if (x < .315 + a) { n = 4; t = 'jonrón'; } else { m.outs++; t = ['ponchado', 'rodado y out', 'elevado y out'][rnd(3) | 0]; if (mio && t === 'ponchado') m.lanz = { k: (m.lanz?.k || 0) + 1 }; }
       if (n) { m.hits[m.alta ? 0 : 1]++; let c = 0; const nb = [0, 0, 0, 0]; for (let b = 3; b > 0; b--) if (m.bases[b]) { const d = b + n + (n === 1 && b === 2 && Math.random() < .55 ? 1 : 0); if (d > 3) c++; else nb[d] = m.bases[b]; } if (n > 3) c++; else nb[n] = quien || 'x'; m.bases = nb; this.anota(m, c); if (c) t += c > 1 ? `, ${c} carreras` : ', 1 carrera'; }
       if (mio) m.log.push(`${quien}: ${t}`); if (m.log.length > 4) m.log.shift();
@@ -151,6 +151,6 @@ const T = {
     const s = G.serie; if (!gano) return this.fin({ campeon: true, caribe: 'perdio' }); s.g++; if (s.g > 1) { G.caribes = (G.caribes || 0) + 1; return this.fin({ campeon: true, caribe: 'gano' }); } s.riv = s.sig; return { paso: 'caribe2' };
   },
   fin(r) { // cierra la temporada
-    const k = cat(), s = G.stats, pr = s.vb ? s.h / s.vb : 0, mvp = pr >= .38 && s.hr >= (k < 5 ? 4 : 6); const sube = k === 5 && G.nv < 5 && (r.fuera !== 'reg' || pr >= .3); if (k > 5 && (r.campeon || pr >= .33)) G.ngl = Math.min(4, (G.ngl || 0) + 1); const f = { ed: G.yo.edad, eq: G.eq, cat: k, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera }; G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; if (!(k === 5 && G.gl)) G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); Banco.cierre(); return { ...r, cierre: f, sube, de };
+    const k = cat(), s = G.stats, pr = s.vb ? s.h / s.vb : 0, mvp = pr >= .38 && s.hr >= (k < 5 ? 4 : 6), oro = (s.dj || 0) >= 16 && (s.de || 0) < 2 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .36 : .24); const sube = k === 5 && G.nv < 5 && (r.fuera !== 'reg' || pr >= .3); if (k > 5 && (r.campeon || pr >= .33)) G.ngl = Math.min(4, (G.ngl || 0) + 1); const f = { ed: G.yo.edad, eq: G.eq, cat: k, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera, ...(oro ? { oro } : {}) }; if (oro) { G.oros = (G.oros || 0) + 1; G.yo.pts += 6; } G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; if (!(k === 5 && G.gl)) G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); Banco.cierre(); return { ...r, cierre: f, sube, de };
   },
 };

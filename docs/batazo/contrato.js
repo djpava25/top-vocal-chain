@@ -12,7 +12,7 @@ const TIENDA = [
 const caraNueva = y => { if (!y || y.cv === 2) return y; const { piel, ...z } = y; return { ...z, cara: [[3, 8], [1, 8], [0, 0], [2, 2], [7, 7]][piel ?? 1]?.[(y.cara || 0) % 2] ?? 1, barba: y.barba ? 1 : 0, medias: 1, cv: 2 }; };
 const Banco = {
   /* ---------- Cuánto vales y qué te ofrecen ---------- */
-  valor(y = G.yo, s = null, x = {}) { const n = nivelAt(y.at), pr = s?.vb > 7 ? s.h / s.vb : .27, f = clamp(1 + (pr - .27) * 2.2 + ((s?.hr ?? 3) - 3) * .035 + (x.mvp ? .35 : 0) + (x.campeon ? .15 : 0), .72, 2.3); return redondo(4.2e5 * Math.pow(1.075, n - 35) * f); },
+  valor(y = G.yo, s = null, x = {}) { const n = nivelAt(y.at), pr = s?.vb > 7 ? s.h / s.vb : .27, f = clamp(1 + (pr - .27) * 2.2 + ((s?.hr ?? 3) - 3) * .035 + (x.mvp ? .35 : 0) + (x.campeon ? .15 : 0) + (x.oro ? .15 : 0) + Math.min(.2, (s?.br || 0) * .012), .72, 2.3); return redondo(4.2e5 * Math.pow(1.075, n - 35) * f); },
   ultimo: () => G.historial[G.historial.length - 1] || null,
   numeros(o, a = o.a) { if (o.pr) { const q = CATS[o.pr], b = redondo(o.s); return { sal: q.s, bono: b, jr: q.jr, tot: b + q.s }; } const [k, b] = PLAZO[a], sal = redondo(o.s * k), bono = redondo(o.s * o.b * b); return { sal, bono, jr: redondo(o.s * o.j, 5e3), tot: sal * a + bono }; },
   oferta(e, v, k) { return { e, s: redondo(v * k), s0: redondo(v * k), t: +rnd(1.07, 1.34).toFixed(3), p: 3, a: 2, b: +rnd(.07, .2).toFixed(3), j: +rnd(.005, .017).toFixed(4), u: 0, f: 0, d: rnd(FRASEG.length) | 0 }; },
@@ -36,8 +36,8 @@ const Banco = {
   /* ---------- La paga de cada juego ---------- */
   cobra(m, r, c) {
     const k = cat(), L = [], l = m.linea, reg = m.fase === 'reg'; let t = 0; const mete = (n, v, r = 1000) => { v = Math.round(v / r) * r; if (v > 0) { L.push([n, v]); t += v; } };
-    if (!k) { mete('Pasaron la gorra', l.hr * rnd(350, 700) + l.h * 60 + l.ci * 50, 25); if (r?.campeon) mete('Premio del torneo del barrio', 15000); this.entra(t); return { L, t }; }
-    mete(reg ? 'Tu sueldo por este juego' : 'Tu paga de postemporada', c.s / regs() * (reg ? 1 : .6)); if (l.hr && c.jr) mete(`${l.hr} ${l.hr === 1 ? 'jonrón' : 'jonrones'}`, l.hr * c.jr); if (k > 4 && (l.h > 2 || l.hr > 1)) mete('Jugador del partido', c.s * .03);
+    if (!k) { mete('Pasaron la gorra', l.hr * rnd(350, 700) + l.h * 60 + l.ci * 50 + (l.br || 0) * 90 + (l.dg || 0) * 120, 25); if (r?.campeon) mete('Premio del torneo del barrio', 15000); this.entra(t); return { L, t }; }
+    mete(reg ? 'Tu sueldo por este juego' : 'Tu paga de postemporada', c.s / regs() * (reg ? 1 : .6)); if (l.hr && c.jr) mete(`${l.hr} ${l.hr === 1 ? 'jonrón' : 'jonrones'}`, l.hr * c.jr); if (l.br && c.jr) mete(`${l.br} ${l.br === 1 ? 'base robada' : 'bases robadas'}`, l.br * c.jr * .4); if (l.dg && c.jr) mete(`${l.dg} ${l.dg === 1 ? 'jugada grande' : 'jugadas grandes'}`, l.dg * c.jr * .4); if (k > 4 && (l.h > 2 || l.hr > 1)) mete('Jugador del partido', c.s * .03);
     if (r?.paso === 'rr' || r?.paso === 'semi') mete('Bono por clasificar', c.s * .06); if (r?.paso === 'final' && k > 4) mete('Bono por llegar a la final', c.s * .1); if (r?.paso === 'campeon' || r?.campeon && k !== 5) mete('Bono de campeón', c.s * .25); if (r?.caribe === 'gano') mete('Premio de la Serie del Caribe', c.s * .3); this.entra(t); return { L, t };
   },
   cierre() { if (!G.con) return; if (G.comp?.acad) G.yo.pts += 10; if (cat() < 5) return; G.con.q--; if (G.con.q < 1) { if (cat() === 5 && G.gl) G.con.q = 1; else this.abre(); } }, // termina la temporada: se gasta un año del contrato
@@ -46,7 +46,7 @@ const Banco = {
   compra(x) { const p = this.precio(x); if (this.tiene(x) || (G.din || 0) < p) return false; G.din -= p; (G.comp ||= {})[x.k] = x.at ? G.temp : 1; if (x.at) G.yo.at[x.at] = Math.min(99, G.yo.at[x.at] + 2); guardar(); return true; },
   /* ---------- Carreras de antes del dinero y de las caras nuevas ---------- */
   alDia(g) {
-    if (!g || g.v !== 2) return g; g.yo = caraNueva(g.yo);
+    if (!g || g.v !== 2) return g; g.yo = caraNueva(g.yo); { const a = g.yo.at, d = Math.round(clamp(nivelAt(a) * .72 + 12, 30, 84)); a.gua ??= d; a.bra ??= d; } // guante y brazo, para las carreras de antes de la defensa
     if (!g.con) { const G_ = G; G = g; g.con = { s: this.valor(), jr: 1e4, a: 1, q: 1 }; g.din = 0; g.gan = 0; g.comp = {}; this.entra(redondo(g.con.s * Math.min(12, g.carrera.jj) / REG)); this.abre(); g.estreno = 1; G = G_; } return Esc.alDia(g);
   },
   sanea(n, g) { // rearma el dinero de una carrera que llega por un enlace
