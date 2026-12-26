@@ -99,8 +99,8 @@ function defensor(y, e, local) { // tu pelotero con guante y gorra; de pitcher n
   if (igual) { const q = m.quitar; m.quitar = () => { o.texto = null; q(); }; } m.casco(false); m.yo = true; if (o.zurdo) { m.g.scale.x = -1; m.zurdo = true; } return m;
 }
 function bateadorNpc(e, local, k = 0) { // el que batea cuando tú no
-  const m = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'corr', cara: [2, 5, 7, 9, 0, 3][k % 6], barba: k % 4, num: String([9, 28, 14, 6, 41, 33][k % 6]), apellido: apell()[(k * 7 + 3) % 20], chico: 1, bate: 1, madera: BATES[k % 5] }));
-  m.base = 0; m.g.position.set(-.98, 0, .62); m.g.rotation.y = Math.PI / 2; m.puno = [1, 1]; m.anim('guardia', { ciclo: true, mezcla: 0 }); Mo.S.add(m.g); return m;
+  const m = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'corr', cara: [2, 5, 7, 9, 0, 3][k % 6], barba: k % 4, num: String([9, 28, 14, 6, 41, 33][k % 6]), apellido: apell()[(k * 7 + 3) % 20], chico: 1, bate: 1, madera: BATES[k % 5], bt: [0, 1, 0, 2, 5, 0, 7, 6, 3, 0, 8, 4][k % 12] }));
+  m.base = 0; m.g.position.set(-.98, 0, .62); m.g.rotation.y = Math.PI / 2; m.puno = [1, 1]; m.anim(Pel.guardia(m), { ciclo: true, mezcla: 0 }); Mo.S.add(m.g); return m;
 }
 // Deslizarse: el cuerpo recorre lo que falta y los pies llegan a la base .62 s después
 function desliza(m, B, t = 0) { const d = V(B.x - m.g.position.x, 0, B.z - m.g.position.z), L = d.length(); d.divideScalar(L || 1); m.g.rotation.y = Math.atan2(d.x, d.z); m.anim('desliza', { t, mezcla: .09 }); Son.toca('bate2', .12, { vel: .6 }); return { d, P0: m.g.position.clone(), extra: L - 3.5, t0: reloj, polvo: 0 }; }
@@ -145,8 +145,8 @@ function escenaDef(pl, m, ses, op = {}) {
     const recibe = pl.tipo === 'recibe' || pl.tipo === 'pivote', base = recibe ? BASES[pl.b] : null, com = recibe ? campo[pl.cu] : null; // recibes el tiro de un compañero
     let I = pl.I; const izq = recibe ? V(pl.dir.z, 0, -pl.dir.x) : null, est_ = recibe ? pl.alto > 1.6 ? 'estiraa' : pl.alto < .6 ? 'estirab' : 'estira' : ''; let gd = recibe ? base.clone().addScaledVector(pl.dir, .18 + { estira: 1.48, estirab: 1.40, estiraa: .42 }[est_]).addScaledVector(izq, pl.ds).setY(pl.alto) : I.p, tI = recibe ? pl.t : I.t, alta = !recibe && pl.aire && I.p.y > 1.25;
     const M_ = recibe ? base.clone().addScaledVector(pl.dir, .18) : V(I.p.x + h.x * (alta ? .30 : .42), 0, I.p.z + h.z * (alta ? .30 : .42)); if (recibe) { const s = pl.F0.clone().sub(base).setY(0); f.g.position.copy(base).addScaledVector(s.normalize(), Math.min(5.5, pl.F0.distanceTo(base))); }
-    let Q = recibe ? M_ : null, v = 0, tap = null, est = 'espera', lanceT = null, quien = null, tC = null, cal = 0, S = null, t = -PRE, listoYa = false, nota = '', pasoYa = false, dirL = null, L0 = null, lej = 0, tiro = null, segundo = null, ops = [], mejor = 0, tPerf = 0, res = null, tFin = null, cam = 0, relevo = false, swing = false, golpe = false, sono = {}, corta = false;
-    const una = (k, g) => { if (!sono[k]) { sono[k] = 1; g(); } }, corredores = corr.filter(x => x !== bat).map(x => ({ m: x, R: pl.R.find(y => y.de === x.base), s: x.base + 2.8 / 27.4 })), CB = { m: bat, R: pl.R.find(y => y.de === 0) || { de: 0, a: 1, lim: pl.lim1 }, s: 0, bat: true }; corredores.push(CB);
+    let Q = recibe ? M_ : null, v = 0, tap = null, est = 'espera', lanceT = null, quien = null, tC = null, cal = 0, S = null, t = -PRE, listoYa = false, nota = '', pasoYa = false, dirL = null, L0 = null, lej = 0, tiro = null, segundo = null, ops = [], mejor = 0, tPerf = 0, res = null, tFin = null, cam = 0, relevo = false, swing = false, golpe = false, sono = {}, corta = false, carga = false;
+    const cgT = -(bat.o.bt ? Pel.dur(Pel.carga(bat)) - .04 : .42) - .16, una = (k, g) => { if (!sono[k]) { sono[k] = 1; g(); } }, corredores = corr.filter(x => x !== bat).map(x => ({ m: x, R: pl.R.find(y => y.de === x.base), s: x.base + 2.8 / 27.4 })), CB = { m: bat, R: pl.R.find(y => y.de === 0) || { de: 0, a: 1, lim: pl.lim1 }, s: 0, bat: true }; corredores.push(CB);
     const reac = .46 - gua * .0022, vT = Defensa.tiro(), dHasta = a => Math.hypot(a.x - f.g.position.x, a.z - f.g.position.z), ayuda = (G.yo.defn || 0) < 4, sola = pl.linea && pl.inf ? -.1 : !pl.aire && I.t < 1.3 ? .04 : (pl.aire && !pl.linea ? .42 : .28) + clamp(xNv(nivel()), 0, 5) * .025; // si no tocas, arranca solo un poco después; tocar rápido te gana pasos
     const suelto = g => pl.R.filter(x => !res?.fuera.includes(x.de) && g(x));
     Juego.def = { get fase() { return est; }, get t() { return t; }, get lej() { return lej; }, get lanceT() { return lanceT; }, get I() { return I; }, get tI() { return tI; }, get punto() { return I.p; }, get M() { return M_; }, get man() { return man && !fijo; }, get hay() { return hay; }, f, pl, ideal: null, ops: null, tecla: k => {
@@ -207,7 +207,7 @@ function escenaDef(pl, m, ses, op = {}) {
     paso = (_, dt) => {
       if (ses !== sesion) { Capa.limpia(); Juego.def = null; return fin(null); } t = reloj - t0; if (UI.vista !== 'juego') return;
       /* lanzamiento y batazo */
-      if (t < 0) { const ini = tS - 1.525; if (t > ini && pit.act !== 'lanza') pit.anim('lanza', { t: Math.max(0, t - ini), mezcla: .2 }); if (t < tS) { b.visible = t > ini + .3; pit.mano('R', b.position); } else { const u = (t - tS) / -tS; VP.y > 0 && una('sale', () => { pit.mano('R', VP); }); b.visible = true; b.position.lerpVectors(VP, BB, u); b.position.y += u * (1 - u) * .5; } if (t > -.24 && !swing) { swing = true; bat.swing(.4, .4, SW0, (Pel.clips.tc - SW0) / .24, .06); } }
+      if (t < 0) { const ini = tS - 1.525; if (t > ini && pit.act !== 'lanza') pit.anim('lanza', { t: Math.max(0, t - ini), mezcla: .2 }); if (t < tS) { b.visible = t > ini + .3; pit.mano('R', b.position); } else { const u = (t - tS) / -tS; VP.y > 0 && una('sale', () => { pit.mano('R', VP); }); b.visible = true; b.position.lerpVectors(VP, BB, u); b.position.y += u * (1 - u) * .5; } if (t > cgT && !carga) { carga = true; bat.anim(Pel.carga(bat), { mezcla: .16 }); } if (t > -.24 && !swing) { swing = true; bat.swing(.4, .4, SW0, (Pel.clips.tc - SW0) / .24, .06); } }
       else if (!golpe) { golpe = true; est = recibe ? 'espera' : 'corre'; bat.vel = 1; Son.batazo(.75); Fx.chispas(BB, 14, ['#fff', '#ffd23f'], 4, 3); Voz.sale(pl); rec.anim('parado', { ciclo: true, mezcla: .5 }); amp.anim('parado', { ciclo: true, mezcla: .5 }); }
       /* la bola */
       if (t >= 0) { const i = t / DT, k = Math.min(i | 0, tr.pts.length - 1), z = Math.min(k + 1, tr.pts.length - 1);
@@ -295,7 +295,7 @@ const posReceptor = () => { if (!rec) return; rec.g.position.set(0, 0, 1.55); re
 
 /* ---------- Lo que dice la cabina en cada jugada ---------- */
 const Voz = {
-  k: () => (G.yo.pos || 'SS').toLowerCase(), entra() { Son.habla('d_en_' + this.k(), { dura: 3 }); },
+  k: () => (G.yo.pos || 'SS').toLowerCase(), entra() { if (!Son.enReal()) Son.habla('d_en_' + this.k(), { dura: 3 }); },
   sale(pl) { const t = pl.tipo; if (t === 'recibe') return Son.habla('d_corto', { dura: 2 }); if (t === 'pivote') return Son.habla('d_dobleop', { dura: 2 }); Son.habla((t === 'elevado' || t === 'globo' ? 'd_ele_' : t === 'linea' ? 'd_lin_' : t === 'sencillo' ? 'd_sen_' : 'd_rod_') + (t === 'globo' ? 'inf' : this.k()), { dura: 2 }); },
   coge(pl, lance) { Son.habla(lance ? 'd_lance' : pl.aire ? 'd_out' : 'd_tiene', { dura: 2 }); if (lance) Son.cola('c_guante', { dura: 5 }); },
   tira(a) { if (a !== 1) Son.cola('d_tira' + a, { dura: 1.6 }); },
@@ -367,7 +367,7 @@ function escenaRobo(m, b, ses, op = {}) { // termina con { quieto, sorpresa, nad
       /* ¿quieto u out? */
       if (tB !== null && !res) { const fin_ = Math.max(tB, tTag); if (Math.abs(tB - tTag) < .5 && reloj > Math.min(tB, tTag) - .42 && reloj < fin_ + .12) ritmo = .4; else ritmo = 1; if (reloj > fin_ + .05) { const ok = tB < tTag; res = { quieto: ok, margen: Math.abs(tB - tTag) }; est = 'cierra'; amp.anim(ok ? 'quieto' : 'sacado', { mezcla: .12 }); setTimeout(() => { ritmo = 1; }, 260); UI.canto(ok ? '¡Quieto!' : '¡Out!', ok ? `Te robaste la ${NB[b + 1]}` : `Te cogieron por ${Math.max(.01, res.margen).toFixed(2)} s`, ok ? 'oro' : ''); if (ok) { Son.grito(1); Est.animo = 1.7; Voz.robada(b + 1); } else { Son.uy(); Voz.cogido(b + 1); } tFin = reloj + 2.3; } }
       if (est === 'cierra' && antes && !res) { /* no pasa */ } if (tFin !== null && reloj >= tFin) return cierra();
-      for (const q of [bat]) if (reloj - tM > .7 && est !== 'ventaja' && q.act === 'guardia' && tA !== null) q.anim('parado', { ciclo: true, mezcla: .5 });
+      for (const q of [bat]) if (reloj - tM > .7 && est !== 'ventaja' && q.act.startsWith('guardia') && tA !== null) q.anim('parado', { ciclo: true, mezcla: .5 });
       /* cámara */
       const y = yo.g.position; if (vuelta !== null && (est === 'vira' || est === 'cierra' && tA === null)) { if (cam !== 5 && reloj - tM > Math.min(vuelta, .62) + .05) { cam = 5; Cam.vista = 0; Cam.vx = 0; Cam.corte(V(A.x + per.x * 5.0 + dir.x * 1.9, 1.15, A.z + per.z * 5.0 + dir.z * 1.9), V(A.x + dir.x * 1.1, .72, A.z + dir.z * 1.1), 38); Est.foco(A, 6); } }
       else if (tA === null) { if (cam === 5) cam = 0; const c = pos(Math.max(ven, 2.4)).clone(), d = V(MO.x - c.x, 0, MO.z - c.z).normalize(), s = V(-d.z, 0, d.x), z = b === 1 ? 1 : -1, p = V(c.x - d.x * 6.6 + s.x * 1.15 * z, 2.05, c.z - d.z * 6.6 + s.z * 1.15 * z), q = V(c.x + d.x * 12, 1.15, c.z + d.z * 12); cam ? Cam.va_(p, q, 25, 5) : (Cam.vista = -.03, Cam.vx = Mo.w > Mo.h ? .17 : 0, Cam.corte(p, q, 25)); cam ||= 1; Est.foco(c, 8); }

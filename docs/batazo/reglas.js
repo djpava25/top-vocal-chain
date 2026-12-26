@@ -25,6 +25,8 @@ const NV = [
 ];
 const APELL = ['Rosario', 'Peralta', 'De los Santos', 'Encarnación', 'Mejía', 'Tavárez', 'Polanco', 'Familia', 'Castillo', 'Ureña', 'Paulino', 'Liriano', 'Brito', 'Ogando', 'Severino', 'Arias', 'Mateo', 'Abreu', 'Guzmán', 'Báez'];
 const PIELES = ['#c98f66', '#a06a45', '#7a4b30', '#5b3522', '#3a2118'], BATES = ['#b98245', '#231914', '#7a1d1d', '#1c4d6b', '#d8b06a'];
+// Estilos de bateo: cambia la postura, el bate y la pierna; el swing pega igual en todos
+const ESTILO = ['Clásico', 'Manos arriba', 'Plantado', 'De frente', 'Bate al pitcher', 'Patada alta', 'Bate inquieto', 'Agachado', 'Toquecito'];
 const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo', gua: 'Guante', bra: 'Brazo', rec: 'Recta', ctl: 'Control', mov: 'Quiebre', agu: 'Aguante' }, DESC = { pod: 'Batazos más lejos', con: 'Más margen al batear', vel: 'Corres y robas más rápido', ojo: 'Lees mejor los lanzamientos', gua: 'Llegas a más bolas y no se te caen', bra: 'Tiras más duro y más derecho', rec: 'Lanzas más duro', ctl: 'La bola va donde apuntas', mov: 'Tus lanzamientos rompen más', agu: 'El brazo te dura más entradas' };
 // Especialidades: lo que se compra con puntos cuando ya entrenaste lo básico
 const ESPEC = [{ k: 'frio', n: 'Sangre fría', d: 'Más margen con corredor en segunda o tercera', p: 45 }, { k: 'pared', n: 'Contra la pared', d: 'Más margen cuando tienes dos strikes', p: 60 }, { k: 'lector', n: 'Lector de lanzadores', d: 'Sabes qué viene desde que suelta la bola', p: 80 }, { k: 'cierre', n: 'Dueño del cierre', d: 'Tus batazos salen más duros desde la séptima', p: 100 }];

@@ -1,0 +1,84 @@
+// La fiesta del jonrón: el equipo sale del dugout, te espera en home, te ponen la cadena y la celebran contigo.
+const Fiesta = {
+  /* ---------- La cadena: eslabones gruesos y un medallón con la letra del equipo. Se arma una sola vez ---------- */
+  EJE: V(0, 1.615, .03), // de ahí cuelga: el cuello del que la lleva, o las manos del que la trae
+  arma() {
+    if (this.g) return this.g; const M = (x, y, z) => [[x, y, z], [-x, y, z]], [a, b, c, d, e] = [M(.078, 1.648, -.036), M(.114, 1.612, .034), M(.121, 1.535, .122), M(.108, 1.43, .186), M(.070, 1.325, .208)], L = [[0, 1.658, -.06], a[0], b[0], c[0], d[0], e[0], [.026, 1.262, .214], [-.026, 1.262, .214], e[1], d[1], c[1], b[1], a[1]].map(p => V(...p)), cu = new THREE.CatmullRomCurve3(L, true, 'centripetal'), n = 38, t = new THREE.TorusGeometry(.0158, .0058, 6, 12), P = [], N_ = [], I_ = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = V(1, 1.55, 1), v = V(), Y = V(0, 1, 0), na = new THREE.Matrix3();
+    for (let i = 0; i < n; i++) { const u = i / n, p = cu.getPointAt(u), h = cu.getTangentAt(u); q.setFromUnitVectors(Y, h).multiply(new THREE.Quaternion().setFromAxisAngle(Y, i % 2 ? .35 : .35 + Math.PI / 2)); m.compose(p.sub(this.EJE), q, s); na.getNormalMatrix(m); const o = P.length / 3, a_ = t.attributes; for (let k = 0; k < a_.position.count; k++) { v.fromBufferAttribute(a_.position, k).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(a_.normal, k).applyMatrix3(na).normalize(); N_.push(v.x, v.y, v.z); } for (const k of t.index.array) I_.push(k + o); }
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N_, 3)); ge.setIndex(I_); t.dispose();
+    const oro = new THREE.MeshStandardMaterial({ color: '#ffc648', metalness: 1, roughness: .27 }), g = new THREE.Group(), cad = new THREE.Mesh(ge, oro), med = new THREE.Group(); cad.castShadow = true; med.position.set(0, 1.245, .222).sub(this.EJE);
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(.088, .0115, 8, 40), oro), arg = new THREE.Mesh(new THREE.TorusGeometry(.015, .0052, 6, 14), oro), dis = new THREE.Mesh(new THREE.CylinderGeometry(.087, .087, .014, 40), [oro, new THREE.MeshStandardMaterial({ roughness: .34, metalness: .15 }), oro]); aro.position.y = dis.position.y = -.108; arg.position.y = -.008; dis.rotation.x = Math.PI / 2; aro.castShadow = true; med.add(aro, arg, dis); g.add(cad, med); g.visible = false; this.med = med; this.cara = dis.material[1]; return this.g = g;
+  },
+  // La cara del medallón: la letra de la gorra con piedritas alrededor
+  letra(e, zurdo) {
+    const k = [e.id, e.ini, e.c].join(); if (this.k !== k) { this.k = k; const c = document.createElement('canvas'); c.width = c.height = 192; const x = c.getContext('2d'), os = e.osc; x.fillStyle = os ? '#131313' : e.c; x.fillRect(0, 0, 192, 192); const r = x.createRadialGradient(70, 60, 10, 96, 96, 110); r.addColorStop(0, '#ffffff40'); r.addColorStop(1, '#00000038'); x.fillStyle = r; x.fillRect(0, 0, 192, 192);
+      for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, X = 96 + Math.cos(a) * 80, Y = 96 + Math.sin(a) * 80; x.fillStyle = '#ffffff'; x.beginPath(); x.arc(X, Y, 5.6, 0, 7); x.fill(); x.fillStyle = '#9fc4ff'; x.beginPath(); x.arc(X + 1.4, Y + 1.6, 2.6, 0, 7); x.fill(); }
+      const t = String(e.ini || e.ap || 'B').slice(0, 3), cur = t.length < 3; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = cur ? `${t.length > 1 ? 92 : 118}px Molle,"Saira Condensed",cursive` : '900 74px "Saira Condensed",sans-serif'; x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = '#00000088'; x.strokeText(t, 94, 100, 128); x.fillStyle = os ? e.c : e.c2 && e.c2 !== e.c ? e.c2 : '#fff'; x.fillText(t, 94, 100, 128);
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.center.set(.5, .5); tx.rotation = Math.PI / 2; this.cara.map?.dispose(); this.cara.map = tx; this.cara.needsUpdate = true; } this.med.scale.x = zurdo ? -1 : 1;
+  },
+  quita() { if (this.g) { this.g.removeFromParent(); this.g.visible = false; } this.modo = ''; },
+  // Cada cuadro: en la mano del que corre, abierta entre sus dos manos, o colgada del cuello con su peso
+  lleva(modo, m, dt, w = 0) {
+    const g = this.arma(), de = this.modo !== modo; this.modo = modo; g.visible = true;
+    if (modo === 'puesta') { const h = m.huesoDe('col2'); if (g.parent !== h) { h.add(g); g.position.copy(this.EJE).sub(h.userData.o || (h.userData.o = m.origen('col2'))); g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1); this.a = 0; this.v = 0; this.y = null; } h.getWorldQuaternion(this.q ||= new THREE.Quaternion()).invert(); const d = (this.d ||= V()).set(0, -1, 0).applyQuaternion(this.q), y = m.hueso('col2').y, vy = this.y === null || !dt ? 0 : (y - this.y) / dt, ac = dt ? clamp((vy - (this.vy || 0)) / dt, -60, 60) : 0; this.y = y; this.vy = vy; const me = Math.max(0, Math.atan2(d.z, -d.y)); this.v += ((me - this.a) * 70 - this.v * 6.5 - Math.min(0, ac + 6) * .16) * dt; this.a += this.v * dt; if (this.a < 0) { this.a = 0; this.v = Math.abs(this.v) * .3; } g.rotation.x = -Math.min(1.1, this.a); g.rotation.z = clamp(Math.atan2(d.x, -d.y), -.5, .5) * .5; return; }
+    if (g.parent !== Mo.S) { Mo.S.add(g); g.rotation.set(0, 0, 0); } const p = m.mano('R', _p); if (modo === 'mano') { const t = reloj * 9; g.scale.set(.34, 1, .55); g.rotation.set(Math.sin(t) * .28, m.g.rotation.y, Math.cos(t * .7) * .16, 'YXZ'); g.position.copy(p).add(V(0, -.045, 0)); return; }
+    const l = m.mano('L', _q); g.scale.set(lerp(1.42, 1.06, w), 1, lerp(1.1, 1, w)); g.rotation.set(0, m.g.rotation.y + Math.PI, 0); g.position.copy(p).add(l).multiplyScalar(.5); g.position.y += lerp(.0, .02, w); void de;
+  },
+  /* ---------- Los compañeros: los del terreno sin guante, y dos con casco. Si no hay equipo armado, se crean ---------- */
+  gente(e, local) {
+    const U = uniforme(e, local), L = []; if (banca && Defensa.i() >= 0) for (const m of banca.mio.campo) if (!m.yo && L.length < 7) { m.prest = true; if (m.piezas.guante) m.piezas.guante.visible = false; L.push(m); }
+    const n0 = L.length, faltan = [n0 < 5 ? 7 - n0 : 0, 2]; for (let t = 0; t < 2; t++) for (let i = 0; i < faltan[t]; i++) { const c = t === 1, k = i + t * 7, m = Pel.crear(conTexto({ ...U, tipo: c ? 'corr' : 'npc', sinGuante: 1, cara: [1, 7, 5, 3, 9, 2, 10, 8, 4][k], barba: [0, 1, 2, 0, 3, 0, 1, 2, 0][k], medias: k % 3 === 1 ? 1 : 0, num: String([10, 23, 44, 28, 5, 17, 31, 13, 2][k]), apellido: apell()[(k * 5 + 2) % 20], chico: 1 })); Mo.S.add(m.g); L.push(m); }
+    for (const m of L) { m.g.visible = true; m.mira = null; m.vel = 1; m.puno = [.25, .25]; amigos.push(m); } return L;
+  },
+  recoge() { this.quita(); for (const m of amigos) if (m.prest) { m.prest = false; m.mira = null; m.vel = 1; m.puno = [.35, .35]; if (m.piezas.guante) m.piezas.guante.visible = true; m.g.visible = false; if (m.casa) m.g.position.copy(m.casa); } const L = amigos.filter(m => !m.casa || !banca?.mio.campo.includes(m)); amigos.length = 0; quitar(L); },
+};
+
+/* ---------- Las tres tomas: la vuelta, el dugout que se vacía y la cadena en home ---------- */
+function celebrarHR(j) {
+  return new Promise(fin => {
+    const ses = sesion, e = colorMio(), t0 = reloj, k = lado(), al = Mo.w / Mo.h < 1; let fase = 0, tF = reloj, listo = false; Est.animo = 1.6; limpiaBolas(); quitar(corr); Fiesta.recoge(); const L = Fiesta.gente(e, localMio()), trae = L[0]; Fiesta.arma(); Fiesta.letra(e, yo.zurdo);
+    campo.forEach(m => { if (m !== pit) m.g.position.copy(m.casa); m.anim('parado', { ciclo: true, mezcla: 0 }); }); verReceptor(false); recogerBate(); yo.lleva = false; yo.g.visible = true; yo.casco(true); yo.sale = null; yo.mira = null; yo.puno = [.4, .3]; yo.vel = 1; Cam.vista = 0; Cam.vx = 0;
+    const acaba = () => { if (listo) return; listo = true; toque = null; paso = null; Tele.nitido(); Fiesta.recoge(); yo.mira = null; yo.vel = 1; fin(); }; toque = () => { if (reloj - t0 < .6 || reloj - tF < .35) return; fase < 2 ? home() : acaba(); };
+    /* 1. la vuelta: doblando por tercera, con la mano arriba */
+    let s = 1.12; const v = 3.1, sig = () => { ruta(s, 4, _p); const h = yo.g.rotation.y, d = V(Math.sin(h), 0, Math.cos(h)), l = V(d.z, 0, -d.x); return [_p.clone().addScaledVector(d, 4.3).addScaledVector(l, 1.0).setY(1.28), _p.clone().addScaledVector(d, .3).setY(1.22)]; };
+    L.forEach(m => { m.g.visible = false; }); ruta(s, 4, yo.g.position); correr(yo, s, 4, .5, v, 'festeja'); { const [p, m] = sig(); Cam.corte(p, m, 23); }
+    /* 2. se vacía el dugout: saltan la baranda y arrancan para home */
+    let sal = null; const dugout = () => {
+      fase = 1; tF = reloj; yo.g.visible = false; const D = (Est.info?.dug || []).filter(q => q[3] < 0), n = D[0] ? V(Math.sin(D[0][4]), 0, Math.cos(D[0][4])) : V(.94, 0, -.34), A = D[0] ? V(D[0][0], 0, D[0][2]).addScaledVector(n, 1.1) : V(-12.4, 0, 2.2), B = D[1] ? V(D[1][0], 0, D[1][2]).addScaledVector(V(Math.sin(D[1][4]), 0, Math.cos(D[1][4])), 1.1) : V(-12.9, 0, -2.6), C = A.clone().lerp(B, .45), hay = !!D[0];
+      sal = L.map((m, i) => { const u = [.42, .12, .74, .28, .95, .56, .02, .85, .36][i % 9], p = A.clone().lerp(B, u), h = V(-p.x, 0, -p.z).normalize(), r = [.30, .12, .20, -.10, .02, -.34, -.22, -.42, -.55][i % 9]; m.g.visible = true; m.g.rotation.y = Math.atan2(h.x, h.z); m.anim('corre', { ciclo: true, t: i * .23, mezcla: 0 }); m.vel = 1; m.puno = [.4, .4]; return { m, p, h, n, r, v: 5.3 + (i % 3) * .35, salto: hay && i % 2 === 0 }; });
+      hC.set(-C.x, 0, -C.z).normalize(); a_.copy(C).addScaledVector(n, hay ? 4.6 : 3.4).addScaledVector(hC, hay ? 8.6 : 7.6).setY(1.28); b_.copy(C).addScaledVector(hC, .7).setY(1.05); Cam.corte(a_, b_, al ? 26 : 21); Est.foco(C.clone().addScaledVector(hC, 3.5), 9); Est.animo = 1.7; Son.grito(.8); Cab.salen?.();
+    };
+    const a_ = V(), b_ = V(), hC = V();
+    /* 3. en home: pisa, le da gracias al cielo, baja la cabeza y le ponen la cadena */
+    const F0 = V(-.93, 0, -.37).normalize(), ANG = Math.atan2(F0.x, F0.z), T1 = .42, TC = 1.62, PON = TC + Pel.ev('corona.pone'), LEV = TC + Pel.ev('cadenon.sube'), GRI = TC + Pel.ev('cadenon.grita'), FIN = TC + Pel.dur('cadenon') + 3.0;
+    const SIT = [[-.62, -.245], [.12, .98], [.98, .30], [-.92, .92], [.80, 1.12], [-1.62, .30], [1.60, .72], [1.18, -.42], [-1.72, 1.12]], LLE = [1.42, .95, .2, 1.25, 1.45, 1.6, 1.85, .2, 2.0], QUE = ['corona', 'palmea', 'aplaude', 'brinca', 'brinca2', 'aplaude', 'brinca', 'aplaude', 'brinca2']; let puesta = false, gri = false, baila = false, dijo = false;
+    const home = () => {
+      fase = 2; tF = reloj; yo.g.visible = true; yo.puno = [.3, .3]; if (rec) { verReceptor(true); rec.g.position.set(2.1, 0, 2.3); mirarA(rec, 0, 0); rec.anim('parado', { ciclo: true, mezcla: 0 }); amp.g.position.set(3.0, 0, 1.0); mirarA(amp, 0, 0); amp.anim('parado', { ciclo: true, t: 2, mezcla: 0 }); }
+      yo.g.position.set(-1.15, 0, -1.15); yo.g.rotation.y = Math.PI / 4; yo.anim('trote', { ciclo: true, mezcla: 0 }); yo.vel = 1;
+      L.forEach((m, i) => { const [x, z] = SIT[i] || [1.9, 1.6], t = LLE[i] ?? 2; m.va = { x, z, t, que: QUE[i] || 'brinca', ya: false }; const q = Math.max(0, t) * 4.9, d = V(-.97, 0, .24).applyAxisAngle(YB, (i % 3 - 1) * .13); m.vel = 1; m.g.visible = true; if (t < .3) { m.g.position.set(x, 0, z); mirarA(m, 0, 0); m.va.ya = true; m.anim(m.va.que, { ciclo: true, t: i * .17, mezcla: 0 }); } else { m.g.position.set(x + d.x * q, 0, z + d.z * q); m.anim('corre', { ciclo: true, t: i * .21, mezcla: 0 }); m.g.rotation.y = Math.atan2(-d.x, -d.z); } });
+      Cam.corte(V(-.95, 1.42, al ? -4.5 : -4.9), V(-.28, 1.12, 0), al ? 31 : 27); Est.foco(V(0, 0, 0), 6); Est.animo = 1.8; Son.toca('cohete', .4); Cab.fiesta();
+    };
+    paso = (_, dt) => {
+      if (ses !== sesion) { listo = true; return; } const t = reloj - tF;
+      if (!fase) { s += v / 27.4 * dt; correr(yo, s, 4, dt, v, 'festeja'); const [p, m] = sig(); Cam.va_(p, m, 23, 7); Tele.enfoca(4.3, 1.1, 1.3); Est.foco(yo.g.position, 3); if (t > 2.3) dugout(); return; }
+      if (fase === 1) {
+        for (const q of sal) { const w = t + q.r + .30, g = q.m.g.position; if (q.salto && w < .55) { const u = clamp(w / .55); g.copy(q.p).addScaledVector(q.n, lerp(-.95, .85, u)); g.y = lerp(-.42, 0, u) + 4 * .98 * u * (1 - u); q.m.vel = .35; } else { const z = Math.max(0, w - (q.salto ? .55 : 0)); if (w < 0) { g.copy(q.p).addScaledVector(q.n, -1.3).setY(-.9); } else { g.copy(q.p).addScaledVector(q.n, q.salto ? .85 : -.2).addScaledVector(q.h, q.v * z); g.y = 0; q.m.vel = q.v / Pel.vel('corre'); } } }
+        Fiesta.lleva('mano', trae, dt); const z = smooth(t / 1.7); Cam.va_(_v2.copy(a_).addScaledVector(hC, t * 1.1), _q.copy(b_).addScaledVector(hC, t * 2.9), al ? lerp(26, 40, z) : lerp(21, 32, z), 7); Tele.nitido(); if (t > 1.75) home(); return;
+      }
+      /* tú */
+      const y = yo.g.position; if (t < T1) { const u = t / T1; y.set(lerp(-1.15, 0, u), 0, lerp(-1.15, 0, u)); marcha(yo, 3.6); } else if (t < TC) { if (yo.act !== 'cielo') { yo.vel = 1; yo.puno = [.15, .15]; yo.anim('cielo', { mezcla: .14 }); Fx.polvo(y, 8, .9); } y.set(0, 0, 0); girar(yo, ANG + .35, dt, t > TC - .5 ? 7 : 2); }
+      else if (t < TC + Pel.dur('cadenon') - .1) { if (yo.act !== 'cadenon') yo.anim('cadenon', { mezcla: .22 }); yo.puno = t > LEV + .2 && t < GRI - .2 ? [.2, .85] : [.2, .2]; girar(yo, t < LEV - .05 ? ANG : Math.PI + .25, dt, t < LEV ? 9 : 5); yo.mira = t > LEV + .3 && t < GRI ? Mo.C.position : null; }
+      else { if (!baila) { baila = true; yo.mira = null; yo.puno = [.4, .3]; yo.anim(rnd() < .5 ? 'baila' : 'baila2', { mezcla: .35 }); } girar(yo, Math.atan2(Mo.C.position.x, Mo.C.position.z), dt, 5); }
+      /* los demás */
+      L.forEach((m, i) => { const a = m.va; if (!a) return; if (!a.ya) { const g = m.g.position, D = Math.hypot(a.x - g.x, a.z - g.z), f = a.t - t; if (D < .10 || f < .02) { a.ya = true; g.set(a.x, 0, a.z); m.vel = 1; m.puno = i ? [.2, .2] : [.6, .6]; if (i) m.anim(a.que, { ciclo: true, t: i * .17, mezcla: .22 }); } else { const vv = clamp(D / Math.max(.05, f), 2.2, 6.4); g.x += (a.x - g.x) / D * vv * dt; g.z += (a.z - g.z) / D * vv * dt; girar(m, Math.atan2(a.x - g.x, a.z - g.z), dt, 9); marcha(m, vv); } return; }
+        if (!i) { if (t > TC && m.act !== 'corona' && !a.fin) { a.fin = 1; m.anim('corona', { mezcla: .2 }); } if (a.fin && m.t > Pel.dur('corona') - .1 && m.act === 'corona') { m.puno = [.2, .2]; m.anim('brinca', { ciclo: true, mezcla: .25 }); a.x = -1.12; a.z = .10; } if (a.fin && m.act === 'brinca') { const g = m.g.position; g.x = lerp(g.x, a.x, 1 - Math.exp(-3 * dt)); g.z = lerp(g.z, a.z, 1 - Math.exp(-3 * dt)); } }
+        else if (t > GRI - .05 && !a.br) { a.br = 1; m.anim(i % 3 === 2 ? 'brinca2' : 'brinca', { ciclo: true, t: i % 2 * .1, mezcla: .2 }); } else if (t > GRI + 2.6 + i * .12 && !a.ap) { a.ap = 1; m.anim(['aplaude', 'celebra', 'brinca2'][i % 3], { ciclo: true, t: i * .3, mezcla: .3 }); }
+        girar(m, Math.atan2(y.x - m.g.position.x, y.z - m.g.position.z), dt, 10); });
+      /* la cadena */
+      if (t < PON) Fiesta.lleva(trae.va.ya && t > TC - .15 ? 'dos' : 'mano', trae, dt, clamp((t - PON + .3) / .3)); else { if (!puesta) { puesta = true; Son.tilin?.(); try { navigator.vibrate?.(35); } catch {} } Fiesta.lleva('puesta', yo, dt); }
+      if (!dijo && t > PON - .35) { dijo = true; Cab.cadena?.(); } if (!gri && t > GRI) { gri = true; Son.grito(1); Est.animo = 1.9; Fx.fuegos(5, [[e.c, '#fff'], ['#ffd23f', '#fff6e0'], [e.c2 || '#fff', '#fff']]); }
+      /* la cámara camina alrededor, como la del terreno */
+      const u = clamp(t / FIN), c = smooth((t - LEV) / 1.1), g_ = smooth((t - GRI - .1) / 1.2), x = lerp(lerp(-.95, .10, u), .25, g_), z = lerp(al ? -4.5 : -4.9, al ? -3.7 : -4.1, c * (1 - g_ * .55)); Cam.va_(V(x + Math.sin(t * .5) * .10, lerp(1.42, 1.28, c), z), V(lerp(-.28, -.04, c), lerp(1.12, 1.18, c), 0), al ? lerp(31, 36, g_) : lerp(27, 28, g_), 5); Tele.enfoca(-z, 2.4, .26); Est.foco(V(0, 0, .2), 6); if (t > FIN) acaba();
+    };
+  });
+}

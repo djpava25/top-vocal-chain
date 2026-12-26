@@ -117,7 +117,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     const ini = o.ini || ''; x.clearRect(0, 410, 130, 102); if (ini) { x.save(); if (o.zurdo) { x.translate(128, 0); x.scale(-1, 1); } const cur = ini.length < 3; x.font = cur ? `${ini.length > 1 ? 84 : 104}px ${CU}` : `900 58px "Saira Condensed","Arial Narrow",sans-serif`; x.strokeStyle = o.gBorde; x.lineWidth = 12; x.fillStyle = o.gLetra; const Y = cur ? 488 : 482; if (o.gBorde !== '#0000') x.strokeText(ini, 64, Y, 118); x.lineWidth = 3; x.strokeStyle = o.gLetra; x.strokeText(ini, 64, Y, 118); x.fillText(ini, 64, Y, 118); x.restore(); }
   });
   const clip = n => { const c = A.c[n]; if (c.q) return c; const N = c[0]; return A.c[n] = { q: new Int16Array(abuf, c[2], N * A.b.length * 4), p: new Int16Array(abuf, c[3], N * 3), b: c.length > 4 ? new Int16Array(abuf, c[4], N * 6) : null, n: N, f: c[1], d: N / c[1] }; };
-  Pel.dur = n => clip(n).d; Pel.ev = n => A.ev[n]; Pel.vel = n => A.vel[n];
+  Pel.dur = n => clip(n).d; Pel.ev = n => A.ev[n]; Pel.vel = n => A.vel[n]; Pel.guardia = m => m.o.bt ? 'guardia' + m.o.bt : 'guardia'; Pel.carga = m => m.o.bt ? 'carga' + m.o.bt : 'carga';
   const nueva = () => ({ q: new Float32Array(27 * 4).fill(0).map((_, i) => i % 4 === 3 ? 1 : 0), p: new Float32Array(3), b: new Float32Array(6), hb: 0 });
   function muestra(n, t, ciclo, o) { // lee la pose del movimiento n en el segundo t
     const c = clip(n), K = A.b.length; let f = t * c.f; if (ciclo) { f %= c.n; if (f < 0) f += c.n; } else f = clamp(f, 0, c.n - 1.0001); const i = Math.floor(f), j = ciclo ? (i + 1) % c.n : Math.min(i + 1, c.n - 1), u = f - i;
@@ -149,7 +149,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
       if (P.mezcla > 0) { P.tm += dt; const w = smooth(P.tm / P.mezcla); if (w >= 1) P.mezcla = 0; else s = funde(P.ant, s, w, tB); }
       funde(s, s, 0, P.pose); P.aplica(); if (h) gesto(dt);
     };
-    const RISA = { celebra: [.35, .9], baila: [.22, 1], baila2: [.22, 1], festeja: [.4, .9], corre: [.22, 0], menu: [0, .10], parado: [0, .0] };
+    const RISA = { celebra: [.35, .9], baila: [.22, 1], baila2: [.22, 1], festeja: [.4, .9], brinca: [.5, .9], brinca2: [.5, .9], cadenon: [.3, .9], cielo: [.12, .6], admira: [0, .35], corre: [.22, 0], menu: [0, .10], parado: [0, .0] };
     const gesto = dt => { const e = mat.userData.u.uGes.value, [b, r] = P.gestoFijo || RISA[P.act] || [0, 0]; P.pest -= dt; if (P.pest < -.16) P.pest = rnd(1.6, 5); e.x = .13 + .87 * (P.pest < 0 ? Math.sin(clamp(-P.pest / .16) * Math.PI) : 0); const k = 1 - Math.exp(-7 * Math.max(0, dt)); e.y += (b * (.75 + .25 * Math.sin(P.t * 9)) - e.y) * k; e.z += (r - e.z) * k; };
     P.aplica = () => {
       const s = P.pose; for (const k of A.b) hu[k].quaternion.set(s.q[k * 4], s.q[k * 4 + 1], s.q[k * 4 + 2], s.q[k * 4 + 3]); const j = D._.j[0]; hu[0].position.set(j[0] + s.p[0], j[1] + s.p[1], j[2] + s.p[2]);
@@ -157,6 +157,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
       if (P.mira) { hu[0].updateMatrixWorld(true); const cu = hu[BI.cuello], ca = hu[BI.cabeza]; ca.getWorldPosition(va); vb.copy(P.mira).sub(va); g.getWorldQuaternion(q0).invert(); vb.applyQuaternion(q0); vc.setFromMatrixColumn(hu[BI.col2].matrixWorld, 2).normalize().applyQuaternion(q0); if (g.scale.x < 0) { vb.x = -vb.x; vc.x = -vc.x; } let y = Math.atan2(vb.x, vb.z) - Math.atan2(vc.x, vc.z); y = Math.atan2(Math.sin(y), Math.cos(y)); const pt = clamp(-Math.atan2(vb.y, Math.hypot(vb.x, vb.z)), -.9, .6); y = clamp(y, -1.25, 1.25); P.my = lerp(P.my || 0, y, .14); P.mp = lerp(P.mp || 0, pt, .14); q1.setFromEuler(new THREE.Euler(P.mp * .45, P.my * .45, 0, 'YXZ')); cu.quaternion.slerp(q1, .85); ca.quaternion.slerp(q1, .85); }
       if (P.bate) { P.bate.visible = !!s.hb && P.lleva; if (s.hb) { vb.set(s.b[3], s.b[4], s.b[5]).normalize(); P.bb.position.set(s.b[0], s.b[1], s.b[2]); P.bb.quaternion.setFromUnitVectors(YY, vb); } }
     };
+    P.huesoDe = n => hu[BI[n]]; P.origen = n => V(...D._.j[BI[n]]);
     P.hueso = (n, out = V()) => { hu[BI[n]].updateWorldMatrix(true, false); return hu[BI[n]].getWorldPosition(out); };
     P.mano = (S, out = V()) => { const h = hu[BI['mano' + S]], mk = D._['m' + S]; h.updateWorldMatrix(true, false); out.set(mk[0][0] + mk[2][0] * .085 + mk[3][0] * .03 - D._.j[BI['mano' + S]][0], mk[0][1] + mk[2][1] * .085 + mk[3][1] * .03 - D._.j[BI['mano' + S]][1], mk[0][2] + mk[2][2] * .085 + mk[3][2] * .03 - D._.j[BI['mano' + S]][2]); return out.applyMatrix4(h.matrixWorld); };
     P.quitar = () => { P.fuera = true; g.parent?.remove(g); mat.dispose(); const t = o.texto; t?.dispose?.(); if (t?.image?.getContext) t.image.width = t.image.height = 0; sk.dispose?.(); }; // el lienzo de las letras se suelta en el acto: en el iPhone la memoria de lienzos es poca y al lanzar cambia el bateador a cada rato
