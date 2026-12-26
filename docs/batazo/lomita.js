@@ -93,7 +93,7 @@ const Lomita = {
 
   /* ---------- Lo que se ve ---------- */
   pinta(m, B) { const T = this.tipos(); if (!T[ultTipo]) ultTipo = 'Recta'; pintaBlanco(T, { calor: B?.z }); const h = B && m.lz.ho[m.lz.ib] || [0, 0], q = $('#bateador'); q.hidden = !B; if (B) q.innerHTML = `<b>#${B.num} ${esc(B.nombre)}</b>${B.zurdo ? 'zurdo' : 'derecho'} · ${B.avg}${h[1] ? ` · hoy ${h[0]} de ${h[1]}` : ''}`; this.brazo(m); },
-  tiros(L = []) { $('#tiros').innerHTML = L.map(([x, y, c], i) => `<circle class="${c}" cx="${aX(x).toFixed(1)}" cy="${aY(y).toFixed(1)}" r="8.5"/><text x="${aX(x).toFixed(1)}" y="${(aY(y) + 4.2).toFixed(1)}">${i + 1}</text>`).join(''); }, // por dónde pasó cada lanzamiento de este turno
+  tiros(L = []) { $('#tiros').innerHTML = L.map(([x, y, c], i) => { const X = clamp(aX(x), 13, BW - 13).toFixed(1), Y = clamp(aY(y), 13, BH - 13); return `<circle class="${c}" cx="${X}" cy="${Y.toFixed(1)}" r="12"/><text x="${X}" y="${(Y + 5.8).toFixed(1)}">${i + 1}</text>`; }).join(''); }, // por dónde pasó cada lanzamiento de este turno
   brazo(m) { const e = $('#brazo'), v = Math.round(m?.lz?.br ?? 100); e.hidden = !m?.lz; $('#reloj').hidden = true; if (m?.lz) { e.innerHTML = `Brazo<i><b style="width:${v}%"></b></i>${v}%`; e.className = v < 20 ? 'mal' : v < 45 ? 'medio' : ''; } },
   pizarra(m, b, s, B) { const me = colorG(), ri = equipo(m.riv), h = m.lz.ho[m.lz.ib] || [0, 0]; pizarraJuego({ E: m.casa ? [ri, me] : [me, ri], R: m.casa ? [m.el, m.yo] : [m.yo, m.el], lin: m.lin, hits: m.hits, outs: m.outs, c: ri.c, quien: `#${B.num} ${B.nombre}`, txt: `${h[1] ? `${h[0]} DE ${h[1]}   ` : ''}AVG ${B.avg}` }, b, s); },
 };

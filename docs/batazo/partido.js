@@ -61,7 +61,7 @@ function camBate(ya) { Cam.vista = 0; Cam.vx = 0; const p = V(.34 * lado(), 2.02
 // Cuando te toca lanzar: la cámara de televisión, desde el center field. El cuadro se ajusta a lo que dejan libre el marcador y el panel
 function camLanza(ya) {
   const a = Mo.w / Mo.h, L = $('#lanza'), alto = a < 1, arr = Math.min(.28, 104 / Mo.h), tapa = alto && !L.hidden ? L.offsetHeight / Mo.h : 0, v = Math.max(5.95 / Math.max(.3, 1 - tapa - arr), alto ? 3.6 / a : 0), f = alto ? 2 * Math.atan(Math.tan(v * RAD / 2) * a) / RAD : v / 1.12;
-  $('#hud').style.setProperty('--al', (alto ? L.offsetHeight : 0) + 'px'); Cam.vista = (tapa - arr) * .5; Cam.vx = alto || L.hidden ? 0 : Math.min(.27, 227 / Mo.w); const z = pit?.zurdo ? -1 : 1, p = V(-3 * z, 6.4, -52), m = V(-.1 * z, .32, -6.4); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true);
+  $('#hud').style.setProperty('--al', (alto ? L.offsetHeight : 0) + 'px'); Cam.vista = (tapa - arr) * .5; Cam.vx = alto || L.hidden ? 0 : Math.min(.28, (L.offsetWidth + 24) / 2 / Mo.w); const z = pit?.zurdo ? -1 : 1, p = V(-3 * z, 6.4, -52), m = V(-.1 * z, .32, -6.4); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true);
 }
 const camTurno = ya => AL && !AL.mio ? camLanza(ya) : camBate(ya);
 

@@ -85,11 +85,11 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 #nota,#dice{position:absolute;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);background:#090d17e6;padding:7px 15px;font-weight:700;font-size:18px;line-height:1.2;text-align:center;pointer-events:none}#nota{top:calc(150px + env(safe-area-inset-top));color:var(--sub);width:max-content}#dice{top:calc(190px + env(safe-area-inset-top));border-left:4px solid var(--oro);width:max-content;opacity:0;z-index:2}#dice.ve{animation:sale 3.4s forwards}
 #lanza{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#0b101cf2,#070a12f7);border-top:4px solid var(--eq);padding:9px 12px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}#guia{grid-column:1/-1;font-weight:700;font-size:19px;line-height:1.15;min-height:22px;touch-action:none}
 #tipos{display:grid;gap:6px;grid-auto-rows:1fr}#tipos button:only-child{max-height:76px;align-self:center}#tipos button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:38px;padding:0 13px;background:#ffffff14;font-size:20px;font-weight:800;text-align:left}#tipos small{font-size:16px;font-weight:700;opacity:.75;font-variant-numeric:tabular-nums}#tipos button[aria-pressed=true]{background:var(--oro);color:#1a1200}
-#blanco{width:clamp(168px,50vw,212px);aspect-ratio:200/236;background:#ffffff0d;touch-action:none;display:block;cursor:crosshair}#blanco rect{fill:#ffffff12;stroke:#ffffffd9;stroke-width:2.2}#blanco .cua path{stroke:#ffffff3d;stroke-width:1}#blanco .home{fill:#ffffffb8}#blanco .cal{fill:#ff44308c;stroke:none}#blanco .fri{fill:#3d8bff80;stroke:none}#blanco .mitt{fill:#c9874a59;stroke:var(--oro);stroke-width:3}#blanco .mitt.b{fill:var(--oro);stroke:none}#tiros circle{fill:#f6f3ea;stroke:#090d17;stroke-width:1.5}#tiros .bo{fill:#59c98a}#tiros .co{fill:#ff8a4c}#tiros text{font-size:12px;font-weight:800;text-anchor:middle;fill:#090d17}#bateador{grid-column:1/-1;font-size:17px;line-height:1.1;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bateador b{font-size:21px;font-weight:900;font-style:italic;color:var(--cal);margin-right:8px}#brazo{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}#brazo i{flex:1;height:7px;background:var(--linea)}#brazo i b{display:block;height:100%;background:#46c878}#brazo.medio i b{background:#ffb02e}#brazo.mal i b{background:#ff5a4a}#cola{fill:none;stroke:var(--oro);stroke-width:3;stroke-linecap:round;stroke-dasharray:1 7;opacity:.85}#punto{fill:var(--oro)}#aroL{fill:none;stroke:var(--oro);stroke-width:4}
+#lanza{--h:clamp(204px,calc(var(--vh,100vh)*.52 - 86px),396px)}.qb{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px}#blanco{height:var(--h);aspect-ratio:228/330;background:#ffffff0d;touch-action:none;display:block;cursor:crosshair}#blanco rect{fill:#ffffff12;stroke:#ffffffe6;stroke-width:3}#blanco .cua path{stroke:#ffffff66;stroke-width:1.5}#blanco #bcas{fill:#ffc93340;stroke:var(--oro);stroke-width:2.5}#bcruz{stroke:#ffffff8c;stroke-width:1.5;stroke-dasharray:5 5}#blanco .home{fill:#ffffff80}#blanco .cal{fill:#ff44308c;stroke:none}#blanco .fri{fill:#3d8bff80;stroke:none}#blanco .mitt{fill:#c9874a59;stroke:var(--oro);stroke-width:4}#blanco .mitt.b{fill:var(--oro);stroke:none}#tiros circle{fill:#f6f3ea;stroke:#090d17;stroke-width:1.5}#tiros .bo{fill:#59c98a}#tiros .co{fill:#ff8a4c}#tiros text{font-size:17px;font-weight:800;text-anchor:middle;fill:#090d17}#bateador{font-size:17px;line-height:1.1;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bateador b{font-size:21px;font-weight:900;font-style:italic;color:var(--cal);margin-right:8px}#brazo{flex:0 0 138px;margin-left:auto;display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}#brazo i{flex:1;height:7px;background:var(--linea)}#brazo i b{display:block;height:100%;background:#46c878}#brazo.medio i b{background:#ffb02e}#brazo.mal i b{background:#ff5a4a}#cola{fill:none;stroke:var(--oro);stroke-width:4;stroke-linecap:round;stroke-dasharray:1 7;opacity:.85}#punto{fill:var(--oro)}#aroL{fill:none;stroke:var(--oro);stroke-width:6}
 #reloj{grid-column:1/-1;height:4px;background:var(--linea)}#reloj i{display:block;height:100%;background:var(--oro);transform-origin:left}#lanza.quieto #tipos,#lanza.quieto #blanco{opacity:.45;pointer-events:none}#lanza[data-est=aro] #tipos{opacity:.4}
 .lanza #pitch{left:auto;right:10px;bottom:calc(var(--al,0px) + 12px);border-left:0;border-right:4px solid var(--oro)}
-@media(max-height:620px){#tipos button{min-height:33px;font-size:18px}#tipos{gap:5px}#blanco{width:clamp(150px,44vw,168px)}#guia{font-size:17px;min-height:20px}#lanza{gap:6px 12px;padding-top:7px}}
-@media(min-width:760px),(min-width:560px) and (orientation:landscape){#lanza{left:auto;right:max(12px,env(safe-area-inset-right));bottom:12px;width:min(430px,46vw);padding-bottom:12px}.lanza #pitch{left:12px;right:auto;bottom:16px;border-right:0;border-left:4px solid var(--oro)}#lanza:not([hidden])~#canto{right:min(430px,46vw)}#lanza:not([hidden])~#canto b{font-size:min(56px,8vw)!important}}
+@media(max-height:620px){#tipos button{min-height:33px;font-size:18px}#tipos{gap:5px}#guia{font-size:17px;min-height:20px}#lanza{gap:6px 12px;padding-top:7px}}
+@media(min-width:760px),(min-width:560px) and (orientation:landscape){#lanza{left:auto;right:max(12px,env(safe-area-inset-right));bottom:12px;width:min(470px,48vw);padding-bottom:12px;--h:clamp(170px,calc(var(--vh,100vh) - 158px),440px)}.lanza #pitch{left:12px;right:auto;bottom:16px;border-right:0;border-left:4px solid var(--oro)}#lanza:not([hidden])~#canto{right:min(470px,48vw)}#lanza:not([hidden])~#canto b{font-size:min(56px,8vw)!important}}
 #corte{position:absolute;inset:0;z-index:2;display:grid;place-content:center;padding:24px;background:#070a12b8;text-align:center}#corte div{background:#0b101cf7;border-top:4px solid var(--oro);padding:18px 22px;display:grid;gap:7px;max-width:330px}#corte p{color:var(--sub);font-variant-numeric:tabular-nums}
 .equipos.tres{grid-template-columns:repeat(3,1fr);gap:7px}.tres button{min-height:66px;padding:7px 9px}.tres b{font-size:21px}.tres span{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tres button:disabled{opacity:.42}
 .sala{display:flex;align-items:baseline;justify-content:space-between;border-bottom:3px solid var(--oro);padding-bottom:3px}.sala span{color:var(--sub)}.sala b{font-size:42px;font-weight:900;letter-spacing:.14em;line-height:1;-webkit-user-select:text;user-select:text}
@@ -113,7 +113,7 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 </style>
 <div id="hud" hidden><div id="arr"><div id="marca"></div><div class="der"><button id="sal">Pausa</button><button id="fra" hidden>Frases</button></div></div><div id="pitch"></div><button id="pod" aria-pressed="false">Swing de poder</button><div id="frases" class="chips" hidden></div></div>
 <div id="nota" role="status" hidden></div><div id="dice" role="status"></div>
-<div id="lanza" hidden><p id="bateador" hidden></p><p id="guia"></p><div id="tipos" role="group" aria-label="Lanzamiento"></div><svg id="blanco" viewBox="0 0 200 236" role="img" aria-label="Cuadro de lanzar: toca dónde quieres la bola"></svg><div id="reloj"><i></i></div><div id="brazo" hidden></div></div>
+<div id="lanza" hidden><div class="qb"><p id="bateador" hidden></p><div id="brazo" hidden></div></div><p id="guia"></p><div id="tipos" role="group" aria-label="Lanzamiento"></div><svg id="blanco" viewBox="0 0 228 330" role="img" aria-label="Cuadro de lanzar: toca dónde quieres la bola"></svg><div id="reloj"><i></i></div></div>
 <div id="aroD" hidden><i></i><b></b><span></span></div><div id="tira" role="group" aria-label="Escoge la base" hidden></div><div id="rob" hidden></div>
 <div id="rotulo" hidden></div><div id="sello" hidden>Repetición</div><div id="canto" role="status"></div>
 <div id="cintillo" hidden></div>
@@ -128,19 +128,19 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 <script>window.SITIO = { volver: '../', v: 'b793aed3', h: {"audio/sonidos.json":"f0c363ca","audio/v_lomita.mp3":"2dff6d0b"} };</script>
 <script src="lib/three.min.js?v=170c6789"></script>
 <script src="red.js?v=fc01adc6"></script>
-<script src="motor.js?v=511caa14"></script>
+<script src="motor.js?v=67706fb4"></script>
 <script src="pelotero.js?v=70359fe3"></script>
 <script src="estadio.js?v=682796ac"></script>
 <script src="escena.js?v=3650a3d3"></script>
 <script src="sonido.js?v=a5022f94"></script>
 <script src="reglas.js?v=4bea9d57"></script>
 <script src="ligas.js?v=8ef52a16"></script>
-<script src="partido.js?v=d989e71b"></script>
+<script src="partido.js?v=c03a8b20"></script>
 <script src="defensa.js?v=8e9b9a3c"></script>
 <script src="cabina.js?v=45b67322"></script>
 <script src="contrato.js?v=573a3d2e"></script>
 <script src="tele.js?v=0b198cd9"></script>
-<script src="duelo.js?v=e5854946"></script>
-<script src="lomita.js?v=28a74708"></script>
+<script src="duelo.js?v=9c52a22c"></script>
+<script src="lomita.js?v=02ced60f"></script>
 <script src="juego.js?v=802ba4d0"></script>
 </body></html>

@@ -68,7 +68,7 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
     rt = new THREE.WebGLRenderTarget(W, H, { type: tipo, samples: Mo.calidad > 0 ? 4 : 0, depthBuffer: true }); rt.texture.generateMipmaps = false; if (Mo.calidad > 0) { rt.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; } br = []; lj.forEach(x => x.dispose()); lj = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.max(2, W / 3 | 0), Math.max(2, H / 3 | 0), { type: tipo, depthBuffer: false }));
     let a = W >> 2, b = H >> 2; for (let i = 0; i < 3; i++) { a = Math.max(2, a); b = Math.max(2, b); br.push([0, 1].map(() => new THREE.WebGLRenderTarget(a, b, { type: tipo, depthBuffer: false }))); a >>= 1; b >>= 1; if (i) { a >>= 1; b >>= 1; } }
   };
-  Mo.medir = () => { const e = R.domElement.parentElement; const nw = e.clientWidth || 1, nh = e.clientHeight || 1; w = nw; h = nh; R.setPixelRatio(Mo.pr); R.setSize(w, h, false); Mo.w = w; Mo.h = h; Mo.C.aspect = w / h; Mo.encuadre?.(); Mo.C.updateProjectionMatrix(); crear(); };
+  Mo.medir = () => { const e = R.domElement.parentElement; const nw = e.clientWidth || 1, nh = e.clientHeight || 1; w = nw; h = nh; document.documentElement.style.setProperty('--vh', nh + 'px'); R.setPixelRatio(Mo.pr); R.setSize(w, h, false); Mo.w = w; Mo.h = h; Mo.C.aspect = w / h; Mo.encuadre?.(); Mo.C.updateProjectionMatrix(); crear(); };
   const pasa = (m, d) => { tri.material = m; R.setRenderTarget(d); R.render(esc2, cam2); };
   Mo.pintar = () => {
     R.setRenderTarget(rt); R.clear(); R.render(Mo.S, Mo.C);
