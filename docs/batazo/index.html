@@ -105,6 +105,11 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 #cintillo{position:absolute;left:0;right:0;bottom:0;padding:90px 16px calc(30px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#070a12e0 60%);display:grid;gap:10px;animation:entra .5s .35s both}.lugar b{display:block;font-size:34px;font-weight:900;font-style:italic;line-height:1}.lugar span{font-size:20px;font-weight:700;color:var(--oro)}.vs{display:grid;gap:5px}.vs div{position:relative;isolation:isolate;color:var(--so);padding:7px 16px;font-size:23px;font-weight:900;font-style:italic;width:max-content;max-width:100%}.vs div::before{content:"";position:absolute;inset:0;background:var(--eq);transform:skewX(-10deg);z-index:-1}#cintillo p{color:var(--sub);font-weight:700}
 @keyframes entra{0%{opacity:0;transform:translateY(26px)}100%{opacity:1;transform:none}}
 #pausa{position:absolute;inset:0;z-index:3;background:#070a12d9;display:grid;place-content:center;gap:12px;padding:24px;text-align:center}#pausa button{min-width:280px}#pausa p{color:var(--sub);max-width:280px}#pausa .chip{min-width:0;flex:1;font-size:17px;padding:0 6px}
+.vol{display:flex;align-items:center;gap:6px;width:100%}.vol span{font-weight:700;font-size:19px;margin-right:4px}.vol button,#pausa .vol button{flex:none;width:46px;min-width:0;height:46px;background:#ffffff17;font-weight:800;font-size:27px;line-height:1;padding:0 0 3px}.vol button:active{background:#ffffff38}.barras{flex:1;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;align-items:end;height:46px;padding:10px 5px;touch-action:none;cursor:pointer}.barras i{height:calc(30% + var(--k)*7.7%);background:#ffffff30;transform:skewX(-9deg)}.barras .on{background:var(--oro)}
+#mus{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;background:#090d17e6;height:46px}#mus[hidden],#panel[hidden]~#mus,#panel.portada~#mus{display:none}#mus .vol{display:none;width:236px;gap:3px}#mus.abre .vol{display:flex;animation:entraR .2s both}#mus .vol button{background:none}#musb{width:46px;height:46px;display:grid;place-items:center;background:none;padding:0}#musb svg{width:26px;fill:none;stroke:var(--cal);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#musb .no{display:none;stroke:var(--oro)}#mus.cero .no{display:block}
+@media(min-width:760px),(min-width:560px) and (max-height:500px){#mus{right:auto;left:max(12px,env(safe-area-inset-left));flex-direction:row-reverse}.portada .vol{max-width:400px}}
+@media(min-width:560px) and (max-height:500px){.portada .vol{display:none}#panel.portada~#mus{display:flex;left:auto;right:max(12px,env(safe-area-inset-right));flex-direction:row}}
+@media(max-height:380px){#pausa{gap:7px;padding:8px 24px}#pausa p{display:none}}
 </style>
 <div id="hud" hidden><div id="arr"><div id="marca"></div><div class="der"><button id="sal">Pausa</button><button id="fra" hidden>Frases</button></div></div><div id="pitch"></div><button id="pod" aria-pressed="false">Swing de poder</button><div id="frases" class="chips" hidden></div></div>
 <div id="nota" role="status" hidden></div><div id="dice" role="status"></div>
@@ -113,10 +118,11 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 <div id="rotulo" hidden></div><div id="sello" hidden>Repetición</div><div id="canto" role="status"></div>
 <div id="cintillo" hidden></div>
 <div id="panel" hidden></div>
+<div id="mus"><button id="musb" aria-expanded="false" aria-label="Volumen de la música"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l11-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/><path class="no" d="M3 3l18 18"/></svg></button></div>
 <div id="viaje" hidden></div>
 <div id="corte" hidden></div>
 <div id="cortina" aria-hidden="true"></div>
-<div id="pausa" hidden><h2>Pausa</h2><button class="gran" id="seguir">Seguir jugando</button><button class="seg" id="irse">Salir al menú</button><div class="chips"><button class="chip" data-j="son"></button><button class="chip" data-j="voz"></button><button class="chip" data-j="mus"></button><button class="chip" data-j="tele"></button></div><p>El partido se guarda en tu último turno.</p></div>
+<div id="pausa" hidden><h2>Pausa</h2><button class="gran" id="seguir">Seguir jugando</button><button class="seg" id="irse">Salir al menú</button><div class="chips"><button class="chip" data-j="son"></button><button class="chip" data-j="voz"></button><button class="chip" data-j="tele"></button></div><p>El partido se guarda en tu último turno.</p></div>
 <div id="carga"><div class="logo"><h1>Batazo</h1><div class="cinta"><i style="background:#1746b3"></i><i style="background:#c4141d"></i><i style="background:#f3bd12"></i><i style="background:#0f7a3d"></i><i style="background:#e8651a"></i><i style="background:#7a2531"></i></div></div><p>Abriendo el estadio…</p><div class="avance"><i></i></div></div>
 </div>
 <script>window.SITIO = { volver: '../', v: 'b793aed3', h: {"audio/sonidos.json":"f0c363ca","audio/v_lomita.mp3":"2dff6d0b"} };</script>
@@ -126,7 +132,7 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 <script src="pelotero.js?v=70359fe3"></script>
 <script src="estadio.js?v=682796ac"></script>
 <script src="escena.js?v=3650a3d3"></script>
-<script src="sonido.js?v=a3707f0c"></script>
+<script src="sonido.js?v=a5022f94"></script>
 <script src="reglas.js?v=4bea9d57"></script>
 <script src="ligas.js?v=8ef52a16"></script>
 <script src="partido.js?v=d989e71b"></script>
@@ -136,5 +142,5 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 <script src="tele.js?v=0b198cd9"></script>
 <script src="duelo.js?v=e5854946"></script>
 <script src="lomita.js?v=28a74708"></script>
-<script src="juego.js?v=78a37cf6"></script>
+<script src="juego.js?v=802ba4d0"></script>
 </body></html>
