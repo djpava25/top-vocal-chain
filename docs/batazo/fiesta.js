@@ -16,7 +16,7 @@ const Fiesta = {
       const t = String(e.ini || e.ap || 'B').slice(0, 3), cur = t.length < 3; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = cur ? `${t.length > 1 ? 92 : 118}px Molle,"Saira Condensed",cursive` : '900 74px "Saira Condensed",sans-serif'; x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = '#00000088'; x.strokeText(t, 94, 100, 128); x.fillStyle = os ? e.c : e.c2 && e.c2 !== e.c ? e.c2 : '#fff'; x.fillText(t, 94, 100, 128);
       const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.center.set(.5, .5); tx.rotation = Math.PI / 2; this.cara.map?.dispose(); this.cara.map = tx; this.cara.needsUpdate = true; } this.med.scale.x = zurdo ? -1 : 1;
   },
-  quita() { if (this.g) { this.g.removeFromParent(); this.g.visible = false; } this.modo = ''; },
+  quita() { if (this.g) { this.g.removeFromParent(); this.g.visible = false; } this.modo = ''; this.cs?.removeFromParent(); this.cs = null; },
   // Cada cuadro: en la mano del que corre, abierta entre sus dos manos, o colgada del cuello con su peso
   lleva(modo, m, dt, w = 0) {
     const g = this.arma(), de = this.modo !== modo; this.modo = modo; g.visible = true;
@@ -30,13 +30,13 @@ const Fiesta = {
     const n0 = L.length, faltan = [n0 < 5 ? 7 - n0 : 0, 2]; for (let t = 0; t < 2; t++) for (let i = 0; i < faltan[t]; i++) { const c = t === 1, k = i + t * 7, m = Pel.crear(conTexto({ ...U, tipo: c ? 'corr' : 'npc', sinGuante: 1, cara: [1, 7, 5, 3, 9, 2, 10, 8, 4][k], barba: [0, 1, 2, 0, 3, 0, 1, 2, 0][k], medias: k % 3 === 1 ? 1 : 0, num: String([10, 23, 44, 28, 5, 17, 31, 13, 2][k]), apellido: apell()[(k * 5 + 2) % 20], chico: 1 })); Mo.S.add(m.g); L.push(m); }
     for (const m of L) { m.g.visible = true; m.mira = null; m.vel = 1; m.puno = [.25, .25]; amigos.push(m); } return L;
   },
-  recoge() { this.quita(); for (const m of amigos) if (m.prest) { m.prest = false; m.mira = null; m.vel = 1; m.puno = [.35, .35]; if (m.piezas.guante) m.piezas.guante.visible = true; m.g.visible = false; if (m.casa) m.g.position.copy(m.casa); } const L = amigos.filter(m => !m.casa || !banca?.mio.campo.includes(m)); amigos.length = 0; quitar(L); },
+  recoge() { this.quita(); this.L = null; for (const m of amigos) if (m.prest) { m.prest = false; m.mira = null; m.vel = 1; m.puno = [.35, .35]; if (m.piezas.guante) m.piezas.guante.visible = true; m.g.visible = false; if (m.casa) m.g.position.copy(m.casa); } const L = amigos.filter(m => !m.casa || !banca?.mio.campo.includes(m)); amigos.length = 0; quitar(L); },
 };
 
 /* ---------- Las tres tomas: la vuelta, el dugout que se vacía y la cadena en home ---------- */
 function celebrarHR(j) {
   return new Promise(fin => {
-    const ses = sesion, e = colorMio(), t0 = reloj, k = lado(), al = Mo.w / Mo.h < 1; let fase = 0, tF = reloj, listo = false; Est.animo = 1.6; limpiaBolas(); quitar(corr); Fiesta.recoge(); const L = Fiesta.gente(e, localMio()), trae = L[0]; Fiesta.arma(); Fiesta.letra(e, yo.zurdo);
+    const ses = sesion, e = colorMio(), t0 = reloj, k = lado(), al = Mo.w / Mo.h < 1; let fase = 0, tF = reloj, listo = false; Est.animo = 1.6; limpiaBolas(); quitar(corr); const ya = !!Fiesta.L && Fiesta.para === ses && Fiesta.L.every(m => !m.fuera && amigos.includes(m)); if (!ya) Fiesta.recoge(); const L = ya ? Fiesta.L : Fiesta.gente(e, localMio()), trae = L[0]; Fiesta.arma(); Fiesta.letra(e, yo.zurdo);
     campo.forEach(m => { if (m !== pit) m.g.position.copy(m.casa); m.anim('parado', { ciclo: true, mezcla: 0 }); }); verReceptor(false); recogerBate(); yo.lleva = false; yo.g.visible = true; yo.casco(true); yo.sale = null; yo.mira = null; yo.puno = [.4, .3]; yo.vel = 1; Cam.vista = 0; Cam.vx = 0;
     const acaba = () => { if (listo) return; listo = true; toque = null; paso = null; Tele.nitido(); Fiesta.recoge(); yo.mira = null; yo.vel = 1; fin(); }; toque = () => { if (reloj - t0 < .6 || reloj - tF < .35) return; fase < 2 ? home() : acaba(); };
     /* 1. la vuelta: doblando por tercera, con la mano arriba */
@@ -49,18 +49,27 @@ function celebrarHR(j) {
       hC.set(-C.x, 0, -C.z).normalize(); a_.copy(C).addScaledVector(n, hay ? 4.6 : 3.4).addScaledVector(hC, hay ? 8.6 : 7.6).setY(1.28); b_.copy(C).addScaledVector(hC, .7).setY(1.05); Cam.corte(a_, b_, al ? 26 : 21); Est.foco(C.clone().addScaledVector(hC, 3.5), 9); Est.animo = 1.7; Son.grito(.8); Cab.salen?.();
     };
     const a_ = V(), b_ = V(), hC = V();
+    /* 2b. si ya salieron a buscarlo a la raya de primera, lo que se ve es el abrazo con el coach de tercera */
+    const T3 = BASES[3], CO = L[3], hT = V(-.62, 0, .78); let abr = false;
+    const tercera = () => { fase = 1; tF = reloj; abr = false; CO.g.visible = true; CO.casco?.(true); CO.g.position.set(T3.x - .55, 0, T3.z + 1.15); CO.anim('llama', { ciclo: true, mezcla: 0 }); CO.vel = 1; hT.set(-.70, 0, .71); yo.g.position.copy(CO.g.position).addScaledVector(hT, -3.0).add(_v2.set(-hT.z, 0, hT.x).multiplyScalar(.12 * k)); yo.g.rotation.y = Math.atan2(hT.x, hT.z); CO.g.rotation.y = yo.g.rotation.y + Math.PI; yo.vel = 1; yo.mira = null; yo.anim('trote', { ciclo: true, mezcla: 0 }); };
+    const coach = (t, dt) => {
+      const c = CO.g.position, q = _v2.copy(c).addScaledVector(hT, -.46).add(_q.set(-hT.z, 0, hT.x).multiplyScalar(.12 * k)), d = q.distanceTo(yo.g.position); if (!abr) { if (d > .22) { yo.g.position.addScaledVector(hT, Math.min(d - .1, 3.0 * dt)); marcha(yo, 3.0); } else { abr = true; yo.vel = CO.vel = 1; yo.puno = [.2, .2]; CO.puno = [.2, .2]; yo.anim('abraza', { ciclo: true, mezcla: .2 }); CO.anim(yo.zurdo ? 'abrazaz' : 'abraza', { ciclo: true, t: .3, mezcla: .2 }); Son.grito(.7); } }
+      else yo.g.position.lerp(q, 1 - Math.exp(-14 * dt));
+      const m = _q.copy(c).addScaledVector(hT, -.25).setY(al ? 1.46 : 1.22), u = clamp(t / 2.1); Cam.corte(a_.copy(m).add(b_.set(lerp(3.5, 3.0, u), .30, lerp(2.0, 3.0, u)).multiplyScalar(al ? 1.25 : 1)), m, al ? 30 : 26); Tele.enfoca(3.9, 1.3, 1.1); Est.foco(m, 3); if (t > 2.1) home();
+    };
     /* 3. en home: pisa, le da gracias al cielo, baja la cabeza y le ponen la cadena */
     const F0 = V(-.93, 0, -.37).normalize(), ANG = Math.atan2(F0.x, F0.z), T1 = .42, TC = 1.62, PON = TC + Pel.ev('corona.pone'), LEV = TC + Pel.ev('cadenon.sube'), GRI = TC + Pel.ev('cadenon.grita'), FIN = TC + Pel.dur('cadenon') + 3.0;
     const SIT = [[-.62, -.245], [.12, .98], [.98, .30], [-.92, .92], [.80, 1.12], [-1.62, .30], [1.60, .72], [1.18, -.42], [-1.72, 1.12]], LLE = [1.42, .95, .2, 1.25, 1.45, 1.6, 1.85, .2, 2.0], QUE = ['corona', 'palmea', 'aplaude', 'brinca', 'brinca2', 'aplaude', 'brinca', 'aplaude', 'brinca2']; let puesta = false, gri = false, baila = false, dijo = false;
     const home = () => {
       fase = 2; tF = reloj; yo.g.visible = true; yo.puno = [.3, .3]; if (rec) { verReceptor(true); rec.g.position.set(2.1, 0, 2.3); mirarA(rec, 0, 0); rec.anim('parado', { ciclo: true, mezcla: 0 }); amp.g.position.set(3.0, 0, 1.0); mirarA(amp, 0, 0); amp.anim('parado', { ciclo: true, t: 2, mezcla: 0 }); }
       yo.g.position.set(-1.15, 0, -1.15); yo.g.rotation.y = Math.PI / 4; yo.anim('trote', { ciclo: true, mezcla: 0 }); yo.vel = 1;
-      L.forEach((m, i) => { const [x, z] = SIT[i] || [1.9, 1.6], t = LLE[i] ?? 2; m.va = { x, z, t, que: QUE[i] || 'brinca', ya: false }; const q = Math.max(0, t) * 4.9, d = V(-.97, 0, .24).applyAxisAngle(YB, (i % 3 - 1) * .13); m.vel = 1; m.g.visible = true; if (t < .3) { m.g.position.set(x, 0, z); mirarA(m, 0, 0); m.va.ya = true; m.anim(m.va.que, { ciclo: true, t: i * .17, mezcla: 0 }); } else { m.g.position.set(x + d.x * q, 0, z + d.z * q); m.anim('corre', { ciclo: true, t: i * .21, mezcla: 0 }); m.g.rotation.y = Math.atan2(-d.x, -d.z); } });
+      L.forEach((m, i) => { const [x, z] = SIT[i] || [1.9, 1.6], t = LLE[i] ?? 2; m.vaA = { x, z, t, que: QUE[i] || 'brinca', ya: false }; const q = Math.max(0, t) * 4.9, d = V(-.97, 0, .24).applyAxisAngle(YB, (i % 3 - 1) * .13); m.vel = 1; m.g.visible = true; if (t < .3) { m.g.position.set(x, 0, z); mirarA(m, 0, 0); m.vaA.ya = true; m.anim(m.vaA.que, { ciclo: true, t: i * .17, mezcla: 0 }); } else { m.g.position.set(x + d.x * q, 0, z + d.z * q); m.anim('corre', { ciclo: true, t: i * .21, mezcla: 0 }); m.g.rotation.y = Math.atan2(-d.x, -d.z); } });
       Cam.corte(V(-.95, 1.42, al ? -4.5 : -4.9), V(-.28, 1.12, 0), al ? 31 : 27); Est.foco(V(0, 0, 0), 6); Est.animo = 1.8; Son.toca('cohete', .4); Cab.fiesta();
     };
     paso = (_, dt) => {
       if (ses !== sesion) { listo = true; return; } const t = reloj - tF;
-      if (!fase) { s += v / 27.4 * dt; correr(yo, s, 4, dt, v, 'festeja'); const [p, m] = sig(); Cam.va_(p, m, 23, 7); Tele.enfoca(4.3, 1.1, 1.3); Est.foco(yo.g.position, 3); if (t > 2.3) dugout(); return; }
+      if (!fase) { s += v / 27.4 * dt; correr(yo, s, 4, dt, v, 'festeja'); const [p, m] = sig(); Cam.va_(p, m, 23, 7); Tele.enfoca(4.3, 1.1, 1.3); Est.foco(yo.g.position, 3); if (t > 2.3) ya ? tercera() : dugout(); return; }
+      if (fase === 1 && ya) { coach(t, dt); return; }
       if (fase === 1) {
         for (const q of sal) { const w = t + q.r + .30, g = q.m.g.position; if (q.salto && w < .55) { const u = clamp(w / .55); g.copy(q.p).addScaledVector(q.n, lerp(-.95, .85, u)); g.y = lerp(-.42, 0, u) + 4 * .98 * u * (1 - u); q.m.vel = .35; } else { const z = Math.max(0, w - (q.salto ? .55 : 0)); if (w < 0) { g.copy(q.p).addScaledVector(q.n, -1.3).setY(-.9); } else { g.copy(q.p).addScaledVector(q.n, q.salto ? .85 : -.2).addScaledVector(q.h, q.v * z); g.y = 0; q.m.vel = q.v / Pel.vel('corre'); } } }
         Fiesta.lleva('mano', trae, dt); const z = smooth(t / 1.7); Cam.va_(_v2.copy(a_).addScaledVector(hC, t * 1.1), _q.copy(b_).addScaledVector(hC, t * 2.9), al ? lerp(26, 40, z) : lerp(21, 32, z), 7); Tele.nitido(); if (t > 1.75) home(); return;
@@ -70,15 +79,73 @@ function celebrarHR(j) {
       else if (t < TC + Pel.dur('cadenon') - .1) { if (yo.act !== 'cadenon') yo.anim('cadenon', { mezcla: .22 }); yo.puno = t > LEV + .2 && t < GRI - .2 ? [.2, .85] : [.2, .2]; girar(yo, t < LEV - .05 ? ANG : Math.PI + .25, dt, t < LEV ? 9 : 5); yo.mira = t > LEV + .3 && t < GRI ? Mo.C.position : null; }
       else { if (!baila) { baila = true; yo.mira = null; yo.puno = [.4, .3]; yo.anim(rnd() < .5 ? 'baila' : 'baila2', { mezcla: .35 }); } girar(yo, Math.atan2(Mo.C.position.x, Mo.C.position.z), dt, 5); }
       /* los demás */
-      L.forEach((m, i) => { const a = m.va; if (!a) return; if (!a.ya) { const g = m.g.position, D = Math.hypot(a.x - g.x, a.z - g.z), f = a.t - t; if (D < .10 || f < .02) { a.ya = true; g.set(a.x, 0, a.z); m.vel = 1; m.puno = i ? [.2, .2] : [.6, .6]; if (i) m.anim(a.que, { ciclo: true, t: i * .17, mezcla: .22 }); } else { const vv = clamp(D / Math.max(.05, f), 2.2, 6.4); g.x += (a.x - g.x) / D * vv * dt; g.z += (a.z - g.z) / D * vv * dt; girar(m, Math.atan2(a.x - g.x, a.z - g.z), dt, 9); marcha(m, vv); } return; }
+      L.forEach((m, i) => { const a = m.vaA; if (!a) return; if (!a.ya) { const g = m.g.position, D = Math.hypot(a.x - g.x, a.z - g.z), f = a.t - t; if (D < .10 || f < .02) { a.ya = true; g.set(a.x, 0, a.z); m.vel = 1; m.puno = i ? [.2, .2] : [.6, .6]; if (i) m.anim(a.que, { ciclo: true, t: i * .17, mezcla: .22 }); } else { const vv = clamp(D / Math.max(.05, f), 2.2, 6.4); g.x += (a.x - g.x) / D * vv * dt; g.z += (a.z - g.z) / D * vv * dt; girar(m, Math.atan2(a.x - g.x, a.z - g.z), dt, 9); marcha(m, vv); } return; }
         if (!i) { if (t > TC && m.act !== 'corona' && !a.fin) { a.fin = 1; m.anim('corona', { mezcla: .2 }); } if (a.fin && m.t > Pel.dur('corona') - .1 && m.act === 'corona') { m.puno = [.2, .2]; m.anim('brinca', { ciclo: true, mezcla: .25 }); a.x = -1.12; a.z = .10; } if (a.fin && m.act === 'brinca') { const g = m.g.position; g.x = lerp(g.x, a.x, 1 - Math.exp(-3 * dt)); g.z = lerp(g.z, a.z, 1 - Math.exp(-3 * dt)); } }
         else if (t > GRI - .05 && !a.br) { a.br = 1; m.anim(i % 3 === 2 ? 'brinca2' : 'brinca', { ciclo: true, t: i % 2 * .1, mezcla: .2 }); } else if (t > GRI + 2.6 + i * .12 && !a.ap) { a.ap = 1; m.anim(['aplaude', 'celebra', 'brinca2'][i % 3], { ciclo: true, t: i * .3, mezcla: .3 }); }
         girar(m, Math.atan2(y.x - m.g.position.x, y.z - m.g.position.z), dt, 10); });
       /* la cadena */
-      if (t < PON) Fiesta.lleva(trae.va.ya && t > TC - .15 ? 'dos' : 'mano', trae, dt, clamp((t - PON + .3) / .3)); else { if (!puesta) { puesta = true; Son.tilin?.(); try { navigator.vibrate?.(35); } catch {} } Fiesta.lleva('puesta', yo, dt); }
+      if (t < PON) Fiesta.lleva(trae.vaA.ya && t > TC - .15 ? 'dos' : 'mano', trae, dt, clamp((t - PON + .3) / .3)); else { if (!puesta) { puesta = true; Son.tilin?.(); try { navigator.vibrate?.(35); } catch {} } Fiesta.lleva('puesta', yo, dt); }
       if (!dijo && t > PON - .35) { dijo = true; Cab.cadena?.(); } if (!gri && t > GRI) { gri = true; Son.grito(1); Est.animo = 1.9; Fx.fuegos(5, [[e.c, '#fff'], ['#ffd23f', '#fff6e0'], [e.c2 || '#fff', '#fff']]); }
       /* la cámara camina alrededor, como la del terreno */
       const u = clamp(t / FIN), c = smooth((t - LEV) / 1.1), g_ = smooth((t - GRI - .1) / 1.2), x = lerp(lerp(-.95, .10, u), .25, g_), z = lerp(al ? -4.5 : -4.9, al ? -3.7 : -4.1, c * (1 - g_ * .55)); Cam.va_(V(x + Math.sin(t * .5) * .10, lerp(1.42, 1.28, c), z), V(lerp(-.28, -.04, c), lerp(1.12, 1.18, c), 0), al ? lerp(31, 36, g_) : lerp(27, 28, g_), 5); Tele.enfoca(-z, 2.4, .26); Est.foco(V(0, 0, .2), 6); if (t > FIN) acaba();
     };
   });
+}
+
+/* ---------- El bate para el cielo: sale caminando con él, el equipo se le viene encima, lo manda para arriba con las dos manos, se les planta delante gritando y ahí lo abrazan ---------- */
+{
+  const VUELO = 18.4, _c = V(), _m = V(); // con cuánto sube el bate: casi cuatro segundos en el aire
+  // Los puntos de la escena, medidos desde donde lo tira: f hacia el dugout de primera, l a su izquierda
+  const sitio = () => { const D = (Est.info?.dug || []).filter(q => q[3] > 0).sort((a, b) => a[0] - b[0])[0], P = V(3.9, 0, -2.6), F = (D ? V(D[0], 0, D[2]) : V(13.5, 0, .5)).sub(P).setY(0).normalize(), I = V(F.z, 0, -F.x); return { P, F, I, ry: Math.atan2(F.x, F.z), at: (f, l = 0, y = 0) => V(P.x + F.x * f + I.x * l, y, P.z + F.z * f + I.z * l) }; };
+  const lanza = (at, fl) => { const B = sueltaBate(V(0, VUELO, 0), V()); if (!B) return null; const T = (VUELO + Math.sqrt(VUELO * VUELO + 19.6 * Math.max(.1, B.c.y - .05))) / 9.8, q = at(...fl); B.v.x = (q.x - B.c.x) / T; B.v.z = (q.z - B.c.z) / T; return B; };
+  const parados = () => { limpiaBolas(); quitar(corr); UI.pitch(''); $('#hud').hidden = true; Fx.zona.visible = false; Cam.vista = 0; Cam.vx = 0; campo.forEach(m => { m.g.position.copy(m.casa); if (m !== pit) m.anim('parado', { ciclo: true, mezcla: 0 }); }); pit.g.rotation.y = -.35; pit.anim('parado', { ciclo: true, mezcla: 0 }); if (rec) { verReceptor(true); rec.g.position.set(-.2, 0, 1.3); mirarA(rec, 4, -2.5); rec.anim('parado', { ciclo: true, mezcla: 0 }); amp.anim('parado', { ciclo: true, t: 2, mezcla: 0 }); } };
+  // Ángulo desde el frente y distancia de cada uno cuando lo esperan en abanico; y después, pegados a él, en sus ejes
+  const ABA = [[-15, 2.5], [30, 2.7], [-38, 2.8], [52, 3.0], [-60, 3.3], [21, 3.7], [-26, 3.9], [42, 4.1], [-4, 4.2]], LLE = [.05, .30, .0, .55, .40, .75, .9, .7, 1.05], ESP = ['llama', 'brinca', 'fuerza', 'llama', 'aplaude', 'brinca2', 'brinca', 'llama', 'brinca2'];
+  const RED = [[.46, 0], [-.06, -.84], [.50, -1.04], [-.72, .50], [-.80, -.40], [.04, .90], [.66, 1.10], [-1.34, .06], [-.30, -1.50]], ENC = ['abraza', 'palmea', 'brinca2', 'brinca', 'brinca2', 'palmea', 'brinca', 'brinca', 'aplaude'];
+  Fiesta.cielo = async ses => {
+    const k = lado(), al = Mo.w / Mo.h < 1, e = colorMio(), S = Pel.ev('alcielo.suelta'), { P, F, I, ry, at } = sitio(), VC = .82, cerca = !Est.info?.dug?.length; Fiesta.recoge(); const L = Fiesta.gente(e, localMio()); Fiesta.L = L; Fiesta.para = ses; parados();
+    recogerBate(); yo.g.visible = true; yo.casco(true); yo.g.rotation.y = ry; yo.g.position.copy(at(-.9)); yo.puno = [1, .3]; yo.mira = at(9, 0, 1.7); yo.anim('caminab', { ciclo: true, t: .2, mezcla: 0 }); yo.vel = VC / Pel.vel('caminab'); Est.animo = Math.max(Est.animo, 1.7);
+    const el = Son.vaCielo(); let tL = el >= 0 ? clamp(Son.CIELO - el, S + .10, 3.2) : 2.05; const C = L.map((m, i) => { const [g, r] = ABA[i % 9], a = g * Math.PI / 180, q = at(Math.cos(a) * r, Math.sin(a) * r), d = at(17, (i % 4 - 1.5) * 1.5).sub(q).setY(0).normalize(); m.vel = 1; m.puno = [.3, .3]; m.g.visible = true; m.anim('corre', { ciclo: true, t: i * .21, mezcla: 0 }); m.g.rotation.y = Math.atan2(-d.x, -d.z); return { m, q, d, t: tL + LLE[i % 9], ya: false }; });
+    await new Promise(fin => {
+      const t0 = reloj; let ya = false, B = null, cl = 0, fase = 0, hizo = 0, tE = 0; const acaba = () => { if (ya) return; ya = true; ritmo = 1; if (paso === mio) paso = () => {}; toque = null; yo.vel = 1; yo.mira = null; yo.gestoFijo = null; Tele.nitido(); if (ses === sesion) { L.forEach(m => { m.g.visible = false; m.vel = 1; m.mira = null; }); Fiesta.cs?.removeFromParent(); Fiesta.cs = null; recogerBate(); yo.casco(true); } fin(); }; toque = () => { if (reloj - t0 > .3) acaba(); };
+      const pon = (c, m, f, d, r = 3.4) => { Cam.corte(c, m, f); if (d) Tele.enfoca(c.distanceTo(m) + d, 1.1, 1.0); else Tele.nitido(); Est.foco(m, r); };
+      const mio = (_, dt) => {
+        if (ses !== sesion) return acaba(); const t = reloj - t0;
+        if (!B) { const q = Son.vaCielo(); if (q >= 0) { const real = Son.CIELO - q, clip = cl ? S - yo.t : S; if (cl) yo.vel = clamp(clip / Math.max(.05, real), .85, 1.4); tL = t + (cl ? clip / yo.vel : Math.max(clip, real)); } } // el bate sale con la frase aunque el teléfono se haya trabado un momento
+        const w = t - tL;
+        /* él: camina, lo lanza, les grita */
+        if (!cl) { const q = t - (tL - S); if (q < 0) yo.g.position.copy(at(q * VC)); else { cl = 1; yo.g.position.copy(at(0)); yo.vel = 1; yo.anim('alcielo', { t: q, mezcla: .26 }); } }
+        else if (cl === 1) { if (yo.t > .74) yo.mira = null; yo.puno = w > 0 ? [.12, .12] : yo.t > .72 ? [1, 1] : [1, .2]; if (!B && yo.t >= S) { B = lanza(at, al ? [-1.5, .55] : [-1.2, 1.05]); if (B) B.w.copy(I).multiplyScalar(-8.5); Son.abanico(); Son.grito(1); Cab.perreo?.(6); Fx.polvo(yo.g.position, 5, .5); try { navigator.vibrate?.(45); } catch {} } }
+        /* los compañeros: corren desde el dugout y lo esperan en abanico */
+        if (fase < 3) for (let i = 0; i < C.length; i++) { const c = C[i], f = c.t - t, p = c.m.g.position; if (f > 0) { p.copy(c.q).addScaledVector(c.d, f * 6.3); c.m.vel = 6.3 / Pel.vel('corre'); } else if (!c.ya) { c.ya = true; p.copy(c.q); c.m.vel = .9 + (i % 3) * .08; c.m.puno = [.2, .2]; c.m.anim(ESP[i % 9], { ciclo: true, t: i * .19, mezcla: .22 }); } else girar(c.m, Math.atan2(yo.g.position.x - p.x, yo.g.position.z - p.z), dt, 8); }
+        /* 1. la salida y el lanzamiento, todo en el mismo cuadro */
+        if (w < .30) { const s = w > 0 ? smooth(w / .30) : 0, u = clamp(t / (tL + .3)); if (al) pon(at(-5.5, lerp(2.4, 1.8, u), 1.10), at(1.2, .1, 1.62 + s * 2.6), 32, 0, 5); else pon(at(lerp(.4, .9, u), lerp(8.6, 7.9, u), 1.24), at(lerp(1.4, 1.0, u), 0, 1.10 + s * 1.7), 25.5, 0, 5); return; }
+        /* 2. desde las gradas de atrás de home: el bate subiendo por encima de las luces */
+        if (w < 2.92) {
+          if (!fase) { fase = 1; Fx.fuegos(4, [[e.c, '#fff'], ['#ffd23f', '#fff6e0']]); } const b = B ? B.c : at(0, 0, 9), h = (cerca ? .55 : 1), c = _c.set(-2.8, 5.3 * h + .4, 18.6 * h), s = smooth((w - .30) / .85), z = smooth((w - .55) / 1.2);
+          if (al) pon(c, _m.set(lerp(P.x + .5, b.x, z * .7), lerp(lerp(4.6, 7.4, s), b.y - 2.6, z), P.z), lerp(38, 25, z), 0, 14); else pon(c, _m.set(lerp(P.x + 1.4, b.x, s * .8), lerp(cerca ? 1.7 : 2.7, b.y - lerp(1.5, .9, z), s), P.z), lerp(lerp(25, 28, s), 20, z), 0, 14); if (B) B.m.scale.setScalar(lerp(1, 1.75, z)); return; // tan lejos se pierde: en el cielo va un poco más grande
+        }
+        /* 3. se les planta delante, sin casco, y les grita */
+        if (w < 6.15) {
+          if (fase < 2) { fase = 2; B?.m.scale.setScalar(1); yo.casco(null); yo.mira = null; yo.puno = [.9, .9]; yo.g.position.copy(at(0)); yo.g.rotation.y = ry; yo.vel = 1; yo.anim('desafora', { mezcla: 0 }); const g = Fiesta.cs = yo.cascoSuelto(Mo.S); g.position.copy(at(.15, 1.75, .115)); g.rotation.set(2.95, .8, .2); Est.animo = 1.9; Son.grito(.8); }
+          const t3 = w - 2.92; if (t3 > .72 && hizo < 1) { hizo = 1; Fx.polvo(at(.1, -.2), 8, .9); } if (t3 > 1.2 && hizo < 2) { hizo = 2; for (const i of [0, 3, 7]) if (C[i]) C[i].m.anim('brinca', { ciclo: true, t: i * .05, mezcla: .2 }); Son.grito(.7); } if (t3 > 2.4 && hizo < 3) { hizo = 3; for (const i of [2, 4]) if (C[i]) C[i].m.anim('brinca2', { ciclo: true, t: i * .07, mezcla: .25 }); }
+          if (t3 > 2.95) yo.puno = [.15, .15];
+          if (w < 4.95) { const u = t3 / 2.03; al ? pon(at(lerp(-6.4, -5.8, u), -.55, 1.72), at(1.3, .12, 1.58), 35, 0, 5) : pon(at(lerp(-6.2, -5.7, u), lerp(-1.6, -1.1, u), 1.78), at(1.3, .15, 1.16), 27, 0, 5); }
+          else { const u = (w - 4.95) / 1.2; pon(at(lerp(3.5, 3.25, u), lerp(.62, .34, u), 1.60), at(.35, .02, lerp(1.34, 1.46, u) + (al ? .10 : 0)), al ? 33 : 24, 0, 3); }
+          return;
+        }
+        /* 4. y ahí se le tiran todos encima */
+        if (fase < 3) { fase = 3; tE = w; yo.puno = [.2, .2]; yo.g.position.copy(at(.15)); yo.g.rotation.y = ry; yo.anim('abraza', { ciclo: true, mezcla: 0 }); C.forEach((c, i) => { const [f, l] = RED[i % 9]; c.a = at(.15 + f, l * k + (i ? 0 : .12 * k)); c.m.vel = i ? .92 + (i % 4) * .07 : 1; c.m.puno = [.2, .2]; c.m.anim(i ? ENC[i % 9] : k < 0 ? 'abrazaz' : 'abraza', { ciclo: true, t: i ? i * .16 : .30, mezcla: 0 }); c.ini = c.m.g.position.copy(c.a).addScaledVector(_c.copy(c.a).sub(yo.g.position).setY(0), i ? .75 : 0).clone(); }); Son.grito(1); Est.animo = 1.9; }
+        const v = w - tE, u = clamp(v / 3.2); for (let i = 0; i < C.length; i++) { const c = C[i], p = c.m.g.position; if (i) p.lerpVectors(c.ini, c.a, smooth(v / (.32 + (i % 3) * .14))); c.m.g.rotation.y = i ? Math.atan2(yo.g.position.x - p.x, yo.g.position.z - p.z) : ry + Math.PI; }
+        { const g = lerp(-.52, -.12, smooth(u)) * k, r = lerp(al ? 4.0 : 3.7, al ? 3.6 : 3.2, u); pon(at(.2 + Math.cos(g) * r, Math.sin(g) * r, 1.66), at(.2, 0, al ? 1.52 : lerp(1.24, 1.34, u)), al ? 34 : 27, 0, 4); } if (v > 3.2) acaba();
+      };
+      paso = mio;
+    });
+  };
+  // En la repetición: de frente y desde el piso, el bate saliendo en cámara lenta
+  Fiesta.otraVez = async ses => {
+    const al = Mo.w / Mo.h < 1, S = Pel.ev('alcielo.suelta'), { I, ry, at } = sitio(); let B = null; Tele.rotulo(); recogerBate(); yo.casco(true); yo.g.position.copy(at(0)); yo.g.rotation.y = ry; yo.mira = null; yo.puno = [1, 1]; yo.vel = 1; yo.anim('alcielo', { t: S - .40, mezcla: 0, igual: true }); ritmo = .42; const t0 = reloj;
+    await new Promise(fin => { let ya = false; const acaba = () => { if (ya) return; ya = true; ritmo = 1; paso = () => {}; toque = null; fin(); }; toque = () => { if (reloj - t0 > .05) acaba(); };
+      paso = () => { if (ses !== sesion) return acaba(); const t = reloj - t0; if (!B && yo.t >= S) { B = lanza(at, [-1.5, .6]); if (B) B.w.copy(I).multiplyScalar(-8.5); yo.puno = [.12, .12]; Son.abanico(); } const w = Math.max(0, t - .40), s = smooth(w / .5); Cam.corte(at(4.1, -.7, .40), at(0, 0, lerp(al ? 1.6 : 1.15, al ? 2.9 : 2.25, s)), al ? 46 : lerp(34, 47, s)); Tele.nitido(); Est.foco(at(0), 3.4); if (t > 1.05) acaba(); }; });
+  };
 }

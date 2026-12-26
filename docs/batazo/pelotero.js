@@ -137,7 +137,8 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     if (o.tipo === 'rec') for (const n of ['cascoR', 'careta', 'peto', 'canilleras', 'mascotin']) pieza(n); if (o.tipo === 'amp') pieza('careta');
     if (o.tipo !== 'corr' && o.tipo !== 'rec') pieza(fino ? 'gorra' : 'gorra_n', 'gorra'); if (h || o.tipo === 'corr') { pieza(h ? 'casco' : 'casco_n', 'casco').visible = !h; }
     if (o.tipo === 'npc' && !o.sinGuante || o.guante) pieza(fino ? 'guanteL' : 'guanteL_n', 'guante'); if (o.lentes) pieza('lentes'); if (o.cadena) pieza('cadena'); if (o.trenzas) pieza('trenzas');
-    P.casco = v => { if (piezas.gorra) piezas.gorra.visible = !v; if (piezas.casco) piezas.casco.visible = v; };
+    P.casco = v => { if (piezas.gorra) piezas.gorra.visible = v === false; if (piezas.casco) piezas.casco.visible = !!v; }; // null: sin nada en la cabeza
+    P.cascoSuelto = S => { const G = new THREE.Group(), m = new THREE.Mesh(geo(h ? 'casco' : 'casco_n'), mat); m.position.set(0, -1.80, -.01); m.castShadow = true; G.add(m); S.add(G); return G; };
     P.lanzaBate = S => { if (!P.bate) return null; P.bb.updateWorldMatrix(true, false); const m = new THREE.Mesh(geo('bate'), mat), q = new THREE.Quaternion(), e = V(); P.bb.matrixWorld.decompose(m.position, q, e); m.quaternion.copy(q); m.castShadow = true; S.add(m); P.lleva = false; P.bate.visible = false; return m; };
     if (o.bate) { P.bate = new THREE.SkinnedMesh(geo('bate'), mat); const bb = new THREE.Bone(); P.bb = bb; g.add(bb); const sb = new THREE.Skeleton(Array(nb).fill(bb), Array.from({ length: nb }, () => new THREE.Matrix4())); P.bate.bind(sb, I4); P.bate.castShadow = true; P.bate.frustumCulled = false; g.add(P.bate); }
     // reproduce un movimiento; al cambiar, funde desde la pose actual
@@ -154,7 +155,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
       if (P.mezcla > 0) { P.tm += dt; const w = smooth(P.tm / P.mezcla); if (w >= 1) P.mezcla = 0; else s = funde(P.ant, s, w, tB); }
       funde(s, s, 0, P.pose); P.aplica(); if (h) gesto(dt);
     };
-    const RISA = { celebra: [.35, .9], baila: [.22, 1], baila2: [.22, 1], festeja: [.4, .9], brinca: [.5, .9], brinca2: [.5, .9], cadenon: [.3, .9], cielo: [.12, .6], admira: [0, .35], corre: [.22, 0], menu: [0, .10], parado: [0, .0] };
+    const RISA = { celebra: [.35, .9], baila: [.22, 1], baila2: [.22, 1], festeja: [.4, .9], brinca: [.5, .9], brinca2: [.5, .9], cadenon: [.3, .9], cielo: [.12, .6], admira: [0, .35], alcielo: [.12, .55], desafora: [.85, .45], abraza: [.35, 1], abrazaz: [.35, 1], fuerza: [.8, .3], llama: [.45, .9], corre: [.22, 0], menu: [0, .10], parado: [0, .0] };
     const gesto = dt => { const e = mat.userData.u.uGes.value, [b, r] = P.gestoFijo || RISA[P.act] || [0, 0]; P.pest -= dt; if (P.pest < -.16) P.pest = rnd(1.6, 5); e.x = .13 + .87 * (P.pest < 0 ? Math.sin(clamp(-P.pest / .16) * Math.PI) : 0); const k = 1 - Math.exp(-7 * Math.max(0, dt)); e.y += (b * (.75 + .25 * Math.sin(P.t * 9)) - e.y) * k; e.z += (r - e.z) * k; };
     P.aplica = () => {
       const s = P.pose; for (const k of A.b) hu[k].quaternion.set(s.q[k * 4], s.q[k * 4 + 1], s.q[k * 4 + 2], s.q[k * 4 + 3]); const j = D._.j[0]; hu[0].position.set(j[0] + s.p[0], j[1] + s.p[1], j[2] + s.p[2]);

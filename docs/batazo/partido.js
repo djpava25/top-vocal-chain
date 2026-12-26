@@ -163,7 +163,7 @@ function vuelaBate(dt) {
   const B = bateSuelto; if (!B || B.quieto > .4) return; const n = Math.max(1, Math.ceil(dt / .006)), h = dt / n;
   for (let i = 0; i < n; i++) {
     B.v.y -= 9.8 * h; B.c.addScaledVector(B.v, h); const g = B.w.length(); if (g > .01) B.d.applyQuaternion(qB.setFromAxisAngle(rB.copy(B.w).divideScalar(g), g * h)).normalize();
-    for (const [l, al] of [[-KNOB, .018], [BARRIL, .034]]) { const y = B.c.y + B.d.y * l; if (y >= al) continue; B.c.y += al - y; const rx = B.d.x * l, rz = B.d.z * l, u = B.v.y + B.w.z * rx - B.w.x * rz; if (u < 0) { if (!B.ya && u < -1.5) { B.ya = true; Son.bote(1); Son.toca('flojo', .25, { vel: 1.5 }); Fx.polvo(rB.copy(B.c).setY(.05), 6, .7); } const im = -(u < -.7 ? 1.38 : 1) * u / (1 + (rx * rx + rz * rz) / .062); B.v.y += im; B.w.x -= rz * im / .062; B.w.z += rx * im / .062; B.v.x *= .86; B.v.z *= .86; B.w.multiplyScalar(.93); } }
+    for (const [l, al] of [[-KNOB, .018], [BARRIL, .034]]) { const y = B.c.y + B.d.y * l; if (y >= al) continue; B.c.y += al - y; const rx = B.d.x * l, rz = B.d.z * l, u = B.v.y + B.w.z * rx - B.w.x * rz; if (u < 0) { if (!B.ya && u < -1.5) { B.ya = true; Son.bote(1); Son.toca('flojo', .25, { vel: 1.5 }); Fx.polvo(rB.copy(B.c).setY(.05), 6, .7); } const im = -(u < -9 ? 1.2 : u < -.7 ? 1.38 : 1) * u / (1 + (rx * rx + rz * rz) / .062); B.v.y += im; B.w.x -= rz * im / .062; B.w.z += rx * im / .062; B.v.x *= .86; B.v.z *= .86; B.w.multiplyScalar(.93); } }
   }
   B.quieto = B.v.length() + B.w.length() < .5 && B.c.y < .06 ? B.quieto + dt : 0; B.m.position.copy(B.c).addScaledVector(B.d, -KNOB); B.m.quaternion.setFromUnitVectors(YB, B.d);
 }

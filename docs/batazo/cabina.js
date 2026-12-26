@@ -31,10 +31,10 @@ const Cab = {};
   /* ---------- Batazos ---------- */
   // El batazo largo se va contando mientras la bola vuela; el final se dice justo cuando cruza o cae
   Cab.larga = (seg, ses) => luego(260, ses, () => { const f = [Son.elige('largo')]; if (!f[0]) return; let t = .3 + f[0].d; for (const s of ['seva1', 'seva2', 'seva3']) { const e = Son.elige(s); if (!e || t + e.d * .72 > seg) break; f.push(e); t += e.d + .1; } Son.habla(f, { pausa: .08, dura: 3 }); });
-  Cab.seVa = (seg, ses) => Son.seVa() || Cab.larga(seg, ses); // el jonrón de la grabación, si está; si no, lo canta la cabina
+  Cab.seVa = (seg, ses, j) => j?.per === 6 && Son.duro(Math.abs(Math.atan2(j.tr.pts[j.tr.cruce]?.x || 0, -(j.tr.pts[j.tr.cruce]?.z || -1))) < .27, seg) || Son.seVa() || Cab.larga(seg, ses); // el jonrón de la grabación, si está; si no, lo canta la cabina
   Cab.trasReal = (car, cambio) => { const f = car > 3 ? 'hrlleno' : cambio || (car > 1 ? 'entra' + car : ''); if (f) Son.cola(f, { dura: 3 }); }; // lo que falta por decir cuando termina
-  Cab.jonron = (car, cambio) => { if (Son.enReal()) return Cab.trasReal(car, cambio && alante(cambio)); const F = [car > 3 ? 'hrlleno' : az(.45) && Son.ix?.voz.hr2 ? 'hr2' : 'hr']; if (cambio) F.push(alante(cambio)); else if (car === 1) { if (az(.4)) F.push('hrsolo'); } else if (car < 4) F.push('entra' + car); Son.habla(F, { dura: 6 }); };
-  Cab.perreo = g => { if (Son.enReal()) return; const f = g === 2 || g === 5 ? ['c_perreo2'] : g === 3 ? ['c_perreo3'] : az(.6) ? ['perreo', 'c_perreo'] : [az(.5) ? 'perreo' : 'c_perreo']; Son.cola(g > 1 && az(.35) ? ['c_perreo'] : f, { dura: 4.5 }); };
+  Cab.jonron = (car, cambio, j) => { if (j?.per === 6) Son.noLoCreo(); if (Son.enReal()) return Cab.trasReal(car, cambio && alante(cambio)); const F = [car > 3 ? 'hrlleno' : az(.45) && Son.ix?.voz.hr2 ? 'hr2' : 'hr']; if (cambio) F.push(alante(cambio)); else if (car === 1) { if (az(.4)) F.push('hrsolo'); } else if (car < 4) F.push('entra' + car); Son.habla(F, { dura: 6 }); };
+  Cab.perreo = g => { if (Son.enReal()) return; if (g === 6) return Son.cola(['cielo', 'c_cielo'], { dura: 5 }); const f = g === 2 || g === 5 ? ['c_perreo2'] : g === 3 ? ['c_perreo3'] : az(.6) ? ['perreo', 'c_perreo'] : [az(.5) ? 'perreo' : 'c_perreo']; Son.cola(g > 1 && az(.35) ? ['c_perreo'] : f, { dura: 4.5 }); };
   Cab.otravez = hr => Son.enReal() || Son.cola(hr ? ['c_rep', 'c_hr'] : 'c_rep', { dura: 4 });
   Cab.salen = () => { if (!Son.enReal() && Son.fila.length < 2) Son.cola('fi_sale', { dura: 2.5 }); };
   Cab.cadena = () => { if (Son.enReal()) return; Son.fila.length = Math.min(Son.fila.length, 0); Son.cola('fi_cadena', { dura: 3 }); if (az(.75)) Son.cola('c_cadena', { dura: 5 }); };
