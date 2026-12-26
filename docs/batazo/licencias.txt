@@ -56,3 +56,7 @@ The database was created with funding from NSF EIA-0196217.
 Voces: sinteticas, generadas por computadora con Supertonic 3 (Supertone Inc.,
 modelo bajo la licencia BigScience Open RAIL-M) y sherpa-onnx (Apache 2.0).
 No son la voz de ninguna persona real ni imitan a ningun narrador.
+
+------------------------------------------------------------
+Musica del menu: De Amanecia (Vestidito), de Kreizy K, Yoan Retro y Malcom Produce.
+Usada con su permiso. Los derechos son de sus autores.
