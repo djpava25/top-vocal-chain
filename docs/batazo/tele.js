@@ -45,8 +45,19 @@ const Tele = {};
   };
   Tele.poncho = async (ses, n, largo) => { // largo: también se ve al que se va para la banca
     if (!Ajustes.tele) return espera(1500); await espera(560); if (ses !== sesion) return; $('#hud').hidden = true; Fx.zona.visible = false; Cam.vista = 0; Cam.vx = 0; pit.g.rotation.y = .35; pit.anim('celebra', { ciclo: true, t: .3, mezcla: 0 });
-    await toma(1.5, ses, (t, u) => { pone(V(.8, 1.66, -14.7), V(.62, 1.70, -15.2), V(0, 1.58, -18.3), V(0, 1.62, -18.3), 26, u); Est.foco(V(0, 1, -18.3), 2.6); }); if (ses !== sesion || !largo) return; const k = lado();
-    yo.mira = null; yo.anim('parado', { ciclo: true, mezcla: 0 }); yo.g.rotation.y = 2.5 * k; yo.gestoFijo = [0, 0]; await toma(1.3, ses, (t, u) => { pone(V(.55 * k, 1.58, -2.5), V(.35 * k, 1.60, -2.2), V(-.95 * k, 1.50, .6), V(-.95 * k, 1.52, .6), 24, u); Est.foco(V(-.95 * k, .9, .6), 2.4); }); yo.gestoFijo = null; void n;
+    await toma(1.5, ses, (t, u) => { pone(V(.8, 1.66, -14.7), V(.62, 1.70, -15.2), V(0, 1.58, -18.3), V(0, 1.62, -18.3), 26, u); Est.foco(V(0, 1, -18.3), 2.6); }); if (ses !== sesion || !largo) return; await alBanco(ses); void n;
+  };
+  // El perreo del pitcher: lo ponchó, camina hacia él y se lo grita en la cara. La cámara está donde está el bateador
+  const PEND = [[-17.6, 1], [-17.2, .87], [-16.8, .62], [-16.4, .31], [-16, .075], [-15.5, 0]], altoLoma = z => { let i = 0; while (i < 5 && z > PEND[i + 1][0]) i++; const [a0, h0] = PEND[i], [a1, h1] = PEND[Math.min(5, i + 1)]; return pit.casa.y * (z <= -17.6 ? 1 : z >= -15.5 ? 0 : lerp(h0, h1, (z - a0) / (a1 - a0 || 1))); };
+  Tele.batea = async (ses, n, largo, narra) => {
+    const G0 = Pel.ev('batea.grito'), C = Pel.ev('batea.cada'), fin = G0 + C * (n - 1) + (n > 2 ? 1.25 : 1.02); let v = 0, dijo = false; const suena = () => { if (!dijo) { dijo = true; Son.batea(n); } }, narrar = () => { if (narra) { const f = narra; narra = null; f(); } };
+    if (!Ajustes.tele) { await espera(420); if (ses !== sesion) return; suena(); await espera(C * n * 1000 + 100); if (ses === sesion) narrar(); return espera(900); }
+    await espera(430); if (ses !== sesion) return; $('#hud').hidden = true; Fx.zona.visible = false; Cam.vista = 0; Cam.vx = 0; const Z0 = -17.5, al = alto(), f = al ? 18.5 : 17, S = pit.zurdo ? -1 : 1; pit.g.rotation.y = 0; pit.g.position.set(0, altoLoma(Z0), Z0); pit.anim('batea', { t: .1, mezcla: 0 });
+    await toma(fin, ses, (t, u) => { const z = Z0 + 1.22 * smooth(t / 3.9); pit.g.position.y = altoLoma(z); const q = .1 + t; if (q >= G0 - .07) suena(); if (v < n && q >= G0 + C * v + .16) { v++; UI.canto('¡Batea!', '', 'bajo oro'); golpe = 1; Est.animo = Math.max(Est.animo, 1.2); } golpe *= .90; pone(V(.62 * S, 1.36, -9.6 - .5 * u), V(.50 * S, 1.40, -9.9), V(golpe * .018 * Math.sin(t * 71), (al ? 1.0 : 1.08) + altoLoma(z) + golpe * .014 * Math.sin(t * 93), z), V(0, (al ? 1.02 : 1.10) + altoLoma(z), z), f - golpe * .8, u); Est.foco(V(0, 1, z), 2.8); });
+    if (ses !== sesion) return; narrar(); pit.g.position.copy(pit.casa); if (!largo) return; await alBanco(ses);
+  };
+  let golpe = 0; const alBanco = async ses => { // el que se ponchó, para la banca
+    const k = lado(); yo.mira = null; yo.anim('parado', { ciclo: true, mezcla: 0 }); yo.g.rotation.y = 2.5 * k; yo.gestoFijo = [0, 0]; await toma(1.3, ses, (t, u) => { pone(V(.55 * k, 1.58, -2.5), V(.35 * k, 1.60, -2.2), V(-.95 * k, 1.50, .6), V(-.95 * k, 1.52, .6), 24, u); Est.foco(V(-.95 * k, .9, .6), 2.4); }); yo.gestoFijo = null;
   };
   Tele.lamento = async ses => { // le dieron el jonrón: tu pitcher se queda mirando para atrás
     if (!Ajustes.tele) return; limpiaBolas(); $('#hud').hidden = true; Cam.vista = 0; Cam.vx = 0; pit.g.position.copy(pit.casa); pit.g.rotation.y = 2.5; pit.anim('parado', { ciclo: true, t: .6, mezcla: 0 });
