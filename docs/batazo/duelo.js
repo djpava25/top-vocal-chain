@@ -157,9 +157,9 @@ function elegir(ses, op = {}) {
     const suelta = () => { const e = (ah() - tA) / 1000 - TA; if (e > -TA + .16) acaba(e); };
     $$('#tipos button').forEach(b => b.onclick = () => { if (est !== 'apunta') return; ultTipo = b.dataset.l; Son.clic(); pinta(); });
     sv.onpointerdown = e => { e.preventDefault(); if (est === 'aro') return suelta(); dedo = true; try { sv.setPointerCapture(e.pointerId); } catch {} pon_(e); guia('Suelta para empezar'); }; sv.onpointermove = e => { if (dedo && est === 'apunta') pon_(e); }; sv.onpointercancel = () => { dedo = false; };
-    sv.onpointerup = () => { if (!dedo || est !== 'apunta') return; dedo = false; est = 'aro'; L.dataset.est = 'aro'; tA = ah(); pinta(); guia('Toca otra vez cuando el aro se cierre'); };
+    sv.onpointerup = () => { if (!dedo || est !== 'apunta') return; dedo = false; est = 'aro'; L.dataset.est = 'aro'; tA = ah(); op.alJuntar?.(); pinta(); guia('Toca otra vez cuando el aro se cierre'); };
     toque = () => { if (est === 'aro') suelta(); }; L.onpointerdown = e => { if (est === 'aro' && !sv.contains(e.target)) { e.preventDefault(); suelta(); } }; // el segundo toque vale en cualquier parte del panel
-    guia(p ? '' : op.guia || 'Escoge y toca dónde la quieres'); pinta();
+    guia(p ? '' : op.guia || 'Escoge y toca dónde la quieres'); pinta(); op.alPedir?.();
     paso = () => {
       const a = ah(); if (listo) return; if (ses !== sesion) return acaba(0, 1);
       if (est === 'apunta') { if (op.libre) return; const r = CUENTA - (a - t0) / 1000; $('#reloj i').style.transform = `scaleX(${clamp(r / CUENTA)})`; if (r < 0) acaba(0, 1); }

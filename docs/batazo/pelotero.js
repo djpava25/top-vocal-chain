@@ -117,7 +117,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     const ini = o.ini || ''; x.clearRect(0, 410, 130, 102); if (ini) { x.save(); if (o.zurdo) { x.translate(128, 0); x.scale(-1, 1); } const cur = ini.length < 3; x.font = cur ? `${ini.length > 1 ? 84 : 104}px ${CU}` : `900 58px "Saira Condensed","Arial Narrow",sans-serif`; x.strokeStyle = o.gBorde; x.lineWidth = 12; x.fillStyle = o.gLetra; const Y = cur ? 488 : 482; if (o.gBorde !== '#0000') x.strokeText(ini, 64, Y, 118); x.lineWidth = 3; x.strokeStyle = o.gLetra; x.strokeText(ini, 64, Y, 118); x.fillText(ini, 64, Y, 118); x.restore(); }
   });
   const clip = n => { const c = A.c[n]; if (c.q) return c; const N = c[0]; return A.c[n] = { q: new Int16Array(abuf, c[2], N * A.b.length * 4), p: new Int16Array(abuf, c[3], N * 3), b: c.length > 4 ? new Int16Array(abuf, c[4], N * 6) : null, n: N, f: c[1], d: N / c[1] }; };
-  Pel.dur = n => clip(n).d; Pel.ev = n => A.ev[n]; Pel.vel = n => A.vel[n]; Pel.guardia = m => m.o.bt ? 'guardia' + m.o.bt : 'guardia'; Pel.carga = m => m.o.bt ? 'carga' + m.o.bt : 'carga';
+  Pel.dur = n => clip(n).d; Pel.ev = n => A.ev[n]; Pel.vel = n => A.vel[n]; Pel.guardia = m => m.o.bt ? 'guardia' + m.o.bt : 'guardia'; Pel.carga = m => m.o.bt ? 'carga' + m.o.bt : 'carga'; Pel.lanza = m => m.o.pt ? 'lanza1' : 'lanza';
   const nueva = () => ({ q: new Float32Array(27 * 4).fill(0).map((_, i) => i % 4 === 3 ? 1 : 0), p: new Float32Array(3), b: new Float32Array(6), hb: 0 });
   function muestra(n, t, ciclo, o) { // lee la pose del movimiento n en el segundo t
     const c = clip(n), K = A.b.length; let f = t * c.f; if (ciclo) { f %= c.n; if (f < 0) f += c.n; } else f = clamp(f, 0, c.n - 1.0001); const i = Math.floor(f), j = ciclo ? (i + 1) % c.n : Math.min(i + 1, c.n - 1), u = f - i;
@@ -141,11 +141,16 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     P.lanzaBate = S => { if (!P.bate) return null; P.bb.updateWorldMatrix(true, false); const m = new THREE.Mesh(geo('bate'), mat), q = new THREE.Quaternion(), e = V(); P.bb.matrixWorld.decompose(m.position, q, e); m.quaternion.copy(q); m.castShadow = true; S.add(m); P.lleva = false; P.bate.visible = false; return m; };
     if (o.bate) { P.bate = new THREE.SkinnedMesh(geo('bate'), mat); const bb = new THREE.Bone(); P.bb = bb; g.add(bb); const sb = new THREE.Skeleton(Array(nb).fill(bb), Array.from({ length: nb }, () => new THREE.Matrix4())); P.bate.bind(sb, I4); P.bate.castShadow = true; P.bate.frustumCulled = false; g.add(P.bate); }
     // reproduce un movimiento; al cambiar, funde desde la pose actual
-    P.anim = (n, { t = 0, ciclo = false, vel = 1, mezcla = .22, igual = false } = {}) => { if (P.act === n && !igual) { P.vel = vel; return P; } if (P.act) { funde(P.pose, P.pose, 0, P.ant); P.mezcla = mezcla; P.tm = 0; } P.act = n; P.t = t; P.ciclo = ciclo; P.vel = vel; P.sw = null; return P; };
+    P.anim = (n, { t = 0, ciclo = false, vel = 1, mezcla = .22, igual = false } = {}) => { if (P.act === n && !igual) { P.vel = vel; return P; } if (P.act) { funde(P.pose, P.pose, 0, P.ant); P.mezcla = mezcla; P.tm = 0; } P.act = n; P.t = t; P.ciclo = ciclo; P.vel = vel; P.sw = null; P.des = null; return P; };
+    // el movimiento lo llevó lejos de su punto: su punto se muda para donde están los pies, y lo que venga después sale de ahí
+    P.asienta = suelo => {
+      const a = g.rotation.y, [x, , z] = P.pose.p, X = x * g.scale.x, y0 = g.position.y; if (Math.hypot(x, z) < .01) return P; g.position.x += Math.cos(a) * X + Math.sin(a) * z; g.position.z += -Math.sin(a) * X + Math.cos(a) * z; if (suelo) g.position.y = suelo(g.position.x, g.position.z); const dy = g.position.y - y0;
+      for (const o of [P.pose, P.ant]) { o.p[0] -= x; o.p[1] -= dy; o.p[2] -= z; } const d = P.des || [0, 0, 0]; P.des = [d[0] + x, d[1] + dy, d[2] + z]; return P;
+    };
     P.swing = (x, y, t = 0, vel = 1, mezcla = .05) => { P.anim('sw', { t, vel, mezcla, igual: true }); P.sw = [clamp(x) * 2, clamp(y) * 2]; return P; };
     P.tick = dt => {
       P.t += dt * P.vel; let s;
-      if (P.sw) { const [x, y] = P.sw, a = Math.min(1, Math.floor(y)), b = Math.min(1, Math.floor(x)), u = x - b, v = y - a; muestra(`sw${a}${b}`, P.t, false, tA); muestra(`sw${a}${b + 1}`, P.t, false, tB); funde(tA, tB, u, tC); muestra(`sw${a + 1}${b}`, P.t, false, tA); muestra(`sw${a + 1}${b + 1}`, P.t, false, tB); funde(tA, tB, u, tD); s = funde(tC, tD, v, tA); } else s = muestra(P.act, P.t, P.ciclo, tA);
+      if (P.sw) { const [x, y] = P.sw, a = Math.min(1, Math.floor(y)), b = Math.min(1, Math.floor(x)), u = x - b, v = y - a; muestra(`sw${a}${b}`, P.t, false, tA); muestra(`sw${a}${b + 1}`, P.t, false, tB); funde(tA, tB, u, tC); muestra(`sw${a + 1}${b}`, P.t, false, tA); muestra(`sw${a + 1}${b + 1}`, P.t, false, tB); funde(tA, tB, u, tD); s = funde(tC, tD, v, tA); } else s = muestra(P.act, P.t, P.ciclo, tA); if (P.des) for (let m = 0; m < 3; m++) s.p[m] -= P.des[m];
       if (P.mezcla > 0) { P.tm += dt; const w = smooth(P.tm / P.mezcla); if (w >= 1) P.mezcla = 0; else s = funde(P.ant, s, w, tB); }
       funde(s, s, 0, P.pose); P.aplica(); if (h) gesto(dt);
     };
