@@ -2,6 +2,7 @@
 const Bola = { p: V(0, 1, 0), v: V(), w: V(), est: 'muerta', due: null, ult: null, dentro: false };
 {
   const G = 9.81, H = 1 / 240, RR = ARO_R + .009, RT = .009, R = BOLA_R; Bola.G = G; Bola.H = H;
+  const MR = [.142, .1277, .1316, .153, .1879, .2183, .2335], anchoM = y => { const t = clamp((y - 2.592) / .073, 0, 5.999), i = Math.floor(t); return lerp(MR[i], MR[i + 1], t - i); }; // qué tan ancha es la malla a cada altura
   const nuevo = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aro: 0, tab: 0, piso: 0, paso: 0, malla: 0, ha: -9, ht: -9 });
   // un paso. s: estado; t: tiempo. Marca lo que tocó: aro (golpe), tab, piso; paso: 1 si cruzó el aro hacia abajo por dentro
   const da = Bola.da = (s, h) => {
@@ -17,7 +18,7 @@ const Bola = { p: V(0, 1, 0), v: V(), w: V(), est: 'muerta', due: null, ult: nul
       // cruza el plano del aro de arriba para abajo
       if (y0 >= ARO_Y && s.y < ARO_Y && rh < ARO_R - .02) { s.paso = 1; s.malla = .30; }
     }
-    if (s.malla > 0) { s.malla -= h; const k = Math.exp(-7 * h); s.vx *= k; s.vz *= k; if (s.vy < -2.4) s.vy += (-2.4 - s.vy) * Math.min(1, 16 * h); if (rh > .10) { s.vx -= dx * 40 * h; s.vz -= dz * 40 * h; } }
+    if (s.malla > 0) { s.malla = s.y < 2.50 ? 0 : s.malla - h; if (s.vy < -2.6) s.vy += (-2.6 - s.vy) * Math.min(1, 13 * h); const ex = rh - Math.max(.006, anchoM(s.y) - R); if (ex > 0 && rh > 1e-4 && s.y > 2.5) { const nx = dx / rh, nz = dz / rh, vr = s.vx * nx + s.vz * nz, f = Math.max(0, vr > 0 ? 1000 * ex + 22 * vr : 350 * ex + 42 * vr) * h; s.vx -= nx * f; s.vz -= nz * f; } const k = Math.exp(-3.5 * h); s.vx *= k; s.vz *= k; } // el tejido estira, frena la bola y la suelta casi derecha para abajo
     if (s.y < R) { s.y = R; if (s.vy < 0) { s.piso = -s.vy; s.vy *= -(s.vy < -.8 ? .775 : 0); s.vx *= .93; s.vz *= .93; } if (Math.abs(s.vy) < .3) { s.vx *= 1 - .9 * h; s.vz *= 1 - .9 * h; } }
     return s;
   };
@@ -48,7 +49,7 @@ const Bola = { p: V(0, 1, 0), v: V(), w: V(), est: 'muerta', due: null, ult: nul
   /* ---------- la bola del partido ---------- */
   const s = nuevo(); let ac = 0; Bola.s = s; Bola.ev = null; // ev(tipo, fuerza)
   Bola.lanza = (p, v, giro) => { Bola.est = 'aire'; Bola.due = null; s.x = p.x; s.y = p.y; s.z = p.z; s.vx = v.x; s.vy = v.y; s.vz = v.z; s.paso = 0; s.malla = 0; ac = 0; Bola.p.copy(p); Bola.v.copy(v); Bola.dentro = false; if (giro) Bola.w.copy(giro); else Bola.w.set(v.z, 0, -v.x).normalize().multiplyScalar(-12); };
-  Bola.vuela = dt => { ac += dt; while (ac >= H) { ac -= H; da(s, H); const A = Arena.aros[s.x < 0 ? 0 : 1]; if (s.aro > .25) { Bola.ev?.('aro', s.aro); Arena.sacude(A, s.aro * .55, s.aro * .3); Bola.w.multiplyScalar(-.4); } if (s.tab) { Bola.ev?.('tabla', s.tab); Arena.sacude(A, 0, s.tab * .9); } if (s.piso > .4) { Bola.ev?.('pique', s.piso); Bola.w.set(s.vz, 0, -s.vx).multiplyScalar(1 / R); } if (s.paso) { s.paso = 0; Bola.dentro = true; Bola.ev?.('entra', Math.hypot(s.vx, s.vy, s.vz)); } if (Bola.est !== 'aire') return; } Bola.p.set(s.x, s.y, s.z); Bola.v.set(s.vx, s.vy, s.vz); };
+  Bola.vuela = dt => { ac += dt; while (ac >= H) { ac -= H; da(s, H); const A = Arena.aros[s.x < 0 ? 0 : 1]; if (s.aro > .25) { Bola.ev?.('aro', s.aro); Arena.sacude(A, s.aro * .55, s.aro * .3); Bola.w.multiplyScalar(-.4); } if (s.tab) { Bola.ev?.('tabla', s.tab); Arena.sacude(A, 0, s.tab * .9); } if (s.piso > .4) { Bola.ev?.('pique', s.piso); Bola.w.set(s.vz, 0, -s.vx).multiplyScalar(1 / R); } if (s.paso) { s.paso = 0; Bola.dentro = true; Bola.ev?.('entra', Math.hypot(s.vx, s.vy, s.vz)); } if (Bola.est !== 'aire') return; } Bola.p.set(s.x + s.vx * ac, Math.max(R, s.y + s.vy * ac), s.z + s.vz * ac); Bola.v.set(s.vx, s.vy, s.vz); };
   // dónde estará dentro de t segundos (sin contar a nadie)
   Bola.futuro = (t, o = V()) => { Object.assign(q, s); q.paso = 0; const n = Math.round(t / H / 4); for (let i = 0; i < n; i++) da(q, H * 4); return o.set(q.x, q.y, q.z); };
   // cuándo y dónde baja a la altura h

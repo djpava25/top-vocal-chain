@@ -21,9 +21,9 @@ const Carga = {
   },
   async bin(url) { const t = atob((await this.json(url)).datos), u = new Uint8Array(t.length); for (let i = 0; i < u.length; i++) u[i] = t.charCodeAt(i); return abre(u.buffer); },
   async json(url) { return JSON.parse(new TextDecoder().decode(await this.bytes(url))); },
-  async tex(url, { srgb = false, rep = false, an = 4, voltea = true, mip = true } = {}) {
+  async tex(url, { srgb = false, rep = false, an = 4, voltea = true, mip = true, tope = 0 } = {}) {
     const b = new Blob([await this.bytes(url)], { type: url.endsWith('.webp') ? 'image/webp' : url.endsWith('.png') ? 'image/png' : 'image/jpeg' });
-    const u = URL.createObjectURL(b), im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error(url)); im.src = u; }); URL.revokeObjectURL(u);
+    const u = URL.createObjectURL(b); let im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error(url)); im.src = u; }); URL.revokeObjectURL(u); if (tope && im.width > tope) { const c = document.createElement('canvas'); c.width = tope; c.height = Math.round(im.height * tope / im.width); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); im = c; }
     const t = new THREE.Texture(im); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.flipY = voltea; if (!mip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; return t;
   },
 };

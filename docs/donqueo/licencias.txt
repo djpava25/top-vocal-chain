@@ -1,7 +1,8 @@
 DONQUEO: LICENCIAS DE TERCEROS
 
 Donqueo es un juego de fanatico, gratis, de Dj Pava Hm Music. No tiene relacion oficial con la LNB, la ABADINA, ninguna otra liga ni los clubes.
-Los jugadores, los barrios y los anuncios son inventados.
+Los jugadores y los barrios son inventados. Las marcas que salen en la cancha del
+Superior y en el balon son de sus duenos y no patrocinan el juego.
 
 ------------------------------------------------------------
 Microsoft Rocketbox (cuerpos, caras, ropa y publico, modificados)
