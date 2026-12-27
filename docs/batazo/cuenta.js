@@ -1,8 +1,9 @@
 // Que nadie pierda su carrera. El navegador de adentro de TikTok y de otras aplicaciones borra todo cuando lo cierras: aquí van la copia de respaldo, el usuario y la clave para abrirla donde sea, y la salida al navegador de verdad.
 
 /* ---------- ¿El juego está abierto dentro de otra aplicación? ---------- */
+const Tel = { ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1, and: /Android/i.test(navigator.userAgent) }, EsApp = () => !!navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: minimal-ui)').matches; // EsApp: ya está instalado y abrió como app
 const Dentro = (() => {
-  if (!window.SITIO) return null; const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1, and = /Android/i.test(u);
+  if (!window.SITIO) return null; const u = navigator.userAgent, { ios, and } = Tel;
   let n = [['TikTok', /TikTok|musical_ly|Bytedance|ByteLocale|trill_/i], ['Instagram', /Instagram/i], ['Messenger', /MessengerForiOS|Orca-Android|FB_IAB\/MESSENGER/i], ['Facebook', /FBA[NV]|FB_IAB|FBIOS/], ['Snapchat', /Snapchat/i], ['X', /Twitter/i]].find(x => x[1].test(u))?.[0];
   if (!n && (and && /; wv\)/.test(u) || ios && !/Safari\/|CriOS|FxiOS|EdgiOS/.test(u) && !navigator.standalone)) n = 'esta aplicación';
   return n ? { n, ios, and, nav: ios ? 'Safari' : and ? 'Chrome' : 'tu navegador' } : null;
@@ -14,12 +15,13 @@ const Copia = {
   abre() { return this.db ||= new Promise(r => { const t = setTimeout(() => r(null), 1500), fin = v => { clearTimeout(t); r(v); }; try { const q = indexedDB.open('batazo', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => fin(q.result); q.onerror = q.onblocked = () => fin(null); } catch { fin(null); } }); },
   async pon(k, s) { if (!window.SITIO || !this.K.includes(k)) return; try { (await this.abre())?.transaction('k', 'readwrite').objectStore('k')[s ? 'put' : 'delete'](...(s ? [s, k] : [k])); } catch {} if (Dentro && k === CLAVE) this.carrera(s); },
   async lee(k) { const d = await this.abre(); return d ? new Promise(r => { setTimeout(() => r(null), 1500); try { const q = d.transaction('k').objectStore('k').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); } catch { r(null); } }) : null; },
-  galleta(k, v) { if (Dentro) try { document.cookie = `${k}=${v || ''};path=${location.pathname.replace(/[^/]*$/, '')};max-age=${v ? 31536000 : 0};samesite=lax;secure`; } catch {} }, lata: k => document.cookie.match(new RegExp(`(?:^|; )${k}=([^;]+)`))?.[1] || '',
+  pega(k, v, d) { try { document.cookie = `${k}=${v || ''};path=${location.pathname.replace(/[^/]*$/, '')};max-age=${v ? d : 0};samesite=lax;secure`; } catch {} }, galleta(k, v) { if (Dentro) this.pega(k, v, 31536000); }, lata: k => document.cookie.match(new RegExp(`(?:^|; )${k}=([^;]+)`))?.[1] || '',
   async carrera(s) { if (!s) return this.galleta('bzc'); if (this.cd) { this.otra = s; return; } this.cd = 1; try { const c = await cifra(JSON.parse(s)); if (c.length < 3700) this.galleta('bzc', c); } catch {} setTimeout(() => { this.cd = 0; if (this.otra) { const o = this.otra; this.otra = null; this.carrera(o); } }, 4000); },
+  async maleta() { if (!Tel.ios || Dentro) return; if (Cuenta.N) this.pega('bzk', `${encodeURIComponent(Cuenta.u)}.${Cuenta.k}`, 86400); if (G) try { const c = await cifra(G); if (c.length < 3700) this.pega('bzc', c, 86400); } catch {} }, // en el iPhone, a la app recién instalada solo le llegan las galletas de Safari
   async restaura() { // al abrir: lo que le falte al navegador se saca de la otra copia
-    if (!window.SITIO || lee(CLAVE)) return;
+    if (!window.SITIO) return; const nueva = Tel.ios && !Dentro && EsApp(), vacia = () => { if (Tel.ios && !Dentro) for (const k of ['bzk', 'bzc']) if (this.lata(k)) this.pega(k); }; if (!nueva || lee(CLAVE)) vacia(); if (lee(CLAVE)) return;
     for (const k of this.K) { const b = await this.lee(k); if (b && !lee(k)) { try { pon(k, JSON.parse(b)); } catch {} } if (!this.db) break; }
-    if (Dentro) { const c = this.lata('bzk').match(/^([^.]{1,90})\.([0-9a-f]{128})$/); if (c && !lee('batazo-cuenta')) pon('batazo-cuenta', { u: decodeURIComponent(c[1]), k: c[2] }); const z = this.lata('bzc'); if (z && !lee(CLAVE)) try { pon(CLAVE, await descifra(z)); } catch {} }
+    if (Dentro || nueva) { const c = this.lata('bzk').match(/^([^.]{1,90})\.([0-9a-f]{128})$/); if (c && !lee('batazo-cuenta')) pon('batazo-cuenta', { u: decodeURIComponent(c[1]), k: c[2] }); const z = this.lata('bzc'); if (z && !lee(CLAVE)) try { pon(CLAVE, await descifra(z)); } catch {} vacia(); }
     Object.assign(Ajustes, lee('batazo-ajustes'));
   },
 };
@@ -63,15 +65,15 @@ const Cuenta = {
     $('#no').onclick = () => { if (oc) return; Son.clic(); fin(null); }; o.ata?.(fin);
   }); },
   // Ponerle usuario y clave a la carrera que tienes aquí
-  async ofrece() {
-    const y = miPerfil(), por = Dentro ? `${Dentro.n === 'esta aplicación' ? 'Esta aplicación' : Dentro.n} borra el juego cuando lo cierras.` : 'Así no se pierde aunque se borre de aquí.';
+  async ofrece(px) {
+    const y = miPerfil(), por = px || (Dentro ? `${Dentro.n === 'esta aplicación' ? 'Esta aplicación' : Dentro.n} borra el juego cuando lo cierras.` : 'Así no se pierde aunque se borre de aquí.');
     const r = await this.forma({ t: `Guarda a ${esc((y?.nombre || 'tu pelotero').split(' ')[0])}`, p: `${por} Ponle un usuario y una clave: cuando vuelvas entras con eso, en este teléfono o en cualquier otro, y sigues donde ibas.`, u: this.quien, b: 'Guardar mi pelotero', va: 'Guardando…', no: 'Ahora no', nueva: 1, nota: 'Que no sea la clave de otra cuenta tuya, y anótala: si se te olvida, no hay forma de recuperarla.', hace: async (u, c, di) => {
       const k = await Red.llave(u, c), N = Red.nube(k, await this.hora()); let d; try { d = await this.trae(N); } catch (e) { N.cierra(); throw e; } if (d?.g || d?.l) return { u, k, N, d };
       await this.pone(u, k, N); this.visto = true; if (await this.sube() > 1) return { listo: 1 }; this.quita(); di('No hay conexión con la nube. Revisa tu internet y prueba otra vez.');
     } });
     if (!r) return false; if (r.listo) { dice(`Listo. Tu usuario es ${this.u}`); return true; }
     const g = r.d.g, q = g?.yo || r.d.l.yo; const si = await new Promise(f => { UI.panel(`<h2>Ahí ya hay un pelotero</h2><p class="info">Con ese usuario y esa clave está guardado <b>${esc(q?.nombre || 'otro pelotero')}</b>${g ? `, con ${juegos(g)}` : ''}. ¿Es tuyo?</p><button class="gran" id="si">Sí, es mío<small>${G ? 'Lo sigo, y este se queda en Mis carreras' : 'Lo sigo'}</small></button><button class="seg" id="nop">No es mío<small>Escojo otro usuario u otra clave</small></button>`, 'abajo tarjeta'); $('#si').onclick = () => { Son.clic(); f(true); }; $('#nop').onclick = () => { Son.clic(); f(false); }; });
-    if (!si) { r.N.cierra(); this.quien = r.u; return this.ofrece(); } await this.pone(r.u, r.k, r.N); this.visto = true; this.linea(r.d.l); if (g) { this.adopta(g); guardar(); } this.toca(); return 'cambio';
+    if (!si) { r.N.cierra(); this.quien = r.u; return this.ofrece(px); } await this.pone(r.u, r.k, r.N); this.visto = true; this.linea(r.d.l); if (g) { this.adopta(g); guardar(); } this.toca(); return 'cambio';
   },
   // Entrar a una carrera que ya está en la nube
   async entra() {
@@ -89,11 +91,11 @@ const Cuenta = {
   async pregunta() { if (!this.va() || this.N || !G || ![1, 4, 10, 20].includes(G.carrera.jj)) return; await this.ofrece(); }, // y a los demás, cuando ya tienen algo que perder
   async sale(b) { b.disabled = true; b.textContent = 'Guardando lo último…'; const n = await this.sube(); if (n < 2) { b.disabled = false; b.textContent = 'Salir de esta cuenta'; dice('No hay conexión. Si sales ahora pierdes lo último que jugaste'); return; } this.quita(); bota(CLAVE); bota('batazo-linea'); location.replace(location.pathname); },
   /* ---------- Salir al navegador de verdad ---------- */
-  async enlace() { const b = location.origin + location.pathname; if (this.N) return `${b}?entra=${encodeURIComponent(this.u)}`; if (!G) return b; const c = await cifra(G); return c.length < 6000 ? `${b}?carrera=${c}` : b; },
-  async fuera() {
-    const casa = UI.vista === 'casa', u = await this.enlace(), D = Dentro || { nav: 'tu navegador' }, vuelve = () => { try { history.replaceState(null, '', location.pathname); } catch {} casa ? UI.casa() : UI.portada(); }; if (this.N && this.sucio) this.sube();
+  async enlace(ins) { const q = ins ? ['instalar'] : []; if (this.N) q.push(`entra=${encodeURIComponent(this.u)}`); else if (G) { const c = await cifra(G); if (c.length < 6000) q.push(`carrera=${c}`); } return location.origin + location.pathname + (q.length ? '?' + q.join('&') : ''); },
+  async fuera(ins) { // ins: quería instalarlo
+    const casa = UI.vista === 'casa', u = await this.enlace(ins), D = Dentro || { nav: 'tu navegador' }, vuelve = () => { try { history.replaceState(null, '', location.pathname); } catch {} casa ? UI.casa() : UI.portada(); }; if (this.N && this.sucio) this.sube();
     try { history.replaceState(null, '', u); } catch {} // así, si lo abren con el menú de la aplicación, la carrera también va
-    UI.vista = 'fuera'; UI.panel(`<h2>Ábrelo en ${D.nav}</h2>${D.and || D.ios ? `<button class="gran" id="abr">Abrir en ${D.nav}</button><p class="info">Si no se abre:</p>` : ''}<ol class="pasos"><li>Toca los tres puntos <b>⋯</b> que están arriba, en la esquina.</li><li>Escoge <b>Abrir en el navegador</b>.</li></ol><button class="seg" id="cop">Copiar el enlace</button><p class="nota">${this.N ? 'Allá entras con tu usuario y tu clave.' : G ? 'El enlace lleva tu carrera: no lo compartas.' : 'Allá tu carrera se queda guardada en el teléfono.'}</p><button class="lin" id="vuelve">Volver</button>`, 'abajo'); if (modo === 'menu') camMenu(false);
+    UI.vista = 'fuera'; UI.panel(`<h2>${ins ? `Instálalo desde ${D.nav}` : `Ábrelo en ${D.nav}`}</h2>${ins ? `<p class="info">Dentro de ${D.n === 'esta aplicación' ? 'esta aplicación' : D.n} no se puede instalar. Ábrelo en ${D.nav} y ahí te sale el botón.</p>` : ''}${D.and || D.ios ? `<button class="gran" id="abr">Abrir en ${D.nav}</button><p class="info">Si no se abre:</p>` : ''}<ol class="pasos"><li>Toca los tres puntos <b>⋯</b> que están arriba, en la esquina.</li><li>Escoge <b>Abrir en el navegador</b>.</li></ol><button class="seg" id="cop">Copiar el enlace</button><p class="nota">${this.N ? 'Allá entras con tu usuario y tu clave.' : G ? 'El enlace lleva tu carrera: no lo compartas.' : 'Allá tu carrera se queda guardada en el teléfono.'}</p><button class="lin" id="vuelve">Volver</button>`, 'abajo'); if (modo === 'menu') camMenu(false);
     if ($('#abr')) $('#abr').onclick = () => { Son.clic(); const s = u.replace(/^https?:\/\//, ''); location.href = D.and ? `intent://${s}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end` : `x-safari-https://${s}`; };
     $('#cop').onclick = async e => { const b = e.target; try { await navigator.clipboard.writeText(u); } catch { const i = document.createElement('input'); i.value = u; $('#panel').append(i); i.select(); try { document.execCommand('copy'); } catch {} i.remove(); } b.textContent = `Enlace copiado. Pégalo en ${D.nav}`; }; $('#vuelve').onclick = () => { Son.clic(); vuelve(); };
   },

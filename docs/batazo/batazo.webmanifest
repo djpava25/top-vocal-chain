@@ -1,13 +1,19 @@
 {
   "name": "Batazo",
   "short_name": "Batazo",
-  "description": "Juego de béisbol en 3D: del play del barrio a las Grandes Ligas.",
-  "lang": "es",
+  "id": "/batazo/",
+  "description": "Juego de béisbol en 3D: del play del barrio a las Grandes Ligas. Gratis y sin anuncios.",
+  "lang": "es-DO",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "theme_color": "#090d17",
   "background_color": "#090d17",
+  "categories": [
+    "games",
+    "sports"
+  ],
   "icons": [
     {
       "src": "icono-192.png",
@@ -32,6 +38,36 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "instala-1.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Batea"
+    },
+    {
+      "src": "instala-2.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Lanza"
+    },
+    {
+      "src": "instala-3.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Deja pasar la mala"
+    },
+    {
+      "src": "instala-ancha.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Al bate"
     }
   ]
 }

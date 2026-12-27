@@ -244,7 +244,7 @@ code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 /* game: three windows onto the ballpark */
 .game .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,4vw,64px);align-items:center}
 .game p{color:var(--soft);margin:14px 0 0;max-width:36em}
-.game .btn{margin-top:26px}
+.game .jug{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
 .phones{display:flex;justify-content:center;align-items:center;gap:clamp(8px,1.4vw,18px);perspective:1200px}
 .phones img{width:31%;border-radius:clamp(12px,1.7vw,24px);box-shadow:0 0 0 1px #ffffff2e,0 0 0 5px #0b0822,0 0 0 6px var(--pc,#a27bff77),0 0 70px -18px var(--pc,#a27bff),0 34px 60px -26px #000;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
 .phones img:nth-child(1){--pc:#3ff0ff88;transform:rotateY(16deg) scale(.93)}
@@ -467,7 +467,8 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
       <span class="sector" aria-hidden="true">Sector 04</span>
       <h2>Batazo</h2>
       <p>Un juego de béisbol en 3D, gratis y sin anuncios. Escoges tu posición, desde pitcher hasta jardinero, empiezas en el play de tu barrio, te ganas una firma delante de los buscones y subes por las ligas menores hasta la pelota dominicana y las Grandes Ligas. Bateas, lanzas, fildeas y robas bases, y según cómo juegues te pueden subir, bajar o dejar libre. También puedes retar en línea a otra persona: uno lanza y el otro batea.</p>
-      <a class="btn red" href="batazo/">Jugar ahora</a>
+      <div class="jug"><a class="btn red" href="batazo/">Jugar ahora</a><a class="btn line" href="batazo/?instalar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5M4 16v3.5h16V16"/></svg>Instalar el juego</a></div>
+      <p class="small">¿Buscas el APK? No hace falta: se instala desde aquí, en Android y en iPhone.</p>
       <p class="small">Juego de fanático, sin relación oficial con la LIDOM, sus equipos ni ninguna otra liga.</p>
     </div>
     <a class="phones rv" href="batazo/" aria-label="Jugar Batazo" style="--d:.12s">
