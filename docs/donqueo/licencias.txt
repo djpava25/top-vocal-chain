@@ -47,6 +47,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------
+Jugadores 3D (dos modelos): hechos con Meshy (https://www.meshy.ai), bajo la
+licencia Creative Commons Atribucion 4.0 (CC BY 4.0), adaptados para Donqueo.
+https://creativecommons.org/licenses/by/4.0/
+
+------------------------------------------------------------
 Letras: Saira Condensed, Bungee, Anton y DSEG7, bajo la SIL Open Font License 1.1
 https://openfontlicense.org
 
