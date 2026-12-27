@@ -122,8 +122,8 @@ vec3 dibujo(vec3 c,vec2 p,float lado,bool sh,float hilo){int t=int(uDis.x+.5);ve
  return c;}
 float cuh(vec3 b){float a=1.575-.30*b.z;return (b.y-a)/(1.675-.60*b.z-a);} // por dónde va del cuello: 0 donde nace, 1 debajo de la quijada
 float gRug,gMet,gTela,gPiel,gCav,gFor,gLej,gPor;vec2 gN,gRel;vec3 gRe3;
-// poros de la piel: la misma muestra proyectada por los tres lados, pegada al cuerpo
-float poros(vec3 p,vec3 n){vec3 w=abs(n);w=w*w*w;w/=w.x+w.y+w.z+1e-5;return (texture2D(tPor,p.zy*11.).r*w.x+texture2D(tPor,p.xz*11.).r*w.y+texture2D(tPor,p.xy*11.).r*w.z)-.5;}
+// piel: relieve de los poros (r), pecas de color (g) y brillo (b), proyectados por los tres lados y pegados al cuerpo
+vec3 poros(vec3 p,vec3 n){vec3 w=abs(n);w=w*w*w;w/=w.x+w.y+w.z+1e-5;return texture2D(tPor,p.zy*9.).rgb*w.x+texture2D(tPor,p.xz*9.).rgb*w.y+texture2D(tPor,p.xy*9.).rgb*w.z-.5;}
 // el pelo rizo: cada rulito es una celda con su espiral. De lejos se funden en un tono parejo, y así no titila
 vec3 rulos(vec3 b){vec3 w=b*230.;w+=1.5*vec3(nz(b*95.),nz(b*95.+9.),nz(b*95.+23.));vec4 r=rizos(w);vec3 n=normalize(vBn),a=normalize(cross(n,vec3(.31,.95,.11))),e=cross(n,a);vec2 q=vec2(dot(r.xyz,a),dot(r.xyz,e));
  float es=.5+.5*sin(atan(q.y,q.x+1e-5)+r.w*14.),k=smoothstep(.88,.08,r.w),ma=nz(b*46.);float lu=mix((.20+.95*k)*(.55+.70*es),.62,gLej);gCav=mix(mix(.50,.92,k),.72,gLej);
@@ -186,7 +186,7 @@ else if(z==15){float h=nz(vec3(vU.x*12.,vU.y*900.,2.));c=uPelo*(.50+.8*h)*(.72+.
 else if(z==19){c=uCin*(.90+.16*step(.5,fract(vU.x*150.)));gRug=.85;gTela=1.;}
 else if(z==14){c=mix(vec3(.010,.012,.018),vec3(.05,.02,.09),pow(1.-abs(vBn.z),2.));gRug=.05;gMet=.55;}
 else if(z==24||z==26){c=vec3(.02);gRug=.34;}
-if(gTela>.5)c*=.88;if(gPiel>.5){float k=(1.-gLej)*gPiel;gPor=poros(vB,vBn)*k;c*=1.+gPor*.11;gRug=clamp(gRug-gPor*.14,.05,1.);}diffuseColor.rgb=c;}`;
+if(gTela>.5)c*=.88;if(gPiel>.5){float k=(1.-gLej)*gPiel;vec3 po=poros(vB,vBn)*k;gPor=po.r;c*=1.+po.g*.9+po.r*.03;gRug=clamp(gRug+po.b*.9-po.r*.08,.05,1.);}diffuseColor.rgb=c;}`;
   // el relieve de los poros, con las derivadas de pantalla
   const POR = `if(gPor!=0.){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);if(abs(det)>1e-14){vec3 g=sign(det)*(dFdx(gPor)*r1+dFdy(gPor)*r2);normal=normalize(abs(det)*normal-g*.00030);}}`;
   const FN = `if(gFor>0.){vec2 g=gN;float zz=sqrt(max(.05,1.-dot(g,g)));normal=normalize(tbn*vec3(g*gFor*normalScale,zz));}\nif(gRel!=vec2(0.)){vec3 dx=dFdx(vB),dy=dFdy(vB);vec3 vx=dFdx(-vViewPosition),vy=dFdy(-vViewPosition);float de=dx.x*dy.y-dy.x*dx.y;if(abs(de)>1e-9){vec3 tx=(vx*dy.y-vy*dx.y)/de,ty=(vy*dx.x-vx*dy.x)/de;normal=normalize(normal+normalize(tx)*gRel.x+normalize(ty)*gRel.y);}}\n{vec3 dx=dFdx(vB),dy=dFdy(vB),vx=dFdx(-vViewPosition),vy=dFdy(-vViewPosition);if(gRe3!=vec3(0.)){float a=dot(dx,dx),b=dot(dx,dy),e=dot(dy,dy),de=a*e-b*b;if(de>1e-22){vec2 s=vec2(dot(gRe3,dx),dot(gRe3,dy));normal=normalize(normal+((e*s.x-b*s.y)*vx+(a*s.y-b*s.x)*vy)/de);}}}
@@ -196,7 +196,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
 reflectedLight.indirectDiffuse*=uAmb;reflectedLight.indirectSpecular*=uAmb;{float r=1.-saturate(dot(normal,geometryViewDir));vec3 wn=inverseTransformDirection(normal,viewMatrix);reflectedLight.directDiffuse+=uRim*r*r*r*smoothstep(-.35,.80,wn.y)*mix(.4,1.,ao)*(.10+diffuseColor.rgb*(gTela>.5?.9:1.5));if(uFu>.001)reflectedLight.directDiffuse+=vec3(1.9,.42,.045)*uFu*(r*r*r*(.35+.65*smoothstep(.8,-.45,wn.y))*.80+.010)*mix(.35,1.,ao);}}`; // el que está prendido coge la claridad del fuego por los bordes
   // la piel deja pasar un poco de luz roja por el borde de la sombra
   const FL = () => THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `if(gPiel>.5){float w=dot(geometryNormal,directLight.direction);vec3 k=vec3(.36,.15,.09);vec3 e=clamp((w+k)/(1.+k),0.,1.);reflectedLight.directDiffuse+=e*e*(1.+.35*(1.-e))*directLight.color*BRDF_Lambert(material.diffuseColor);}else reflectedLight.directDiffuse+=irradiance*BRDF_Lambert(material.diffuseColor);`);
-  const TONOS = [[.647, .350, .189], [.510, .225, .079], [.400, .158, .067], [.258, .089, .036], [.135, .054, .025], [.073, .027, .014]];
+  const TONOS = [[.632, .358, .214], [.515, .232, .087], [.396, .138, .057], [.244, .066, .024], [.123, .037, .016], [.057, .014, .008]];
   Jug.tonoDe = i => { const m = Jug.info.caras[i].mejilla; let b = 0, e = 9; TONOS.forEach((t, k) => { const q = Math.abs(Math.log(m[1] / t[1])); if (q < e) { e = q; b = k; } }); return b; };
   const pielDe = o => { const I = Jug.info, F = I.caras[o.cara || 0], m = F.mejilla; let k = [1, 1, 1]; if (o.piel !== undefined && o.piel !== null) { const t = TONOS[clamp(Math.round(o.piel), 0, 5)], n = Jug.tonoDe(o.cara || 0); if (n !== Math.round(o.piel)) k = m.map((x, j) => lerp(1, t[j] / x, .88)); } const cu = m.map((x, j) => lerp(x, F.cuello[j], .10)); return { cara: k, brazo: m.map((x, j) => x * k[j] * .94 / I.brazo[j]), torso: cu.map((x, j) => x * k[j] * .94 / I.torso[j]), cuello: cu.map((x, j) => x * k[j] * .92), pie: m.map((x, j) => x * k[j] * .90) }; };
   Jug.material = o => {
@@ -214,41 +214,45 @@ reflectedLight.indirectDiffuse*=uAmb;reflectedLight.indirectSpecular*=uAmb;{floa
     m.customProgramCacheKey = () => 'jug2' + (h ? 'h' : '') + m.defines.UMED + (Mo.ganchoK || ''); return m;
   };
   /* ---------- Jugadores 3D: los modelos del dueño. Una sola malla con su foto; el equipo pone los colores, el número y el apellido ----------
-     piel: el tono de la tabla que más se parece al suyo. cintura y zapato: alturas. tela y ribete: qué tan claros venían, para conservar los pliegues al pintarlos */
-  const MODS = { 1: { piel: 4, cintura: 1.148, zapato: .128, tela: .0142, ribete: .787 }, 2: { piel: 3, cintura: 1.153, zapato: .124, tela: .0143, ribete: .736 } };
-  Jug.MODS = MODS; const MD = {};
+     cada uno trae una foto por cada tono de piel (mod<n>p1..p6); piel: el tono con que sale si no se escoge. geo: el cuerpo que usa. fijo: conserva su uniforme.
+     cintura y zapato: alturas. tela y ribete: qué tan claros venían, para conservar los pliegues al pintarlos */
+  const MODS = { 1: { geo: 1, piel: 3, cintura: 1.148, zapato: .128, tela: .0142, ribete: .787 }, 2: { geo: 2, piel: 3, cintura: 1.153, zapato: .124, tela: .0143, ribete: .736 }, 3: { geo: 1, piel: 3, cintura: 1.148, zapato: .128, tela: .0142, ribete: .787, fijo: 1 } };
+  Jug.MODS = MODS; const MD = {}, MG = {};
+  const tonoDe3 = (n, t) => clamp(Math.round(t ?? MODS[n].piel), 0, 5);
   Jug.tonoModelo = n => MODS[n]?.piel ?? 2;
+  Jug.modeloYa = (n, t) => MD[n + '_' + tonoDe3(n, t)]?.ok;
   const malla = (m, b) => { const g = new THREE.BufferGeometry(), c = m.nv, p = new Int16Array(b, m.p, c * 4), n4 = new Int8Array(b, m.n, c * 4), nu = new Uint16Array(b, m.uv, c * 2), fp = new Float32Array(c * 3), n3 = new Int8Array(c * 3), fu = new Float32Array(c * 2);
     for (let i = 0; i < c; i++) for (let j = 0; j < 3; j++) { fp[i * 3 + j] = p[i * 4 + j] / 32767 * m.e; n3[i * 3 + j] = n4[i * 4 + j]; } for (let i = 0; i < c * 2; i++) fu[i] = nu[i] / 65535;
     const pon = (n, a, s, nor) => g.setAttribute(n, new THREE.BufferAttribute(a, s, nor)); pon('position', fp, 3); pon('normal', n3, 3, true); pon('uv', fu, 2); pon('skinIndex', new Uint8Array(b, m.j, c * 4).slice(), 4); pon('skinWeight', new Uint8Array(b, m.w, c * 4).slice(), 4, true);
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.i, m.nt * 3).slice(), 1)); g.computeBoundingSphere(); g.boundingSphere.radius = 1.7; g.boundingSphere.center.set(0, 1, 0); return g; };
-  Jug.modelo = n => MD[n] ||= Promise.all([Carga.json(`${d}mod${n}.json`), Carga.bin(`${d}mod${n}.geo.json`), Carga.tex(`${d}mod${n}c.webp`, { srgb: 1, an: 8 }), Carga.tex(`${d}mod${n}n.webp`, { an: 8 }), Carga.tex(`${d}mod${n}z.webp`, { an: 4 })]).then(([m, b, c, nm, z]) => MD[n].ok = { n, g: malla(m, b), c, nm, z }).catch(e => { delete MD[n]; throw e; });
+  const cuerpo3 = g => MG[g] ||= Promise.all([Carga.json(`${d}mod${g}.json`), Carga.bin(`${d}mod${g}.geo.json`), Carga.tex(`${d}mod${g}n.webp`, { an: 8 }), Carga.tex(`${d}mod${g}z.webp`, { an: 4 })]).then(([m, b, nm, z]) => ({ g: malla(m, b), nm, z })).catch(e => { delete MG[g]; throw e; });
+  Jug.modelo = (n, tono) => { const t = tonoDe3(n, tono), k = n + '_' + t; return MD[k] ||= Promise.all([cuerpo3(MODS[n].geo), Carga.tex(`${d}mod${n}p${t + 1}.webp`, { srgb: 1, an: 8 })]).then(([G, c]) => { for (const j in MD) if (j !== k) MD[j].ok?.c.dispose(); /* los otros tonos sueltan la memoria de video; si se vuelven a usar, se suben solos */ return MD[k].ok = { n, c, ...G }; }).catch(e => { delete MD[k]; throw e; }); };
   const MVS = `#include <common>
 varying vec3 vB;varying vec3 vBn;`;
   const MFC = `#include <common>
-varying vec3 vB;varying vec3 vBn;uniform sampler2D tZona,tTx,tPor;uniform vec3 uCam,uRib,uPan,uZap,uZa2,uSue,uRim,uPielM,uMod;uniform vec2 uTel;uniform float uAmb,uFu,uSudor;
+varying vec3 vB;varying vec3 vBn;uniform sampler2D tZona,tTx,tPor;uniform vec3 uCam,uRib,uPan,uZap,uZa2,uSue,uRim,uMod;uniform vec2 uTel;uniform float uAmb,uFu,uSudor,uFijo;
 float gRug,gPiel,gTela,gPor;
-float poros(vec3 p,vec3 n){vec3 w=abs(n);w=w*w*w;w/=w.x+w.y+w.z+1e-5;return (texture2D(tPor,p.zy*11.).r*w.x+texture2D(tPor,p.xz*11.).r*w.y+texture2D(tPor,p.xy*11.).r*w.z)-.5;}`;
+vec3 poros(vec3 p,vec3 n){vec3 w=abs(n);w=w*w*w;w/=w.x+w.y+w.z+1e-5;return texture2D(tPor,p.zy*9.).rgb*w.x+texture2D(tPor,p.xz*9.).rgb*w.y+texture2D(tPor,p.xy*9.).rgb*w.z-.5;}`;
   const MFM = `#include <map_fragment>
 {vec3 c=diffuseColor.rgb;vec3 z=texture2D(tZona,vMapUv).rgb;float lu=dot(c,vec3(.3,.6,.1));vec3 n=normalize(vBn);gRug=.66;gPiel=0.;gTela=0.;gPor=0.;
  float largo=1.-smoothstep(uMod.x-.008,uMod.x+.008,vB.y);
  float tel=smoothstep(.2,.8,z.r),rib=smoothstep(.2,.55,z.g);tel*=1.-rib;
- c=mix(c,mix(uCam,uPan,largo)*mix(1.,clamp(lu/uTel.x,.55,1.45),.42)*.88,tel);
- c=mix(c,uRib*mix(1.,clamp(lu/uTel.y,.55,1.12),.35)*.88,rib);
+ if(uFijo<.5){c=mix(c,mix(uCam,uPan,largo)*mix(1.,clamp(lu/uTel.x,.55,1.45),.42)*.88,tel);
+ c=mix(c,uRib*mix(1.,clamp(lu/uTel.y,.55,1.12),.35)*.88,rib);}else c*=mix(1.,.9,clamp(tel+rib,0.,1.));
  gTela=clamp(tel+rib,0.,1.);gRug=mix(gRug,.80,gTela);
- float piel=smoothstep(.25,.75,z.b);c*=mix(vec3(1.),uPielM,piel);gPiel=piel;gRug=mix(gRug,.52-.10*uSudor,piel);
+ float piel=smoothstep(.25,.75,z.b);gPiel=piel;gRug=mix(gRug,.52-.10*uSudor,piel);
  if(vB.y<uMod.y&&piel<.5){float su=1.-smoothstep(.026,.030,vB.y);vec3 b=mix(uZap,uSue,su);float punta=smoothstep(.135,.150,vB.z)*(1.-su);b=mix(b,uZa2,punta);b=mix(b,uZa2,smoothstep(.052,.056,vB.y)*(1.-smoothstep(.068,.072,vB.y))*step(vB.z,-.01));c=b*clamp(lu/.578,.45,1.12);gRug=.42;}
  // el número, el apellido y el nombre del equipo, donde los lleva el uniforme de los demás
  vec3 v=vec3(vB.x/.889,(vB.y-.116)/.934,vB.z/.86);
- if(tel+rib>.5&&largo<.5){vec2 u;vec4 x=vec4(0.);if(n.z<-.15){u=vec2(.5-v.x/.42,(v.y-1.105)/.42);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.)x=texture2D(tTx,vec2(u.x,u.y*.5));}else if(n.z>.15){u=vec2(.5+v.x/.42,(v.y-1.070)/.42);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&(u.x>.26||u.y>.205))x=texture2D(tTx,vec2(u.x,.5+u.y*.5));}c=mix(c,x.rgb*.9,x.a*(1.-rib*.6));}
- if(tel>.5&&largo>.5&&n.z>.2&&v.x>0.){vec3 q=v/1.045;vec2 u=vec2((q.x-.045)/.105,(q.y-.575)/.082);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec4 x=texture2D(tTx,vec2(u.x*.25,.5+u.y*.0996));c=mix(c,x.rgb,x.a);}}
- if(gPiel>.5){float k=(1.-smoothstep(.30,1.05,length(fwidth(vB))*230.))*gPiel;gPor=poros(vB,n)*k;c*=1.+gPor*.11;gRug=clamp(gRug-gPor*.14,.05,1.);}
+ if(uFijo<.5&&tel+rib>.5&&largo<.5){vec2 u;vec4 x=vec4(0.);if(n.z<-.15){u=vec2(.5-v.x/.42,(v.y-1.105)/.42);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.)x=texture2D(tTx,vec2(u.x,u.y*.5));}else if(n.z>.15){u=vec2(.5+v.x/.42,(v.y-1.070)/.42);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&(u.x>.26||u.y>.205))x=texture2D(tTx,vec2(u.x,.5+u.y*.5));}c=mix(c,x.rgb*.9,x.a*(1.-rib*.6));}
+ if(uFijo<.5&&tel>.5&&largo>.5&&n.z>.2&&v.x>0.){vec3 q=v/1.045;vec2 u=vec2((q.x-.045)/.105,(q.y-.575)/.082);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec4 x=texture2D(tTx,vec2(u.x*.25,.5+u.y*.0996));c=mix(c,x.rgb,x.a);}}
+ if(gPiel>.5){float k=(1.-smoothstep(.30,1.05,length(fwidth(vB))*230.))*gPiel;vec3 po=poros(vB,n)*k;gPor=po.r;c*=1.+po.g*.9+po.r*.03;gRug=clamp(gRug+po.b*.9-po.r*.08,.05,1.);}
  diffuseColor.rgb=c;}`;
   const MFA = `float ao=1.;{reflectedLight.indirectDiffuse*=uAmb;reflectedLight.indirectSpecular*=uAmb;float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLight.indirectDiffuse+=diffuseColor.rgb*f*.09;if(gPiel>.5){reflectedLight.indirectDiffuse*=vec3(1.06,.99,.95);reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.40,.22)*f*.07;}
 float r=1.-saturate(dot(normal,geometryViewDir));vec3 wn=inverseTransformDirection(normal,viewMatrix);reflectedLight.directDiffuse+=uRim*r*r*r*smoothstep(-.35,.80,wn.y)*(.10+diffuseColor.rgb*(gTela>.5?.9:1.5));if(uFu>.001)reflectedLight.directDiffuse+=vec3(1.9,.42,.045)*uFu*(r*r*r*(.35+.65*smoothstep(.8,-.45,wn.y))*.80+.010);}`;
   const materialModelo = (o, base, M) => {
-    const u = base.userData.u, I = MODS[M.n], t = TONOS[I.piel], q = o.piel === undefined || o.piel === null ? t : TONOS[clamp(Math.round(o.piel), 0, 5)];
-    const mio = { tZona: { value: M.z }, uPielM: { value: V(...q.map((x, j) => lerp(1, x / t[j], .9))) }, uMod: { value: V(I.cintura, I.zapato, 0) }, uTel: { value: new THREE.Vector2(I.tela, I.ribete) } };
+    const u = base.userData.u, I = MODS[M.n];
+    const mio = { tZona: { value: M.z }, uFijo: { value: I.fijo ? 1 : 0 }, uMod: { value: V(I.cintura, I.zapato, 0) }, uTel: { value: new THREE.Vector2(I.tela, I.ribete) } };
     const m = new THREE.MeshStandardMaterial({ map: M.c, normalMap: M.nm, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u, mio); s.vertexShader = s.vertexShader.replace('#include <common>', MVS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;vBn=normal;');
@@ -328,7 +332,7 @@ float r=1.-saturate(dot(normal,geometryViewDir));vec3 wn=inverseTransformDirecti
     const c = o.cara || 0, fino = h || o.fino; pieza(o.lejos ? 'cuerpo_l' : fino ? 'cuerpo' : 'cuerpo_n', 'cuerpo'); pieza(`cab${c}_n`, 'cabeza'); if (o.peinado && o.peinado !== 'nada' && c !== 4) { const p = pieza('pelo_' + o.peinado + (o.cinta ? '|cinta' : ''), 'pelo'); if (h && ['dreads', 'twists', 'trenzas', 'mota', 'mono'].includes(o.peinado)) p.castShadow = false; } /* de cerca, las hebras sueltas dejaban manchas en la frente */ if (o.cinta) pieza('pelo_cinta' + (!o.peinado || o.peinado === 'nada' || c === 4 ? '|piel' : ''), 'cinta'); if (o.lentes) pieza('lentes');
     let yaP = null; if (h) { const alta = q => { if (yaP?.fuera) return; piezas.cabeza.geometry = q.g; const u = mat.userData.u; u.tCar.value = q.c; u.tCarN.value = q.n; u.uCaja.value.set(0, 0, 1, 1); }; HD[c]?.ok ? alta(HD[c].ok) : Jug.cara(c).then(alta).catch(() => {}); }
     g.scale.setScalar(o.escala || 1); hu[BI.cabeza].scale.setScalar(1 / Math.pow(o.escala || 1, .75));
-    let matM = null; if (MODS[o.modelo] && !o.lejos) { const viste = M => { if (yaP?.fuera) return; matM = materialModelo(o, mat, M); const m = new THREE.SkinnedMesh(M.g, matM); m.bind(sk, I4); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.enable(1); cu.add(m); for (const k in piezas) piezas[k].visible = false; piezas.modelo = m; }; const ya = MD[o.modelo]?.ok; if (ya) queueMicrotask(() => viste(ya)); else Jug.modelo(o.modelo).then(viste).catch(e => console.warn('jugador 3D', e)); }
+    let matM = null; if (MODS[o.modelo] && !o.lejos) { const viste = M => { if (yaP?.fuera) return; matM = materialModelo(o, mat, M); const m = new THREE.SkinnedMesh(M.g, matM); m.bind(sk, I4); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.enable(1); cu.add(m); for (const k in piezas) piezas[k].visible = false; piezas.modelo = m; }; const ya = Jug.modeloYa(o.modelo, o.piel); if (ya) queueMicrotask(() => viste(ya)); else Jug.modelo(o.modelo, o.piel).then(viste).catch(e => console.warn('jugador 3D', e)); }
     const P = { g, cu, hu, mat, o, piezas, esc: o.escala || 1, pose: nueva(), qa: nueva().q, pa: new Float32Array(3), qb: nueva().q, pb: new Float32Array(3), rb: nueva().q, rc: nueva().q, ob: nueva().q, oc: nueva().q, wl: .5, fl: rnd(1), dtA: 1 / 60, sx: 0, sz: 0, qi: 1, wf: 1, wa: 0, rev: false, modoA: 'sin', bnA: null, repA: null, GQ: new Float32Array(nb * 4), GP: new Float32Array(nb * 3), v: 0, vd: 0, modo: 'sin', fase: rnd(1), quieto: 0, ac: null, alza: 0, agache: 0, golpe: 0, gv: 0, puno: [.30, .30], ik: { L: { w: 0, p: V(), n: V(), f: V() }, R: { w: 0, p: V(), n: V(), f: V() } }, brazos: null, wb: 0, cuer: { w: 0, baja: 0, dx: 0, incl: 0, lado: 0, tuer: 0, pies: 0, L: [.24, .08], R: [-.24, -.08] }, tq: rnd(3), pest: rnd(1, 4), mira: null, reposo: 'alerta', inc: 0, incz: 0, hv: V(), hp: null, vu: V() }; yaP = P;
     const I_ = P.iner = { on: false, pend: false, t: 0, d: .2, ax: new Float32Array(120), c: new Float32Array(40 * 7), t2: [9, 9] }; // por hueso (el 29 es la cadera): eje, y x0 v0 a0 A B C T de la curva que se apaga
     P.corta = (d = .14) => { I_.pend = true; I_.d = clamp(d * 1.9, .17, .36); return P; };
