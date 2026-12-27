@@ -1,0 +1,74 @@
+{
+  "name": "Donqueo",
+  "short_name": "Donqueo",
+  "id": "/donqueo/",
+  "description": "Baloncesto dominicano en 3D: de la cancha del barrio a la liga de afuera. Gratis y sin anuncios.",
+  "lang": "es-DO",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0c0a0b",
+  "background_color": "#0c0a0b",
+  "categories": [
+    "games",
+    "sports"
+  ],
+  "icons": [
+    {
+      "src": "icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "instala-1.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "La cancha del barrio"
+    },
+    {
+      "src": "instala-2.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Donquea"
+    },
+    {
+      "src": "instala-3.jpg",
+      "sizes": "720x1558",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Sube tus atributos"
+    },
+    {
+      "src": "instala-ancha.jpg",
+      "sizes": "1560x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "El Superior"
+    }
+  ]
+}

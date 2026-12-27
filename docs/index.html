@@ -252,6 +252,7 @@ code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 .phones img:nth-child(3){--pc:#ff5a9288;transform:rotateY(-16deg) scale(.93)}
 .phones:hover img:nth-child(1),.phones:hover img:nth-child(3){transform:rotateY(0) scale(.96)}
 .phones:focus-visible{outline:3px solid var(--cy);outline-offset:8px;border-radius:18px}
+@media (min-width:901px){.game.inv .wrap{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}.game.inv .phones{order:-1}}
 /* footer: an eclipse closes the page */
 footer{overflow:hidden}
 .eclipse{position:relative;width:clamp(220px,30vw,380px);aspect-ratio:1;margin:0 auto clamp(28px,4vw,48px);border-radius:50%;background:#020107;box-shadow:0 0 0 2px #fff6,0 0 18px 4px #ffe6adcc,0 0 60px 18px #ff8c3e77,0 0 140px 50px #ff4f9b33,0 0 260px 90px #a27bff22,inset 0 0 40px -6px #ffd77e66}
@@ -353,7 +354,7 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
       <a href="#plugins">Plugins</a>
       <a href="#descargas">Descargas</a>
       <a href="#instalar">Instalar</a>
-      <a href="#juego">Juego</a>
+      <a href="#juego">Juegos</a>
       <a href="#marca">La marca</a>
     </nav>
     <button class="snd" id="snd" type="button" aria-pressed="false" aria-label="Sonido espacial" hidden><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="lbl">Sonido</span></button>
@@ -479,11 +480,29 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
   </div>
 </section>
 
+<section class="band dark game inv" id="donqueo">
+  <div class="wrap">
+    <div class="rv">
+      <span class="sector" aria-hidden="true">Sector 05</span>
+      <h2>Donqueo</h2>
+      <p>Un juego de baloncesto dominicano en 3D, gratis y sin anuncios. Creas tu jugador, empiezas en la cancha de tu barrio y, si juegas bien, te vienen a buscar los clubes del Superior. De ahí subes a la LNB y a la liga de afuera. Driblas, pides pantallas, donqueas y mejoras tus atributos con los puntos que te ganas. También hay juego rápido, torneos completos y un modo para sentarte a mirar.</p>
+      <div class="jug"><a class="btn red" href="donqueo/">Jugar ahora</a><a class="btn line" href="donqueo/?instalar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5M4 16v3.5h16V16"/></svg>Instalar el juego</a></div>
+      <p class="small">Se juega en el teléfono, con el teclado o con un control de Xbox.</p>
+      <p class="small">Juego de fanático, sin relación oficial con la LNB, la ABADINA ni los clubes. Los jugadores son inventados.</p>
+    </div>
+    <a class="phones rv" href="donqueo/" aria-label="Jugar Donqueo" style="--d:.12s">
+      <img src="img/donqueo-1.jpg" alt="Juego en la cancha de Capotillo, con las casas de colores detrás de la cerca" width="520" height="1125" loading="lazy">
+      <img src="img/donqueo-2.jpg" alt="Jugador colgado del aro en la arena del Superior, con el letrero ¡Donqueo!" width="520" height="1125" loading="lazy">
+      <img src="img/donqueo-3.jpg" alt="Un jugador de la carrera con su nivel y sus atributos para subir" width="520" height="1125" loading="lazy">
+    </a>
+  </div>
+</section>
+
 <section class="band brand" id="marca">
   <div class="wrap">
     <div class="rv">
       <div class="badgebox"><svg class="badge" aria-hidden="true"><use href="#hm"/></svg></div>
-      <span class="sector" aria-hidden="true">Sector 05</span>
+      <span class="sector" aria-hidden="true">Sector 06</span>
       <h2>Sobre AnalogHM</h2>
       <p>AnalogHM es la marca de fabricante de Dj Pava Hm Music. Cada plugin tiene nombre, panel y motor de sonido propios, pensados para que suenen y se manejen como equipo de estudio real.</p>
     </div>
