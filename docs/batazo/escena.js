@@ -18,7 +18,7 @@ const Cam = { p: V(0, 1.7, 8), m: V(0, 1.3, -6), f: 26, k: 0, ma: V(0, 1.3, -6),
 
 const Fx = {};
 {
-  let S, bola, som, estela, zona, aro, mira, pci, chis, polvo, papel, marca;
+  let S, bola, som, estela, zona, aro, mira, pci, pcb, chis, polvo, papel, marca;
   const N = 28, hist = [];
   const calco = (frag, un, w = 1, h = 1) => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { time: Mo.tiempo, ...un }, vertexShader: 'varying vec2 u;void main(){u=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SH('varying vec2 u;uniform float time;' + frag) }); const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.renderOrder = 20; o.visible = false; S.add(o); return o; };
   const puntos = (n, suma) => {
@@ -55,11 +55,27 @@ const Fx = {};
         float B=length(u-q);A=max(A,b*(1.-smoothstep(.075,.10,B))*.85);K=mix(K,T,b*(1.-smoothstep(.075,.10,B)));K=mix(K,vec3(1.6),b*(1.-smoothstep(.055-e,.055+e,B)));A=max(A,b*(1.-smoothstep(.055-e,.055+e,B)));
         gl_FragColor=vec4(K,A*a);
       }`, { r: { value: .3 }, a: { value: 1 }, k: { value: 1 }, n: { value: 0 }, b: { value: 0 }, q: { value: new THREE.Vector2() }, c: { value: new THREE.Color('#fff') } }, 1.3, 1.3); pci.renderOrder = 22;
+    // el PCI con forma de bate: el contorno del barril, que se va borrando hacia las manos, y el punto donde más duro le das. g: para dónde quedan las manos
+    pcb = calco(`uniform float r,a,k,n,b,f;uniform vec3 c;uniform vec2 q,g;
+      float L(float x,float w,float e){return 1.-smoothstep(w-e,w+e,abs(x));}
+      void main(){
+        vec2 P=u*1.1,p=P/k;float e=(fwidth(P.x)+fwidth(P.y))*.5/k,s=dot(p,g),t=abs(dot(p,vec2(-g.y,g.x))),W=.053,E=.165,C=.034;
+        vec2 h=vec2(-s-(E-C),t-(W-C));float d=s>0.?t-mix(W,.0175,smoothstep(.05,.50,s)):min(max(h.x,h.y),0.)+length(max(h,0.))-C;
+        float lw=max(.0050,e*1.15)*(1.+.30*n),v=1.-smoothstep(.24,.72,s),m=L(d,lw,e*.8)*v;
+        m=max(m,L(s+E-.038,lw*.5,e*.8)*(1.-smoothstep(-e,e,d))*.55);
+        float o=(1.-smoothstep(lw,lw+.013,abs(d)))*v,j=length(p),pt=1.-smoothstep(.026-e,.026+e,j);
+        m=max(m,pt);o=max(o,1.-smoothstep(.026,.040,j));
+        float fo=(1.-smoothstep(-e,e,d))*v*(.13+.30*n);
+        float R=length(P),x=abs(fract(atan(P.y,P.x)*.31831+.5)-.5)*2.;m=max(m,f*L(R-r*k,.0048+e*.4,e)*(1.-smoothstep(.40,.46,x)));o=max(o,f*(1.-smoothstep(.006,.018,abs(R-r*k)))*(1.-smoothstep(.42,.50,x)));
+        vec3 T=vec3(.02,.03,.05),K=mix(T,c*1.25,m);float A=max(m,o*.42);if(fo>A){K=mix(T,c,.25+.6*n);A=fo;}
+        float B=length(P-q),b1=b*(1.-smoothstep(.049,.064,B)),b2=b*(1.-smoothstep(.037-e,.037+e,B));A=max(A,b1*.85);K=mix(K,T,b1);K=mix(K,vec3(1.6),b2);A=max(A,b2);
+        gl_FragColor=vec4(K,A*a);
+      }`, { r: { value: .2 }, a: { value: 1 }, k: { value: 1 }, n: { value: 0 }, b: { value: 0 }, f: { value: 0 }, q: { value: new THREE.Vector2() }, g: { value: new THREE.Vector2(-.9, .44) }, c: { value: new THREE.Color('#ffe21a') } }, 2.2, 2.2); pcb.renderOrder = 22;
     // el sitio adonde tienes que llegar, pintado en el terreno
     marca = calco('uniform float a;uniform vec3 c;void main(){float d=length(u),e=fwidth(d)*1.5+.004;float g=smoothstep(.70-e,.70+e,d)*(1.-smoothstep(.93-e,.93+e,d));float p=fract(time*1.5),q=(1.-smoothstep(.04,.10,abs(d-(1.-p)*.68)))*(p*.8);gl_FragColor=vec4(c*1.5,(g+q*.7+(1.-smoothstep(.6,.72,d))*.10)*a);}', { a: { value: 1 }, c: { value: new THREE.Color('#ffd21a') } }, 2, 2); marca.rotation.x = -Math.PI / 2; marca.renderOrder = 2; marca.material.depthTest = true; marca.material.polygonOffset = true; marca.material.polygonOffsetFactor = -4; marca.material.polygonOffsetUnits = -4;
     chis = puntos(900, true); polvo = puntos(220, false);
     // sombra suave debajo de cada pelotero y de la bola
-    const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); som = new THREE.InstancedMesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: SH('varying vec2 u;void main(){float d=length(u);float a=smoothstep(1.,.0,d);gl_FragColor=vec4(0.,0.,0.,a*a*.62);}') }), 24); som.frustumCulled = false; som.renderOrder = 1; S.add(som);
+    const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); som = new THREE.InstancedMesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: SH('varying vec2 u;void main(){float d=length(u);float a=smoothstep(1.,.0,d);gl_FragColor=vec4(0.,0.,0.,a*a*.66);}') }), 48); som.frustumCulled = false; som.renderOrder = 1; S.add(som);
     // papelitos de celebración
     const pn = 260, pg = new THREE.InstancedBufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([-.05, -.03, 0, .05, -.03, 0, .05, .03, 0, -.05, .03, 0], 3)); pg.setIndex([0, 1, 2, 0, 2, 3]); pg.instanceCount = pn; const pa = new Float32Array(pn * 4), pc = new Float32Array(pn); for (let i = 0; i < pn; i++) { pa.set([rnd(-7, 7), rnd(0, 9), rnd(-6, 6), rnd()], i * 4); pc[i] = i % 3; } pg.setAttribute('a', new THREE.InstancedBufferAttribute(pa, 4)); pg.setAttribute('k', new THREE.InstancedBufferAttribute(pc, 1));
     papel = new THREE.Mesh(pg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { time: Mo.tiempo, c0: { value: new THREE.Color() }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color('#fff') }, o: { value: V() } }, vertexShader: 'attribute vec4 a;attribute float k;uniform float time;uniform vec3 o,c0,c1,c2;varying vec3 c;void main(){float t=time*(.8+a.w*.5)+a.w*40.;float y=mod(a.y-t,9.);float r=t*(3.+a.w*4.);vec3 p=position;p.yz=mat2(cos(r),-sin(r),sin(r),cos(r))*p.yz;p.xz=mat2(cos(r*.7),-sin(r*.7),sin(r*.7),cos(r*.7))*p.xz;c=(k<.5?c0:k<1.5?c1:c2)*(.55+.45*abs(cos(r)));gl_Position=projectionMatrix*viewMatrix*vec4(p+o+vec3(a.x+sin(t*1.3+a.w*9.)*.3,y,a.z+cos(t+a.w*5.)*.3),1.);}', fragmentShader: SH('varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}') })); papel.frustumCulled = false; papel.visible = false; S.add(papel);
@@ -70,13 +86,15 @@ const Fx = {};
   Fx.marca = (v, p, r = 1, c = '#ffd21a', a = 1) => { marca.visible = !!v; if (v) { marca.position.set(p.x, .03, p.z); marca.scale.setScalar(r); marca.material.uniforms.c.value.set(c); marca.material.uniforms.a.value = a; } };
   Fx.verMira = (v, p, r, c = '#ffffff') => { mira.visible = v; if (v) { mira.position.copy(p); mira.scale.setScalar(r / .45); mira.material.uniforms.c.value.set(c); } };
   // x, y: el centro. r: hasta dónde llega el swing normal. k: cuánto se encoge o se abre con el que hiciste. n: 1 cuando ya hiciste el swing. b: por dónde pasó la bola
-  Fx.verPci = (v, x, y, r, { k = 1, n = 0, a = 1, c = '#ffffff', b = null } = {}) => { pci.visible = !!v && a > .01; if (!pci.visible) return; pci.position.set(x, y, .002); const U = pci.material.uniforms; U.r.value = r / .65; U.k.value = k; U.n.value = n; U.a.value = a; U.c.value.set(c); U.b.value = b ? 1 : 0; if (b) U.q.value.set((b.x - x) / .65, (b.y - y) / .65); };
+  Fx.verPci = (v, x, y, r, { k = 1, n = 0, a = 1, c = '#ffffff', b = null, g = null, arcos = 0 } = {}) => { // con g es un bate; sin g, el círculo
+    v = !!v && a > .01; pci.visible = v && !g; pcb.visible = v && !!g; if (!v) return; const o = g ? pcb : pci, z = g ? 1 : .65, U = o.material.uniforms; o.position.set(x, y, .002); U.r.value = r / z; U.k.value = k; U.n.value = n; U.a.value = a; U.c.value.set(c); U.b.value = b ? 1 : 0; if (b) U.q.value.set((b.x - x) / z, (b.y - y) / z); if (g) { U.g.value.set(g[0], g[1]); U.f.value = arcos; }
+  };
   Fx.chispas = (p, n = 26, c = ['#fff', '#ffd23f'], v = 5, brillo = 3) => { for (let i = 0; i < n; i++) echa(chis, p, esf(v * rnd(.3, 1)), HDR(c[i % c.length], brillo), rnd(.15, .45), rnd(.03, .07), -7, 1.5); };
   Fx.polvo = (p, n = 12, k = 1, c = '#a07a58') => { for (let i = 0; i < n; i++) { const e = esf(1); echa(polvo, V(p.x + e.x * .2, Math.max(.08, p.y), p.z + e.z * .2), V(e.x * 1.3 * k, rnd(.4, 1.6) * k, e.z * 1.3 * k), HDR(c, rnd(.55, .9) * Est.E * .75), rnd(.5, 1.3), rnd(.18, .42) * k, -1.6, 2.2, 2.6, .5); } };
   Fx.cohete = (p, c) => { const n = 130, K = c.map(x => HDR(x, 5)); for (let i = 0; i < n; i++) { const e = esf(rnd(17, 24)); echa(chis, p, e, K[i % K.length], rnd(1.1, 2.0), rnd(.5, .9), -4, 1.15); } };
   Fx.fuegos = (n = 6, cols) => { for (let i = 0; i < n; i++) setTimeout(() => { Fx.cohete(polar(rnd(-.55, .55), 150, rnd(38, 66)), cols[i % cols.length]); Son.toca('cohete', .5); }, i * 360 + rnd(120)); };
   const M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), va = V(), vb = V();
-  Fx.sombras = L => { let i = 0; for (const [x, y, z, r, k] of L) { if (i >= 24) break; M4.compose(va.set(x, y + .012, z), q0, vb.set(r * 2, 1, r * 2 * (k || .8))); som.setMatrixAt(i++, M4); } som.count = i; som.instanceMatrix.needsUpdate = true; };
+  Fx.sombras = L => { let i = 0; for (const [x, y, z, r, k] of L) { if (i >= 48) break; M4.compose(va.set(x, y + .012, z), q0, vb.set(r * 2, 1, r * 2 * (k || .8))); som.setMatrixAt(i++, M4); } som.count = i; som.instanceMatrix.needsUpdate = true; };
   Fx.tick = dt => { corre(chis, dt); corre(polvo, dt); };
   Fx.limpia = () => { Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Fx.verPci(false); Fx.marca(false); zona.visible = false; bola.visible = false; papel.visible = false; };
 }

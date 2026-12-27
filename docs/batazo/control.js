@@ -41,7 +41,7 @@ const Control = {
   };
 
   /* ---------- Jugando ---------- */
-  const batea_ = algo => { if (algo && Pci.f !== 'tecla') Pci.f = 'palo'; if (Control.palo[2] > .12) Pci.f = 'palo'; if (E[0] === 1) Pci.tira(0); else if (E[2] === 1) Pci.tira(1); else if (E[1] === 1) Pci.tira(2); };
+  const batea_ = algo => { if (algo && Pci.f !== 'tecla') Pci.f = 'palo'; if (Control.palo[2] > .12) Pci.f = 'palo'; if (E[0] === 1) Pci.tira(0); else if (E[2] === 1) Pci.tira(1); else if (E[1] === 1) Pci.tira(2); if (E[3] === 1) Shuffle.pide(); };
   const lanza_ = dt => { // el botón del lanzamiento lo escoge; el mismo botón otra vez lo empieza, y otra vez lo suelta
     const z = Juego.lz, T = [...$$('#tipos button')], [x, y, m] = Control.palo, [cx, cy] = Control.cruz; if (z !== lz) { lz = z; arma = T.length < 2; z.mueve(0, 0); }
     if (z.est === 'aro') { if ([0, 1, 2, 3, 4, 5, 7].some(i => E[i] === 1)) z.suelta(); return; } if (z.est !== 'apunta') return;
@@ -62,7 +62,7 @@ const Control = {
     if (nuevo) { Son.abrir(); if (!oido) { oido = true; setTimeout(() => { if (Son.ctx && Son.ctx.state !== 'running') dice('Dale un clic a la pantalla para que suene'); }, 1800); } }
     const c = capa(); if (c) return menu(c, dt, cx || cy ? [cx, cy, 1] : P, D[1], dormia); if (foco) { foco.classList.remove('foco'); foco = null; } clave = '';
     if (E[9] === 1 && !$('#hud').hidden && $('#sal').offsetParent !== null) return $('#sal').click(); if (E[8] === 1 && !$('#fra').hidden && !$('#hud').hidden) return $('#fra').click();
-    if (Juego.rob) return roba(); if (Juego.def) return fildea(); corre = false; if (Juego.lz) return lanza_(dt); if (Pci.on) return batea_(algo && !cx && !cy);
+    if (Juego.rob) return roba(); if (Juego.def) return fildea(); corre = false; if (Juego.lz) return lanza_(dt); if (Pci.on) return batea_(algo && !cx && !cy); if (E[3] === 1 && Shuffle.puede) return Shuffle.pide();
     if (toque && [0, 1, 2, 3].some(i => E[i] === 1)) toque({}); // correr las 60 yardas o saltar una escena
   };
   Control.iniciar = () => {
