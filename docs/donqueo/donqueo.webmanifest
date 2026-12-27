@@ -44,21 +44,21 @@
   "screenshots": [
     {
       "src": "instala-1.jpg",
-      "sizes": "720x1558",
+      "sizes": "1560x720",
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "La cancha del barrio"
     },
     {
       "src": "instala-2.jpg",
-      "sizes": "720x1558",
+      "sizes": "1560x720",
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "Donquea"
     },
     {
       "src": "instala-3.jpg",
-      "sizes": "720x1558",
+      "sizes": "1560x720",
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "Sube tus atributos"

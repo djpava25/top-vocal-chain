@@ -252,6 +252,7 @@ code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 .phones img:nth-child(3){--pc:#ff5a9288;transform:rotateY(-16deg) scale(.93)}
 .phones:hover img:nth-child(1),.phones:hover img:nth-child(3){transform:rotateY(0) scale(.96)}
 .phones:focus-visible{outline:3px solid var(--cy);outline-offset:8px;border-radius:18px}
+.phones.anchas{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,1.6vw,20px)}.phones.anchas img{width:100%;height:auto;border-radius:clamp(10px,1.3vw,18px)}.phones.anchas img:first-child{grid-column:1/-1;transform:none}.phones.anchas img:nth-child(2){--pc:#3ff0ff88;transform:rotateY(8deg)}.phones.anchas img:nth-child(3){transform:rotateY(-8deg)}.phones.anchas:hover img:nth-child(n){transform:none}
 @media (min-width:901px){.game.inv .wrap{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}.game.inv .phones{order:-1}}
 /* footer: an eclipse closes the page */
 footer{overflow:hidden}
@@ -490,10 +491,10 @@ dialog::backdrop{background:#03020acc;-webkit-backdrop-filter:blur(8px);backdrop
       <p class="small">Se juega en el teléfono, con el teclado o con un control de Xbox.</p>
       <p class="small">Juego de fanático, sin relación oficial con la LNB, la ABADINA ni los clubes. Los jugadores son inventados.</p>
     </div>
-    <a class="phones rv" href="donqueo/" aria-label="Jugar Donqueo" style="--d:.12s">
-      <img src="img/donqueo-1.jpg" alt="Juego en la cancha de Capotillo, con las casas de colores detrás de la cerca" width="520" height="1125" loading="lazy">
-      <img src="img/donqueo-2.jpg" alt="Jugador colgado del aro en la arena del Superior, con el letrero ¡Donqueo!" width="520" height="1125" loading="lazy">
-      <img src="img/donqueo-3.jpg" alt="Un jugador de la carrera con su nivel y sus atributos para subir" width="520" height="1125" loading="lazy">
+    <a class="phones anchas rv" href="donqueo/" aria-label="Jugar Donqueo" style="--d:.12s">
+      <img src="img/donqueo-2.jpg?2" alt="Jugador colgado del aro en la arena del Superior, con el letrero ¡Y la falta!" width="1120" height="517" loading="lazy">
+      <img src="img/donqueo-1.jpg?2" alt="Juego en la cancha de Capotillo, con el barrio mirando desde las gradas" width="1120" height="517" loading="lazy">
+      <img src="img/donqueo-3.jpg?2" alt="Un jugador de la carrera con su nivel y sus atributos para subir" width="1120" height="517" loading="lazy">
     </a>
   </div>
 </section>
