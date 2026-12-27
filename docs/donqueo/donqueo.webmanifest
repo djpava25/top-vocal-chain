@@ -8,7 +8,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "landscape",
   "theme_color": "#0c0a0b",
   "background_color": "#0c0a0b",
   "categories": [
