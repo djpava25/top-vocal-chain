@@ -8,6 +8,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "landscape",
   "theme_color": "#090d17",
   "background_color": "#090d17",
   "categories": [
@@ -43,24 +44,24 @@
   "screenshots": [
     {
       "src": "instala-1.jpg",
-      "sizes": "780x1688",
+      "sizes": "1688x780",
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "Batea"
     },
     {
       "src": "instala-2.jpg",
-      "sizes": "780x1688",
+      "sizes": "1688x780",
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "Lanza"
     },
     {
       "src": "instala-3.jpg",
-      "sizes": "780x1688",
+      "sizes": "1688x780",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Deja pasar la mala"
+      "label": "Róbate la base"
     },
     {
       "src": "instala-ancha.jpg",

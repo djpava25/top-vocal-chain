@@ -22,9 +22,9 @@ const Control = {
     L.find(e => e.classList.contains('gran')) || L.find(e => e.getAttribute('aria-pressed') === 'true' && !e.closest('nav')) || L.find(e => !e.classList.contains('lin') && !e.closest('nav')) || L[0]); };
   const camina = (c, d) => {
     cuida(c); if (!foco) return; if (foco.classList.contains('barras') && (d === 'i' || d === 'd')) { Vol.pon(Ajustes.vol + (d === 'd' ? 1 : -1)); return; }
-    const r = foco.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, ver = d === 'a' || d === 'b'; let m = 1e9, q = null;
+    const r = Giro.caja(foco), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, ver = d === 'a' || d === 'b'; let m = 1e9, q = null;
     for (const e of todo(c)) {
-      if (e === foco) continue; const s = e.getBoundingClientRect(), ex = (s.left + s.right) / 2, ey = (s.top + s.bottom) / 2; let p, l;
+      if (e === foco) continue; const s = Giro.caja(e), ex = (s.left + s.right) / 2, ey = (s.top + s.bottom) / 2; let p, l;
       if (ver) { p = d === 'b' ? s.top - r.bottom : r.top - s.bottom; if (d === 'b' ? ey <= cy + 6 : ey >= cy - 6) continue; if (p < -Math.min(r.height, s.height) * .5) continue; l = Math.max(0, s.left - r.right, r.left - s.right) * 2 + Math.abs(ex - cx) * .12; }
       else { p = d === 'd' ? s.left - r.right : r.left - s.right; if (d === 'd' ? ex <= cx + 6 : ex >= cx - 6) continue; if (p < -Math.min(r.width, s.width) * .5) continue; if (Math.max(0, s.top - r.bottom, r.top - s.bottom) > 8) continue; l = Math.abs(ey - cy) * .5; }
       const v = Math.max(0, p) + l; if (v < m) { m = v; q = e; }

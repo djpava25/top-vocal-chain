@@ -6,8 +6,8 @@ const MITAD = V(0, .85, 0), AUNLADO = V(-.5, .85, 0);
 
 /* ---------- La cámara: fija, con lente largo, unos 27 metros detrás de la goma ---------- */
 function camLanza(ya) {
-  const a = Mo.w / Mo.h, alto = a < 1, v = Math.max(alto ? 8.5 : 8.1, alto ? 2 * Math.atan(.0378 / a) / RAD : 0), f = alto ? 2 * Math.atan(Math.tan(v * RAD / 2) * a) / RAD : v / 1.12, c = (10 - (alto ? .432 : .445) * v) * RAD; // en el teléfono manda el ancho, para que quepan el bateador y su bate
-  Cam.vista = 0; Cam.vx = 0; const p = V(alto ? pit?.o.pt && !pit.zurdo ? -.88 : -1.36 : -1.95, 5.1, -46), m = V(.06, 5.1 - 46 * Math.tan(c), 0); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true); Mo.calidad > 1 ? Mo.lente.set(38, 17, .95, 0) : Tele.nitido(); // lo de atrás, un poquito fuera de foco
+  const a = Mo.w / Mo.h, alto = a < 1, v = Math.max(alto ? 8.5 : Giro.tel ? 7 : 8.1, alto ? 2 * Math.atan(.0378 / a) / RAD : 0), f = alto ? 2 * Math.atan(Math.tan(v * RAD / 2) * a) / RAD : v / 1.12, tl = !alto && Giro.tel, c = (10 - (alto ? .432 : .445) * v - (tl ? .32 : 0)) * RAD; // en el teléfono manda el ancho, para que quepan el bateador y su bate
+  Cam.vista = 0; Cam.vx = tl ? -.045 : 0; const p = V(alto ? pit?.o.pt && !pit.zurdo ? -.88 : -1.36 : -1.95, 5.1, -46), m = V(.06, 5.1 - 46 * Math.tan(c), 0); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -8), 13); verReceptor(true); Mo.calidad > 1 ? Mo.lente.set(38, 17, .95, 0) : Tele.nitido(); // lo de atrás, un poquito fuera de foco
 }
 
 /* ---------- El receptor: te enseña el mascotín donde la quieres, y lo lleva hasta donde llega la bola ---------- */
@@ -51,10 +51,10 @@ function elegir(ses, op = {}) {
     const coloca = dt => {
       const c = aPantalla(MITAD), cx = c.x, cy = c.y, k = Math.max(24, (aPantalla(AUNLADO).x - cx) * 2), W = Mo.w, H = Mo.h; C = { x: cx, y: cy, k }; sB = Math.min(.48 * W / BW, Math.max(.36 * H, 205) / BH, 1.05);
       const q = est === 'apunta' && (dedo?.movio || sobre || ah() / 1000 - tMov < .75) ? 1 : 0; gr = Math.abs(q - gr) < .01 || !dt ? q : gr + (q - gr) * (1 - Math.exp(-dt * 17)); const s = lerp(k / ES, sB, gr), t = `translate(${(cx - aX(0) * s).toFixed(1)}px,${(cy - aY(.85) * s).toFixed(1)}px) scale(${s.toFixed(4)})`;
-      if (t !== vis) { vis = t; sv.style.transform = t; L.style.setProperty('--g', gr.toFixed(3)); L.classList.toggle('gr', gr > .02); pu.setAttribute('r', (lerp(5.4, 9.5, gr) / s).toFixed(1)); const l = lado(), al = clamp(1.62 * k, 118, .3 * H), dx = Math.max(.80 * k, 60); md.style.height = al.toFixed(0) + 'px'; md.style.transform = `translate(${(cx - dx * l).toFixed(1)}px,${(cy + .56 * k - al).toFixed(1)}px)`; }
+      if (t !== vis) { vis = t; sv.style.transform = t; L.style.setProperty('--g', gr.toFixed(3)); L.classList.toggle('gr', gr > .02); pu.setAttribute('r', (lerp(5.4, 9.5, gr) / s).toFixed(1)); const l = lado(), al = clamp(1.62 * k, 118, .3 * H), dx = Math.max(.80 * k, 60); md.style.height = al.toFixed(0) + 'px'; md.style.transform = `translate(${(cx - dx * l).toFixed(1)}px,${Math.max(32, cy + .56 * k - al).toFixed(1)}px)`; }
       Fx.zona.visible = gr < .03; Receptor.fin = Math.max(Receptor.fin, reloj + .5); const la = Math.abs(ah() / 1000 * 1.25 % 1); ha.setAttribute('r', ((lerp(5.4, 9.5, gr) + la * 11) / s).toFixed(1)); ha.style.opacity = est === 'apunta' ? (1 - la) * .9 : 0;
     };
-    const dentro = e => { const x = Math.abs(e.clientX - C.x), y = e.clientY - C.y; return x < BW / 2 * sB && y > -aY(.85) * sB && y < (BH - aY(.85)) * sB; }, directo = e => ir(-(e.clientX - C.x) / (sB * ES), .85 - (e.clientY - C.y) / (sB * ES));
+    const dentro = e => { const x = Math.abs(Giro.x(e) - C.x), y = Giro.y(e) - C.y; return x < BW / 2 * sB && y > -aY(.85) * sB && y < (BH - aY(.85)) * sB; }, directo = e => ir(-(Giro.x(e) - C.x) / (sB * ES), .85 - (Giro.y(e) - C.y) / (sB * ES));
     const acaba = (err, solo) => {
       if (listo) return; listo = true; Juego.lz = null; L.onpointerdown = L.onpointermove = L.onpointerup = L.onpointercancel = L.onpointerleave = null; dedo = null; sobre = false; tMov = -9; est = ''; coloca(0); L.className = 'quieto'; L.dataset.est = ''; $('#reloj i').style.transform = 'scaleX(0)'; toque = null; if (ses !== sesion) return;
       const z = p?.peg && !solo ? op.pega.suelta(ultTipo, p.y, err) : p && !solo ? sue(ultTipo, p.x, p.y, err) : sue('Recta', p?.x || rnd(-.08, .08), p?.y || rnd(.75, .95), .13), ab = Math.abs(err), per = ab < fino && !solo, bien = ab < .1 && !solo; if (tAnt) ultTipo = tAnt;
@@ -67,12 +67,12 @@ function elegir(ses, op = {}) {
     // El dedo va por donde quiera y la bola copia el movimiento, así no la tapas. También puedes salir desde el botón del lanzamiento, o tocar el cuadro directamente
     L.onpointerdown = e => {
       if (e.button > 0) return; if (est === 'aro') { e.preventDefault(); return suelta(); } if (est !== 'apunta' || dedo) return; const b = e.target.closest?.('#tipos button'); if (b) { if (b.dataset.l !== ultTipo) escoge(b.dataset.l); } else e.preventDefault();
-      dedo = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ux: ultSitio.x, uy: ultSitio.y, movio: !b, dir: !b && dentro(e) }; if (!b) { try { L.setPointerCapture(e.pointerId); } catch {} } if (dedo.dir) directo(e); if (!b) guia('Suelta y empieza el medidor');
+      dedo = { id: e.pointerId, x0: Giro.x(e), y0: Giro.y(e), ux: ultSitio.x, uy: ultSitio.y, movio: !b, dir: !b && dentro(e) }; if (!b) { try { L.setPointerCapture(e.pointerId); } catch {} } if (dedo.dir) directo(e); if (!b) guia('Suelta y empieza el medidor');
     };
     L.onpointermove = e => {
       const d = dedo; if (!d) { if (e.pointerType === 'mouse' && est === 'apunta') { sobre = dentro(e) && !e.target.closest?.('#tipos button'); L.style.cursor = sobre ? 'none' : ''; if (sobre) directo(e); } return; } if (d.id !== e.pointerId || est !== 'apunta') return;
-      const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (!d.movio) { if (Math.hypot(dx, dy) < 9) return; d.movio = true; d.x0 = e.clientX; d.y0 = e.clientY; try { L.setPointerCapture(e.pointerId); } catch {} guia('Suelta y empieza el medidor'); return; }
-      if (d.dir) return directo(e); const g = 1.12 / (sB * ES), x = d.ux - dx * g, y = d.uy - dy * g; ir(x, y); if (Math.abs(ultSitio.x - x) > .001) { d.x0 = e.clientX; d.ux = ultSitio.x; } if (Math.abs(ultSitio.y - y) > .001) { d.y0 = e.clientY; d.uy = ultSitio.y; }
+      const X = Giro.x(e), Y = Giro.y(e), dx = X - d.x0, dy = Y - d.y0; if (!d.movio) { if (Math.hypot(dx, dy) < 9) return; d.movio = true; d.x0 = X; d.y0 = Y; try { L.setPointerCapture(e.pointerId); } catch {} guia('Suelta y empieza el medidor'); return; }
+      if (d.dir) return directo(e); const g = 1.12 / (sB * ES), x = d.ux - dx * g, y = d.uy - dy * g; ir(x, y); if (Math.abs(ultSitio.x - x) > .001) { d.x0 = X; d.ux = ultSitio.x; } if (Math.abs(ultSitio.y - y) > .001) { d.y0 = Y; d.uy = ultSitio.y; }
     };
     L.onpointerup = e => { const d = dedo; if (!d || d.id !== e.pointerId) return; dedo = null; if (est === 'apunta' && d.movio) arranca(); }; L.onpointercancel = () => { dedo = null; }; L.onpointerleave = () => { if (!dedo) sobre = false; };
     Juego.lz = { get est() { return est; }, get p() { return p; }, suelta, pon: ir, empieza() { if (est !== 'apunta') return; arranca(); }, // con el control y el teclado, la bola se mueve y se queda donde la dejas

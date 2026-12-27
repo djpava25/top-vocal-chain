@@ -104,7 +104,7 @@ const Vol = {
   abre(si) { $('#mus').classList.toggle('abre', si); $('#musb').setAttribute('aria-expanded', si); this.espera(); },
   espera() { clearTimeout(this.t_); if ($('#mus').classList.contains('abre')) this.t_ = setTimeout(() => this.abre(false), 5000); }, // se recoge sola
   iniciar() {
-    const J = $('#juego'), val = e => { const r = ba.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; return x < .02 ? 0 : Math.ceil(x * 10); }; let ba = null; $('#mus').insertAdjacentHTML('afterbegin', this.fila()); $('#pausa .chips').insertAdjacentHTML('afterend', this.fila('Música')); this.pinta();
+    const J = $('#juego'), val = e => { const r = Giro.caja(ba), x = (Giro.x(e) - r.left) / r.width; return x < .02 ? 0 : Math.ceil(x * 10); }; let ba = null; $('#mus').insertAdjacentHTML('afterbegin', this.fila()); $('#pausa .chips').insertAdjacentHTML('afterend', this.fila('Música')); this.pinta();
     J.addEventListener('pointerdown', e => { ba = e.target.closest('.barras'); if (ba) { try { ba.setPointerCapture(e.pointerId); } catch {} this.pon(val(e)); } else if (!e.target.closest('#mus')) this.abre(false); }); J.addEventListener('pointermove', e => { if (ba) this.pon(val(e)); }); for (const t of ['pointerup', 'pointercancel']) J.addEventListener(t, () => { ba = null; });
     J.addEventListener('click', e => { const b = e.target.closest('[data-vb]'); if (b) this.pon(Ajustes.vol + +b.dataset.vb); }); J.addEventListener('keydown', e => { const k = e.target.closest('.barras') && { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (k) { e.preventDefault(); this.pon(Ajustes.vol + k); } });
     $('#musb').onclick = () => { Son.abrir(); Son.clic(); this.abre(!$('#mus').classList.contains('abre')); };

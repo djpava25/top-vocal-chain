@@ -81,16 +81,16 @@ const _p = V(), _q = V();
 function correr(m, s, hasta, dt, v, clip) { ruta(s, hasta, _p); const f = _q.copy(_p).sub(m.g.position); if (m.sale) { const k = m.sale.k = Math.min(1, m.sale.k + dt * 1.15); _p.addScaledVector(m.sale.o, 1 - smooth(k)); f.copy(_p).sub(m.g.position); } if (f.lengthSq() > 1e-7) girar(m, Math.atan2(f.x, f.z), dt, 11); m.g.position.copy(_p); clip ? m.anim(clip, { ciclo: true, vel: v / Pel.vel('trote') * .92, mezcla: .3 }) : marcha(m, v); }
 
 /* ---------- Planos de cámara ---------- */
-function camMenu(ya) { const alto = Mo.w / Mo.h < 1; Cam.vista = alto ? .20 : 0; const tapa = !alto && UI.vista === 'portada'; if (Cam.vx < 0 && !tapa) ya = true; Cam.vx = alto ? 0 : tapa ? -.21 : Math.min(.27, 227 / Mo.w); // en pantallas anchas el panel va a la derecha, y en la portada el pelotero
+function camMenu(ya) { const alto = Mo.w / Mo.h < 1; Cam.vista = alto ? .20 : 0; const tapa = !alto && UI.vista === 'portada'; if (Cam.vx < 0 && !tapa) ya = true; Cam.vx = alto ? 0 : tapa ? -clamp(.21 + (660 - Mo.w) / 1400, .21, .29) : Math.min(.27, 227 / Mo.w); // en pantallas anchas el panel va a la derecha, y en la portada el pelotero
   if (tapa) { ya = true; Cam.corte(V(.42, 1.36, -1.3), V(0, 1.34, -4.2), 27); Est.foco(V(0, .9, -4.2), 3); return; }
   const p = V(.25, 1.42, -.35), m = V(0, 1.12, -5); ya ? Cam.corte(p, m, 25) : Cam.va_(p, m, 25, 3); Est.foco(V(0, 0, -5), 7); }
 function camBate(ya) { Pci.pinta(); Tele.nitido(); Cam.vx = 0; const c = Pci.modo() && Ajustes.cerca !== false, al = Mo.w < Mo.h; Cam.vista = al && !Tecla.pc && !Control.usa ? clamp((Mo.w * (c ? .512 : .443) + 208 - Mo.h / 2) / Mo.h, 0, .2) : 0; const // en los teléfonos cortos el cuadro sube, para que los botones no lo tapen
-    p = V(.34 * lado(), 2.02, 9.7), m = V((c ? al ? -.31 : -.15 : -.13) * lado(), c ? al ? 1.66 : 1.36 : 1.73, -3), f = c ? al ? 14.3 : 14.6 : 17.2; ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -7), 14); verReceptor(false); }
+    ac = c && !al && Giro.tel, p = V(.34 * lado(), 2.02, 9.7), m = V((c ? al ? -.31 : ac ? -.08 : -.15 : -.13) * lado(), c ? al ? 1.66 : ac ? 1.12 : 1.36 : 1.73, -3), f = c ? al ? 14.3 : ac ? 10.9 : 14.6 : 17.2; if (ac) Cam.vx = lado() < 0 ? .11 : clamp((640 - Mo.w) / 1100, 0, .06); ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -7), 14); verReceptor(false); }
 
 const camTurno = ya => AL && !AL.mio ? camLanza(ya) : camBate(ya);
 
 let toque = null; // función activa que recibe el toque sobre el plato
-function puntoPlato(ev) { const r = Mo.C, b = $('#mundo').getBoundingClientRect(), v = V((ev.clientX - b.left) / b.width * 2 - 1, -((ev.clientY - b.top) / b.height * 2 - 1), .5).unproject(r).sub(r.position), t = -r.position.z / v.z; return r.position.clone().addScaledVector(v, t); }
+function puntoPlato(ev) { const r = Mo.C, v = V(Giro.x(ev) / Mo.w * 2 - 1, -(Giro.y(ev) / Mo.h * 2 - 1), .5).unproject(r).sub(r.position), t = -r.position.z / v.z; return r.position.clone().addScaledVector(v, t); }
 const QUIEBRE = { Recta: [0, .05], Cambio: [.04, -.2], Curva: [-.18, -.62], Slider: [.44, -.16], Sinker: [-.24, -.34], Splitter: [-.03, -.60] };
 const VELT = { Recta: 1, Cambio: 1.19, Curva: 1.17, Slider: 1.08, Sinker: 1.03, Splitter: 1.07 };
 const IMPACTO = .11, SW0 = .045;
