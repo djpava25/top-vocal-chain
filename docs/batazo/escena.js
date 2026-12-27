@@ -18,7 +18,7 @@ const Cam = { p: V(0, 1.7, 8), m: V(0, 1.3, -6), f: 26, k: 0, ma: V(0, 1.3, -6),
 
 const Fx = {};
 {
-  let S, bola, som, estela, zona, aro, mira, chis, polvo, papel, marca;
+  let S, bola, som, estela, zona, aro, mira, pci, chis, polvo, papel, marca;
   const N = 28, hist = [];
   const calco = (frag, un, w = 1, h = 1) => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { time: Mo.tiempo, ...un }, vertexShader: 'varying vec2 u;void main(){u=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: SH('varying vec2 u;uniform float time;' + frag) }); const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.renderOrder = 20; o.visible = false; S.add(o); return o; };
   const puntos = (n, suma) => {
@@ -40,6 +40,21 @@ const Fx = {};
     zona = Fx.zona = calco('float m(vec2 p,float w){vec2 d=abs(abs(p)-vec2(.94,.96));float a=1.-smoothstep(w*.5,w,min(d.x*1.25,d.y*.8));return a;}void main(){vec2 p=abs(u);float in_=step(p.x,.965)*step(p.y,.975);float b=(1.-smoothstep(.012,.026,abs(p.x-.94)*.77))*step(p.y,.97)+(1.-smoothstep(.012,.026,abs(p.y-.96)*1.))*step(p.x,.965);b=min(b,1.);float esq=step(.62,p.x)*step(.70,p.y);float gr=(1.-smoothstep(.003,.014,abs(p.x-.313)*.77))+(1.-smoothstep(.003,.014,abs(p.y-.32)));float a=b*mix(.34,.95,esq)+gr*.11*in_+.035*in_;gl_FragColor=vec4(vec3(1.02),a);}', {}, ZONA.w * 2 + .04, ZONA.b - ZONA.a + .04); zona.position.set(0, (ZONA.a + ZONA.b) / 2, 0);
     aro = calco('uniform float r,a;uniform vec3 c;void main(){float d=length(u);float e=fwidth(d)*1.5+.004;float g=.030;float k=smoothstep(r-g-e,r-g+e,d)*(1.-smoothstep(r-e,r+e,d));float p=1.-smoothstep(.045,.045+e*2.,d);gl_FragColor=vec4(c*1.7,(k+p*.95)*a);}', { r: { value: .9 }, a: { value: 1 }, c: { value: new THREE.Color('#ffd21a') } }, 1.3, 1.3);
     mira = calco('uniform float r;uniform vec3 c;void main(){float d=length(u);float e=fwidth(d)*1.5+.004;float k=smoothstep(r-.05-e,r-.05+e,d)*(1.-smoothstep(r-e,r+e,d));gl_FragColor=vec4(c,k*.9+(1.-smoothstep(r-e,r,d))*.13);}', { r: { value: .9 }, c: { value: new THREE.Color('#fff') } }, 1, 1);
+    // el PCI: cuatro arcos (hasta donde llega el swing normal), un aro fino por dentro (el de poder), puntos por fuera (el de contacto) y un plato en el centro
+    pci = calco(`uniform float r,a,k,n,b;uniform vec3 c;uniform vec2 q;
+      float L(float x,float w,float e){return 1.-smoothstep(w-e,w+e,abs(x));}
+      void main(){
+        float R=r*k,d=length(u),e=fwidth(d)*1.1+.0015,t=atan(u.y,u.x),x=abs(fract(t*.63662+.5)-.5)*2.,g=min(abs(u.x),abs(u.y)),w=.020+.006*n,f=1.-n;
+        float m=L(d-R,w,e)*smoothstep(.27,.33,x),o=L(d-R,w+.022,e+.012)*smoothstep(.20,.30,x);
+        m=max(m,L(g,.010,e)*L(d-R,.052,e));o=max(o,L(g,.024,e+.01)*L(d-R,.066,e+.01));
+        m=max(m,L(d-r*.76,.006,e)*.62*f);m=max(m,L(d-r*1.3,.007,e)*step(.5,fract(t*5.7296))*.55*f);
+        vec2 p=u/(.062+.012*n);float h=max(max(abs(p.x)-1.,p.y-.80),(abs(p.x)-p.y-1.)*.707);
+        m=max(m,1.-smoothstep(-e*9.,e*9.,h));o=max(o,1.-smoothstep(.10,.55,h));
+        float fo=(1.-smoothstep(R-e,R+e,d))*(.05+.10*n),A=max(m,o*.5);vec3 T=vec3(.02,.03,.06),K=mix(T,c*1.25,m);
+        if(fo>A){K=c;A=fo;}
+        float B=length(u-q);A=max(A,b*(1.-smoothstep(.075,.10,B))*.85);K=mix(K,T,b*(1.-smoothstep(.075,.10,B)));K=mix(K,vec3(1.6),b*(1.-smoothstep(.055-e,.055+e,B)));A=max(A,b*(1.-smoothstep(.055-e,.055+e,B)));
+        gl_FragColor=vec4(K,A*a);
+      }`, { r: { value: .3 }, a: { value: 1 }, k: { value: 1 }, n: { value: 0 }, b: { value: 0 }, q: { value: new THREE.Vector2() }, c: { value: new THREE.Color('#fff') } }, 1.3, 1.3); pci.renderOrder = 22;
     // el sitio adonde tienes que llegar, pintado en el terreno
     marca = calco('uniform float a;uniform vec3 c;void main(){float d=length(u),e=fwidth(d)*1.5+.004;float g=smoothstep(.70-e,.70+e,d)*(1.-smoothstep(.93-e,.93+e,d));float p=fract(time*1.5),q=(1.-smoothstep(.04,.10,abs(d-(1.-p)*.68)))*(p*.8);gl_FragColor=vec4(c*1.5,(g+q*.7+(1.-smoothstep(.6,.72,d))*.10)*a);}', { a: { value: 1 }, c: { value: new THREE.Color('#ffd21a') } }, 2, 2); marca.rotation.x = -Math.PI / 2; marca.renderOrder = 2; marca.material.depthTest = true; marca.material.polygonOffset = true; marca.material.polygonOffsetFactor = -4; marca.material.polygonOffsetUnits = -4;
     chis = puntos(900, true); polvo = puntos(220, false);
@@ -54,6 +69,8 @@ const Fx = {};
   Fx.verAro = (v, x, y, r, a, c) => { aro.visible = v; if (v) { aro.position.set(x, y, .001); aro.material.uniforms.r.value = clamp(r / .65, .07, .93); aro.material.uniforms.a.value = a; if (c) aro.material.uniforms.c.value.set(c); } };
   Fx.marca = (v, p, r = 1, c = '#ffd21a', a = 1) => { marca.visible = !!v; if (v) { marca.position.set(p.x, .03, p.z); marca.scale.setScalar(r); marca.material.uniforms.c.value.set(c); marca.material.uniforms.a.value = a; } };
   Fx.verMira = (v, p, r, c = '#ffffff') => { mira.visible = v; if (v) { mira.position.copy(p); mira.scale.setScalar(r / .45); mira.material.uniforms.c.value.set(c); } };
+  // x, y: el centro. r: hasta dónde llega el swing normal. k: cuánto se encoge o se abre con el que hiciste. n: 1 cuando ya hiciste el swing. b: por dónde pasó la bola
+  Fx.verPci = (v, x, y, r, { k = 1, n = 0, a = 1, c = '#ffffff', b = null } = {}) => { pci.visible = !!v && a > .01; if (!pci.visible) return; pci.position.set(x, y, .002); const U = pci.material.uniforms; U.r.value = r / .65; U.k.value = k; U.n.value = n; U.a.value = a; U.c.value.set(c); U.b.value = b ? 1 : 0; if (b) U.q.value.set((b.x - x) / .65, (b.y - y) / .65); };
   Fx.chispas = (p, n = 26, c = ['#fff', '#ffd23f'], v = 5, brillo = 3) => { for (let i = 0; i < n; i++) echa(chis, p, esf(v * rnd(.3, 1)), HDR(c[i % c.length], brillo), rnd(.15, .45), rnd(.03, .07), -7, 1.5); };
   Fx.polvo = (p, n = 12, k = 1, c = '#a07a58') => { for (let i = 0; i < n; i++) { const e = esf(1); echa(polvo, V(p.x + e.x * .2, Math.max(.08, p.y), p.z + e.z * .2), V(e.x * 1.3 * k, rnd(.4, 1.6) * k, e.z * 1.3 * k), HDR(c, rnd(.55, .9) * Est.E * .75), rnd(.5, 1.3), rnd(.18, .42) * k, -1.6, 2.2, 2.6, .5); } };
   Fx.cohete = (p, c) => { const n = 130, K = c.map(x => HDR(x, 5)); for (let i = 0; i < n; i++) { const e = esf(rnd(17, 24)); echa(chis, p, e, K[i % K.length], rnd(1.1, 2.0), rnd(.5, .9), -4, 1.15); } };
@@ -61,5 +78,5 @@ const Fx = {};
   const M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), va = V(), vb = V();
   Fx.sombras = L => { let i = 0; for (const [x, y, z, r, k] of L) { if (i >= 24) break; M4.compose(va.set(x, y + .012, z), q0, vb.set(r * 2, 1, r * 2 * (k || .8))); som.setMatrixAt(i++, M4); } som.count = i; som.instanceMatrix.needsUpdate = true; };
   Fx.tick = dt => { corre(chis, dt); corre(polvo, dt); };
-  Fx.limpia = () => { Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Fx.marca(false); zona.visible = false; bola.visible = false; papel.visible = false; };
+  Fx.limpia = () => { Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Fx.verPci(false); Fx.marca(false); zona.visible = false; bola.visible = false; papel.visible = false; };
 }

@@ -28,7 +28,7 @@ const PIELES = ['#c98f66', '#a06a45', '#7a4b30', '#5b3522', '#3a2118'], BATES = 
 // Estilos de bateo: cambia la postura, el bate y la pierna; el swing pega igual en todos
 const ESTILOP = ['Clásico', 'Candela']; // cómo lanza el pitcher
 const ESTILO = ['Clásico', 'Manos arriba', 'Plantado', 'De frente', 'Bate al pitcher', 'Patada alta', 'Bate inquieto', 'Agachado', 'Toquecito', 'Bien abierto'];
-const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo', gua: 'Guante', bra: 'Brazo', rec: 'Recta', ctl: 'Control', mov: 'Quiebre', agu: 'Aguante' }, DESC = { pod: 'Batazos más lejos', con: 'Más margen al batear', vel: 'Corres y robas más rápido', ojo: 'Lees mejor los lanzamientos', gua: 'Llegas a más bolas y no se te caen', bra: 'Tiras más duro y más derecho', rec: 'Lanzas más duro', ctl: 'La bola va donde apuntas', mov: 'Tus lanzamientos rompen más', agu: 'El brazo te dura más entradas' };
+const NOMAT = { pod: 'Poder', con: 'Contacto', vel: 'Velocidad', ojo: 'Ojo', gua: 'Guante', bra: 'Brazo', rec: 'Recta', ctl: 'Control', mov: 'Quiebre', agu: 'Aguante' }, DESC = { pod: 'Batazos más lejos', con: 'PCI más grande: más margen al batear', vel: 'Corres y robas más rápido', ojo: 'Lees mejor los lanzamientos', gua: 'Llegas a más bolas y no se te caen', bra: 'Tiras más duro y más derecho', rec: 'Lanzas más duro', ctl: 'La bola va donde apuntas', mov: 'Tus lanzamientos rompen más', agu: 'El brazo te dura más entradas' };
 // Especialidades: lo que se compra con puntos cuando ya entrenaste lo básico
 const ESPEC = [{ k: 'frio', n: 'Sangre fría', d: 'Más margen con corredor en segunda o tercera', p: 45 }, { k: 'pared', n: 'Contra la pared', d: 'Más margen cuando tienes dos strikes', p: 60 }, { k: 'lector', n: 'Lector de lanzadores', d: 'Sabes qué viene desde que suelta la bola', p: 80 }, { k: 'cierre', n: 'Dueño del cierre', d: 'Tus batazos salen más duros desde la séptima', p: 100 }];
 const atributos = (m, str) => { const a = { ...G.yo.at }, e = G.yo.esp || {}; if (e.frio && (m.bases[2] || m.bases[3])) a.con += 24; if (e.pared && str > 1) a.con += 24; if (e.cierre && m.ent > (m.inn || 9) - 3) a.pod += 24; return a; };
@@ -41,16 +41,18 @@ const borde = (x, y) => 1.2 - .6 * smooth((Math.max(Math.abs(x) / .27, Math.abs(
 /* ---------- Física del batazo ---------- */
 const xNv = nv => NV[nv].x ?? nv; // dificultad en una sola medida: los niveles 0 a 5 y los de las otras ligas
 const G0 = 9.81, ROCE = .0046, DT = 1 / 60, TIRO = 32;
+// Los tres swings. 0 normal; 1 de poder: sale más duro y más alto, con menos margen; 2 de contacto: más margen, pero sale más suave y más baja
+const SWING = [{ n: 'Normal', t: 1, r: 1, v: 1, la: 0 }, { n: 'Poder', t: .68, r: .76, v: 1, la: 5 }, { n: 'Contacto', t: 1.2, r: 1.3, v: .88, la: -2 }], cualSw = p => p === 2 ? 2 : p ? 1 : 0;
 const F = {
-  ventana: (at, nv, poder) => (.092 + at.con * .00034 - xNv(nv) * .006 - (NV[nv].aprieta ? .010 : 0)) * (poder ? .68 : 1),
-  radio: (at, nv, poder) => (.168 + at.con * .00072 - xNv(nv) * .008 - (NV[nv].aprieta ? .018 : 0)) * (poder ? .76 : 1),
+  ventana: (at, nv, poder) => (.092 + at.con * .00034 - xNv(nv) * .006 - (NV[nv].aprieta ? .010 : 0)) * SWING[cualSw(poder)].t,
+  radio: (at, nv, poder) => (.168 + at.con * .00072 - xNv(nv) * .008 - (NV[nv].aprieta ? .018 : 0)) * SWING[cualSw(poder)].r,
   // dx, dy: distancia del toque a la bola. terr: segundos, negativo = temprano
   contacto(dx, dy, terr, at, nv, poder, bor = 1) {
-    const W = this.ventana(at, nv, poder) * bor, Rr = this.radio(at, nv, poder) * bor, d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
+    const w = cualSw(poder), S = SWING[w], W = this.ventana(at, nv, w) * bor, Rr = this.radio(at, nv, w) * bor, d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
     if (d > 1 || tt > 1) return null;
     const q = clamp(1 - .5 * d * d - .5 * tt * tt);
-    const vel = 17 + 32.6 * Math.pow(q, 1.3) * (.908 + at.pod * .0014) + (poder ? 2.9 * q : 0) + gauss();
-    const la = 13 - dy / Rr * 42 + (poder ? 5 : 0) + gauss() * 5; // tocar debajo de la bola la eleva
+    const vel = 17 + 32.6 * S.v * Math.pow(q, 1.3) * (.908 + at.pod * .0014) + (w === 1 ? 2.9 * q : 0) + gauss();
+    const la = 13 - dy / Rr * 42 + S.la + gauss() * 5; // tocar debajo de la bola la eleva
     const yaw = clamp(terr / W, -1, 1) * 60 + gauss() * 6;
     return { q, vel, la: clamp(la, -35, 78), yaw, tt: terr / W };
   },

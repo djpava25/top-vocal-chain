@@ -75,7 +75,8 @@ function correr(m, s, hasta, dt, v, clip) { ruta(s, hasta, _p); const f = _q.cop
 function camMenu(ya) { const alto = Mo.w / Mo.h < 1; Cam.vista = alto ? .20 : 0; const tapa = !alto && UI.vista === 'portada'; if (Cam.vx < 0 && !tapa) ya = true; Cam.vx = alto ? 0 : tapa ? -.21 : Math.min(.27, 227 / Mo.w); // en pantallas anchas el panel va a la derecha, y en la portada el pelotero
   if (tapa) { ya = true; Cam.corte(V(.42, 1.36, -1.3), V(0, 1.34, -4.2), 27); Est.foco(V(0, .9, -4.2), 3); return; }
   const p = V(.25, 1.42, -.35), m = V(0, 1.12, -5); ya ? Cam.corte(p, m, 25) : Cam.va_(p, m, 25, 3); Est.foco(V(0, 0, -5), 7); }
-function camBate(ya) { Cam.vista = 0; Cam.vx = 0; const p = V(.34 * lado(), 2.02, 9.7), m = V(-.13 * lado(), 1.73, -3); ya ? Cam.corte(p, m, 17.2) : Cam.va_(p, m, 17.2, 6); Est.foco(V(0, 0, -7), 14); verReceptor(false); }
+function camBate(ya) { Pci.pinta(); Cam.vx = 0; const c = Pci.modo() && Ajustes.cerca !== false, al = Mo.w < Mo.h; Cam.vista = al && !Tecla.pc && !Control.usa ? clamp((Mo.w * (c ? .512 : .443) + 208 - Mo.h / 2) / Mo.h, 0, .2) : 0; const // en los teléfonos cortos el cuadro sube, para que los botones no lo tapen
+    p = V(.34 * lado(), 2.02, 9.7), m = V((c ? al ? -.31 : -.15 : -.13) * lado(), c ? al ? 1.66 : 1.36 : 1.73, -3), f = c ? al ? 14.3 : 14.6 : 17.2; ya ? Cam.corte(p, m, f) : Cam.va_(p, m, f, 6); Est.foco(V(0, 0, -7), 14); verReceptor(false); }
 
 // Cuando te toca lanzar: la cámara de televisión, desde el center field. El cuadro se ajusta a lo que dejan libre el marcador y el panel
 function camLanza(ya) {
@@ -99,20 +100,20 @@ function lanzamiento(nv, facil, op = {}) {
     let x, y; if (op.dado) ({ x, y } = op.dado); else if (Math.random() < (facil ? .92 : .64)) { x = rnd(-.24, .24); y = rnd(ZONA.a + .06, ZONA.b - .06); if (!facil && L.estudia && Math.random() < L.estudia) { let v = Mapa.vale(Mapa.z(x, y)); for (let i = 0; i < 2; i++) { const a = rnd(-.25, .25), b = rnd(ZONA.a + .05, ZONA.b - .05), w = Mapa.vale(Mapa.z(a, b)); if (w < v) { v = w; x = a; y = b; } } } } else { const a = rnd(6.283); x = Math.cos(a) * rnd(.36, .52); y = .85 + Math.sin(a) * rnd(.45, .6); if (Math.abs(x) < ZONA.w + .05 && y > ZONA.a - .05 && y < ZONA.b + .05) x = (x < 0 ? -1 : 1) * .38; }
     if (!op.dado) y = Math.max(.28, y); const obj = V(x, y, 0), at = op.at || G.yo.at, bor = op.dado ? borde(x, y) : 1, ojo = clamp(1 - at.ojo / 130 + (L.tapa || 0), .2, 1), mph = op.dado?.mph || Math.round(L.mph / Math.sqrt(VELT[tipo]) / (tipo === 'Recta' ? 1 : 1.03) * rnd(.98, 1.03));
     const salto = op.salto || 0, cl = Pel.lanza(pit), t0 = reloj, tS = t0 + Pel.ev('lanza.suelta') - salto, tP = tS + T_, tId = tP - IMPACTO; let P0 = null, sw = null, hecho = false, sono = false, paso1 = false, cerrado = false, esq = false; if (yo.act === 'esquiva') idleBate(); const cg = Pel.carga(yo), dc = yo.o.bt ? Pel.dur(cg) - .04 : 0, al = dc ? Pel.ev(cg + '.alto') : 0, iC = dc ? Math.min(tS - .22, tP - .13 - dc) : tS - .22; // cada estilo sube la pierna y la aguanta para caer junto con la bola
-    camTurno(); Fx.zona.visible = true; pit.va = null; pit.mira = null; pit.g.position.copy(pit.casa); pit.g.rotation.y = 0; pit.anim(cl, { t: salto, mezcla: .25, igual: true });
-    const b = Fx.bola, sale = r => { if (hecho) return; hecho = true; toque = null; Juego.prox = null; Fx.verAro(false); Fx.verMira(false); Fx.estela(false); fin({ tipo, mph, x, y, ...r }); };
+    if (!op.remoto && Pci.modo()) Pci.entra(at, nv, bor); else Pci.sal(true); camTurno(); Fx.zona.visible = true; pit.va = null; pit.mira = null; pit.g.position.copy(pit.casa); pit.g.rotation.y = 0; pit.anim(cl, { t: salto, mezcla: .25, igual: true });
+    const b = Fx.bola, sale = r => { if (hecho) return; hecho = true; toque = null; Juego.prox = null; Pci.sal(r.res === 'contacto'); Fx.verAro(false); Fx.verMira(false); Fx.estela(false); fin({ tipo, mph, x, y, ...r }); };
     Juego.prox = { x, y, t: tId, zona: Math.abs(x) <= ZONA.w + .04 && y >= ZONA.a - .04 && y <= ZONA.b + .04 };
     const tira = (a, c, err) => { // el swing arranca para que el bate llegue junto con la bola
       const falta = c ? clamp(tP - reloj, .062, .5) : IMPACTO, ini = c ? reloj + Math.max(0, falta - IMPACTO) : reloj, dur = Math.min(falta, IMPACTO); sw = { a, c, err, ini, tC: ini + dur, vel: (Pel.clips.tc - SW0) / dur, ya: false };
-      Fx.verMira(true, a, F.radio(at, nv, op.remoto ? op.remoto()?.pod : UI.poder) * bor, c ? '#ffd21a' : '#ffffff'); Son.abanico();
+      if (Pci.on) Pci.clava(cualSw(UI.poder), !!c); else Fx.verMira(true, a, F.radio(at, nv, op.remoto ? op.remoto()?.pod : UI.poder) * bor, c ? '#ffd21a' : '#ffffff'); Son.abanico();
     };
-    toque = op.remoto ? null : ev => { if (sw || cerrado || reloj < tS + .1) return; const a = ev.punto || puntoPlato(ev), err = reloj - tId, c = F.contacto(a.x - x, a.y - y, err, at, nv, UI.poder, bor); if (c) c.yaw *= lado(); tira(a, c, err); op.alSwing?.({ a, c, err }); };
+    toque = op.remoto ? null : ev => { if (sw || cerrado || reloj < tS + .1 || !ev) return; if (ev.tipo !== undefined) UI.poder = ev.tipo; const a = ev.punto || (Pci.on ? Pci.punto() : puntoPlato(ev)), err = reloj - tId, w = cualSw(UI.poder), c = F.contacto(a.x - x, a.y - y, err, at, nv, w, bor); if (c) { c.yaw *= lado(); if (!w) c.vel += 1.2 * c.q; else if (w > 1) Pci.hueco(c, x, y, at, nv, op.dado ? 0 : VIVO[cat()]); } tira(a, c, err); Pci.lectura({ a, x, y, err, w, ok: !!c, R: F.radio(at, nv, w) * bor, W: F.ventana(at, nv, w) * bor }); op.alSwing?.({ a, c, err }); };
     paso = (t, dt) => {
-      const e = t - t0;
+      const e = t - t0; if (Pci.on) { const u = (t - tS) / T_, f = Math.max(0, 1 - u * u) * ojo; Pci.tick(dt, { X: x, Y: y, vx: x - br.x * f, vy: y - br.y * f, u }); }
       if (op.remoto && !sw && !cerrado) { // lo que hizo el rival: si aún no llega, la bola lo espera en cámara lenta
         const R = op.remoto(); if (!R) ritmo = t > tP - .05 ? 0 : t > tP - .17 ? .08 : 1; else { if (ritmo < .2) ritmo = 1; if (!R.a) cerrado = true; else if (t >= tId + R.e) tira(V(R.a[0], R.a[1], 0), R.c, R.e); }
       }
-      if (op.alPasar && !sw && !cerrado && t > tId + F.ventana(at, nv, UI.poder) * bor + .012) { cerrado = true; toque = null; op.alPasar(); }
+      if (op.alPasar && !sw && !cerrado && t > tId + F.ventana(at, nv, Pci.on ? 2 : UI.poder) * bor + .012) { cerrado = true; toque = null; op.alPasar(); }
       if (!sw && t > iC && !paso1) { paso1 = true; yo.anim(cg, { mezcla: dc ? .18 : .14 }); } if (dc && paso1 && !sw?.ya && yo.act === cg && yo.t >= al && tP - .13 - t > dc - al) yo.t = al + Math.sin((t - iC) * 6) * .012;
       if (sw && !sw.ya && t >= sw.ini) { sw.ya = true; const pt = sw.c ? obj : sw.a, d = lado() * pt.x + .98; yo.swing((d - .66) / .64, (pt.y - .42) / .86, SW0 + (t - sw.ini) * sw.vel, sw.vel, dc && yo.t < dc - .12 ? .10 : .07); }
       if (sw?.ya && yo.vel !== 1 && yo.t > Pel.clips.tc + .02) yo.vel = 1;
@@ -123,9 +124,9 @@ function lanzamiento(nv, facil, op = {}) {
         if (!esq && t > tP - (op.pega > 1 ? .09 : .25)) { esq = paso1 = true; yo.anim('esquiva', { mezcla: .08 }); ritmo = .42; } if (esq && ritmo < 1 && t > tP + .10) { ritmo = 1; if (op.pega < 2) Son.uy(); }
         if (op.pega > 1 && u > 1 && !sono) { sono = true; b.visible = false; Fx.estela(false); Fx.chispas(b.position, 8, ['#fff', '#d8c9a8'], 2.4, 2); Son.toca('flojo', .9, { vel: .62 }); try { navigator.vibrate?.(60); } catch {} }
       }
-      if (sw?.c && t >= sw.tC) { const q_ = sw.c.q; Son.batazo(q_); try { navigator.vibrate?.(q_ > .8 ? 40 : 18); } catch {} Fx.chispas(b.position, 10 + q_ * 26 | 0, ['#fff', '#ffd23f', '#ff8a3a'], 5, 4); Cam.golpe = .05 + q_ * .09; if (q_ > .9) ritmo = .22, setTimeout(() => { ritmo = 1; }, 150); return sale({ res: 'contacto', c: sw.c, err: sw.err, obj: b.position.clone().setZ(0) }); }
+      if (sw?.c && t >= sw.tC) { const q_ = sw.c.q; Son.batazo(q_); try { navigator.vibrate?.(q_ > .8 ? 40 : 18); } catch {} if (!op.remoto) Control.vibra(.25 + q_ * .75, .3 + q_ * .5, 90 + q_ * 190); Fx.chispas(b.position, 10 + q_ * 26 | 0, ['#fff', '#ffd23f', '#ff8a3a'], 5, 4); Cam.golpe = .05 + q_ * .09; if (q_ > .9) ritmo = .22, setTimeout(() => { ritmo = 1; }, 150); return sale({ res: 'contacto', c: sw.c, err: sw.err, obj: b.position.clone().setZ(0) }); }
       const s = Math.min(u, 1.12); b.position.set(lerp(P0.x, x - br.x, s) + br.x * s * s, lerp(P0.y, y - br.y, s) + br.y * s * s + 4 * s * (1 - s) * .30 * T_, lerp(P0.z, 0, s)); b.rotation.x -= dt * 26; b.scale.setScalar(lerp(1.75, 1.25, clamp(s))); Fx.estela(true, b.position, '#ffffff', .42, .026, .16);
-      if (t < tId + .05 && !sw && !op.remoto) { const f = Math.max(0, 1 - u * u) * ojo, r = .085 + clamp((tId - t) / (tId - tS)) * .5; Fx.verAro(true, x - br.x * f, y - br.y * f, r, .45 + .55 * clamp(u * 1.4), t > tId - .10 ? '#ffffff' : '#ffd21a'); } else Fx.verAro(false);
+      if (t < tId + .05 && !sw && !op.remoto && (Ajustes.aro !== false || !Pci.on)) { const f = Math.max(0, 1 - u * u) * ojo, r = .085 + clamp((tId - t) / (tId - tS)) * .5; Fx.verAro(true, x - br.x * f, y - br.y * f, r, .45 + .55 * clamp(u * 1.4), t > tId - .10 ? '#ffffff' : '#ffd21a'); } else Fx.verAro(false);
       if (u > 1.08 && !sono) { sono = true; Son.mascota(); op.alMascota?.(); b.visible = false; Fx.estela(false); if (!sw && !esq) idleBate(); }
       if (t > tP + .55) { const zona = Juego.prox?.zona; if (op.remoto) sale({ res: op.remoto().res, err: sw?.err }); else if (sw) sale({ res: 'abanico', err: sw.err, lejos: Math.abs(sw.err) <= F.ventana(at, nv, UI.poder) }); else sale({ res: zona ? 'cantado' : 'bola' }); if (!op.remoto) Monte.vuelve(.85); }
     };
@@ -205,7 +206,7 @@ function animarJugada(j, velC, derbi) {
     };
   });
 }
-function limpiaBolas() { Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Fx.bola.visible = false; Fx.zona.visible = false; }
+function limpiaBolas() { $('#lec').className = ''; Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Pci.sal(true); Fx.bola.visible = false; Fx.zona.visible = false; }
 function reponer(bases) { modo = 'juego'; ritmo = 1; Tele.limpia(); limpiaBolas(); quitar(amigos); posDefensa(true); ponBate(); yo.sale = null; hacerCorredores(bases); Fx.zona.visible = true; camTurno(true); paso = () => {}; }
 
 /* ---------- Presentación del estadio, estilo televisión ---------- */
@@ -218,13 +219,13 @@ function vuelo(h, seg = 7.5) {
     paso = () => { const u = (reloj - t0) / seg, e = u < 1 ? (1 - Math.pow(1 - u, 1.9)) : 1; cp.getPoint(e, a); cm.getPoint(e, b); if (u <= 0.02) Cam.corte(a, b, 30); Cam.va_(a, b, lerp(34, 24, e), 30); Est.foco(V(0, 0, -4), e > .75 ? 10 : 24); if (u > 1.06) acaba(); };
   });
 }
-function salirAlMenu() { sesion++; if (!Du.on) { AL = null; $('#lanza').hidden = true; $('#hud').className = ''; } Capa.limpia(); Juego.def = Juego.rob = null; $('#pod').hidden = false; $('#canto').className = ''; UI.pitch(''); UI.nota(''); UI.presenta(null); Son.timbre(false); Tele.limpia(); toque = null; paso = null; ritmo = 1; modo = 'menu'; Fx.limpia(); limpiarCampo(); esperas.length = 0; hacerYo(); camMenu(true); pizarraMenu(); Son.ambiente('menu'); }
+function salirAlMenu() { sesion++; Pci.sal(true); if (!Du.on) { AL = null; $('#lanza').hidden = true; $('#hud').className = ''; } Capa.limpia(); Juego.def = Juego.rob = null; $('#pod').hidden = false; $('#canto').className = ''; UI.pitch(''); UI.nota(''); UI.presenta(null); Son.timbre(false); Tele.limpia(); toque = null; paso = null; ritmo = 1; modo = 'menu'; Fx.limpia(); limpiarCampo(); esperas.length = 0; hacerYo(); camMenu(true); pizarraMenu(); Son.ambiente('menu'); }
 
 /* ---------- Un cuadro del juego ---------- */
 const _s = [];
 function cuadro(real) {
   const dt = Math.min(.05, real) * ritmo; reloj += dt; Mo.tiempo.value += dt; for (let i = esperas.length - 1; i >= 0; i--) if (reloj >= esperas[i].f) esperas.splice(i, 1)[0].r();
-  paso?.(reloj, dt); pit?.va?.(dt); if (yo?.act === 'esquiva' && yo.t > Pel.dur('esquiva') - .1) idleBate(); const L = [yo, ...campo, rec, amp, ...corr, ...amigos]; _s.length = 0; for (const m of L) if (m && m.g.visible) { m.tick(dt); const p = m.g.position, a = m.g.rotation.y, q = m.pose.p, x = q[0] * m.g.scale.x, z = q[2]; _s.push([p.x + Math.cos(a) * x + Math.sin(a) * z, p.y, p.z - Math.sin(a) * x + Math.cos(a) * z, m === yo ? .55 : .62, .8]); } // la sombra sigue al cuerpo aunque el movimiento lo lleve lejos de su punto
+  paso?.(reloj, dt); Pci.apaga(dt); pit?.va?.(dt); if (yo?.act === 'esquiva' && yo.t > Pel.dur('esquiva') - .1) idleBate(); const L = [yo, ...campo, rec, amp, ...corr, ...amigos]; _s.length = 0; for (const m of L) if (m && m.g.visible) { m.tick(dt); const p = m.g.position, a = m.g.rotation.y, q = m.pose.p, x = q[0] * m.g.scale.x, z = q[2]; _s.push([p.x + Math.cos(a) * x + Math.sin(a) * z, p.y, p.z - Math.sin(a) * x + Math.cos(a) * z, m === yo ? .55 : .62, .8]); } // la sombra sigue al cuerpo aunque el movimiento lo lleve lejos de su punto
   vuelaBate(dt);
   if (Fx.bola.visible) { const p = Fx.bola.position; _s.push([p.x, 0, p.z, Math.max(.10, Fx.bola.scale.x * .06), 1]); }
   Fx.sombras(_s); Fx.tick(dt); Est.tick(dt); Cam.tick(dt); Mo.pintar();
