@@ -127,6 +127,18 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
     const ya = () => { if (tb !== T) return; T.va = true; cine(true); UI.repe?.(true); rotula('LA BANCA'); todos(false); for (let i = 0; i < 4; i++) Fx.marca(i, false); Fx.estela(false); tomaBanca(0); };
     UI.cortina ? UI.cortina(ya) : ya();
   };
+  /* ---------- El perreo de cerca: el juego espera y la cámara se le para de frente ---------- */
+  TV.perreo = j => {
+    if (!TV.repes || tb || rep || !Pa.on) return false; const P = j.P, a = Math.abs(j.z) < 4.5 || j.z < 0 ? clamp(-j.x * .02, -.3, .3) : Math.PI - clamp(-j.x * .02, -.3, .3); /* de frente, sin meter la cámara en las gradas */
+    tb = { perreo: j, t: 0, a, dur: Perreo.D + .1, va: true, rot: P.g.rotation.y, rp: P.reposo, v: P.v, modo: P.modo, otros: [...Pa.J, ...(Pa.arb || [])].filter(q => q !== j).map(q => ({ q, v: q.P.v, m: q.P.modo, r: q.P.reposo, a: q.P.alza, mira: q.P.mira })) }; Pa.repe = true; P.toma = true; P.fina(true); P.accion('sien', { entra: .2, sale: .3 }); cine(true); UI.repe?.(true); rotula('PERREO'); for (let i = 0; i < 4; i++) Fx.marca(i, false); Fx.estela(false); Fx.bola.visible = false; tomaPerreo(0); return true;
+  };
+  const tomaPerreo = dt => {
+    const T = tb, j = T.perreo, P = j.P, a = T.a; T.t += dt; bancaTick(dt); if (T.t >= T.dur) return finToma();
+    P.g.position.set(j.x, 0, j.z); P.g.rotation.y = a; P.v = 0; P.modo = 'sin'; P.reposo = 'parado'; P.alza = 0; P.mira = null; P.brazos = null; P.tick(dt);
+    const V_ = vert(), u = smooth(T.t / T.dur), h = P.esc, d = lerp(2.85, 2.15, u) * (V_ ? 1.08 : 1), fx = Math.sin(a), fz = Math.cos(a), lado = lerp(-.45, .35, u);
+    ca.set(j.x + fx * d + fz * lado, 1.68 * h + lerp(-.14, .04, u), j.z + fz * d - fx * lado); dir.set(j.x, (V_ ? 1.58 : 1.68) * h, j.z); Cam.va = 0; Cam.vx = 0; Cam.corte(ca, dir, V_ ? 21 : 27); /* de pie, ese número es el ancho: el juego lo abre hacia arriba */ TV.lente(ca.distanceTo(dir), 1.6, .7); Arena.foco(cm.set(j.x, 0, j.z), 4);
+    P.ver(true); for (const { q } of T.otros) { q.P.v = 0; q.P.modo = 'sin'; q.P.reposo = 'parado'; q.P.alza = 0; q.P.mira = cm.set(j.x, 1.7, j.z); q.P.tick(dt); /* los demás se paran a mirarlo, no se quedan congelados corriendo */ } for (const o of T.otros) { if (o.ve === undefined) { const p = o.q.P.g.position; o.ve = Math.hypot(p.x - ca.x, p.z - ca.z) > Math.hypot(j.x - ca.x, j.z - ca.z) + .45; } o.q.P.ver(o.ve); } /* nadie tapa la cámara: se decide al empezar, para que ninguno aparezca de golpe */
+  };
   const tomaBanca = dt => {
     const T = tb; T.t += dt; bancaTick(dt); if (T.t >= T.dur) return finToma();
     const V_ = vert(), s = Math.sign(T.cx), x = Math.abs(T.cx), P1 = 1.0;
@@ -141,14 +153,14 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
   };
   const finToma = () => {
     const T = tb; if (!T || T.sale) return; T.sale = true;
-    const ya = () => { if (tb !== T) return; tb = null; cine(false); rotula('REPETICIÓN'); UI.repe?.(false); Pa.repe = false; todos(true); Mo.lente.z = 0; if (!Pa.on) return; if (cola) arrancaRepe(); if (!rep) TV.sigue(0, true); };
-    if (cola || !UI.cortina) ya(); else UI.cortina(ya);
+    const ya = () => { if (tb !== T) return; tb = null; if (T.perreo) { const P = T.perreo.P; P.toma = false; P.fina(false); P.suelta(.1); Jug.quitaGesto(P); P.g.rotation.y = T.rot; P.reposo = T.rp; P.v = T.v; P.modo = T.modo; Fx.bola.visible = true; for (const o of T.otros) { o.q.P.v = o.v; o.q.P.modo = o.m; o.q.P.reposo = o.r; o.q.P.alza = o.a; o.q.P.mira = o.mira; } } cine(false); rotula('REPETICIÓN'); UI.repe?.(false); Pa.repe = false; todos(true); Mo.lente.z = 0; if (!Pa.on) return; if (cola) arrancaRepe(); if (!rep) TV.sigue(0, true); };
+    if (cola || T.perreo || !UI.cortina) ya(); else UI.cortina(ya);
   };
 
   /* ---------- Repetición ---------- */
   const NB = 29 * 4 + 3, HZ = 60, MX = HZ * 6, cinta = []; let tG = 0;
   const graba = dt => { tG += dt; if (tG < 1 / HZ - .002) return; tG = 0; let c = cinta.length >= MX ? cinta.shift() : null; if (!c) c = { J: Pa.J.map(() => new Float32Array(NB + 9)), b: new Float32Array(10) }; c.t = Pa.reloj; Pa.J.forEach((j, i) => { const f = c.J[i], P = j.P; f.set(P.pose.q, 0); f.set(P.pose.p, 116); f[119] = j.x; f[120] = j.z; f[121] = j.ang; f[122] = P.alza; f[123] = P.inc; f[124] = P.incz; f[125] = P.puno[0]; f[126] = P.puno[1]; f[127] = j.vx; }); const b = c.b, q = Fx.bola.quaternion, p = Bola.p; b[0] = p.x; b[1] = p.y; b[2] = p.z; b[3] = q.x; b[4] = q.y; b[5] = q.z; b[6] = q.w; c.a = Arena.aros.map(a => a.gira || 0); c.id = Pa.J.map(j => j.id).join(); cinta.push(c); };
-  TV.borra = () => { cinta.length = 0; rep = cola = pend = null; ultT = -99; Arena.furiaT = 0; if (tb) { tb = null; rotula('REPETICIÓN'); UI.repe?.(false); todos(true); } Pa.repe = false; cine(false); };
+  TV.borra = () => { cinta.length = 0; rep = cola = pend = null; ultT = -99; Arena.furiaT = 0; if (tb) { if (tb.perreo) { tb.perreo.P.toma = false; tb.perreo.P.fina(false); Fx.bola.visible = true; } tb = null; rotula('REPETICIÓN'); UI.repe?.(false); todos(true); } Pa.repe = false; cine(false); };
   const ponCuadro = (A, B, k, dt) => { Pa.J.forEach((j, i) => { const a = A.J[i], b = B.J[i], P = j.P, Q = P.pose.q; for (let n = 0; n < 116; n += 4) { const s = a[n] * b[n] + a[n + 1] * b[n + 1] + a[n + 2] * b[n + 2] + a[n + 3] * b[n + 3], v = s < 0 ? -k : k, w = 1 - k; const x = a[n] * w + b[n] * v, y = a[n + 1] * w + b[n + 1] * v, z = a[n + 2] * w + b[n + 2] * v, r = a[n + 3] * w + b[n + 3] * v, l = 1 / Math.sqrt(x * x + y * y + z * z + r * r || 1); Q[n] = x * l; Q[n + 1] = y * l; Q[n + 2] = z * l; Q[n + 3] = r * l; } const m = n => lerp(a[n], b[n], k); for (let n = 0; n < 3; n++) P.pose.p[n] = m(116 + n); P.g.position.set(m(119), 0, m(120)); P.g.rotation.y = a[121] + difA(b[121], a[121]) * k; P.alza = m(122); P.inc = m(123); P.incz = m(124); P.puno[0] = m(125); P.puno[1] = m(126); P.fk(); P.aplica(dt); }); const a = A.b, b = B.b; Fx.bola.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); Fx.bola.quaternion.set(a[3], a[4], a[5], a[6]).slerp(qB.set(b[3], b[4], b[5], b[6]), k); }; const qB = new THREE.Quaternion();
   // guarda lo que hay que enseñar; se enseña cuando la jugada para
   TV.pideRepe = (tipo, j, d = {}) => { if (tipo === 'donqueo') { TV.fiesta(j); if (TV.repes && UI.modo === 'juego' && !Pa.c.demo && !Pa.c.mira && !Pa.c.auto && Pa.c.sede !== 'barrio' && j.eq === Pa.mio && (Pa.manda(j) || j.d.yo) && Pa.reloj - ultT > 8 && Pa.t > 2.5) pend = { k: j.eq, t0: Pa.reloj, casa: j.eq === 0, dur: j.eq === 0 ? 4.4 : 3.2 }; } if (!TV.repes || Pa.c.auto && !Pa.c.repes || Pa.reloj - ultR < (tipo === 'bandeja' ? 45 : tipo === 'tiro' ? 38 : 22) || cinta.length < 40) return; cola = { tipo, j, t: Pa.reloj, d }; };
@@ -166,7 +178,7 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
 
   /* ---------- Celebrar: lo que hace el que la mete y los suyos ---------- */
   const GES = { tres: ['tres', 'tres', 'hielo'], donqueo: ['musculo', 'fuerza', 'desafora', 'pecho'], tapon: ['fuerza', 'llama', 'desafora'], fuego: ['musculo', 'desafora', 'fuerza'], normal: ['pecho', 'fuerza', 'aplaude'] };
-  TV.festeja = (j, que) => { if (j.a || j.piso > 0) return; const p = j.d.fiesta, l = GES[que] || GES.normal, c = p && que !== 'normal' ? p : l[Math.floor(rnd(l.length))]; j.P.accion(c, { capa: 'arriba', entra: .2, sale: .3 }); for (const k of Pa.eq[j.eq].J) if (k !== j && !k.a && !k.P.ac && dist(k, j) < 6 && rnd() < .5) k.P.accion(rnd() < .5 ? 'aplaude' : 'fuerza', { capa: 'arriba', entra: .25, sale: .3 }); };
+  TV.festeja = (j, que) => { if (j.a || j.piso > 0 || window.Perreo?.ocupado(j)) return; const p = j.d.fiesta, l = GES[que] || GES.normal, c = p && que !== 'normal' ? p : l[Math.floor(rnd(l.length))]; j.P.accion(c, { capa: 'arriba', entra: .2, sale: .3 }); for (const k of Pa.eq[j.eq].J) if (k !== j && !k.a && !k.P.ac && dist(k, j) < 6 && rnd() < .5) k.P.accion(rnd() < .5 ? 'aplaude' : 'fuerza', { capa: 'arriba', entra: .25, sale: .3 }); };
 
   /* ---------- Pantallas de la arena ---------- */
   let ultP = ''; TV.pizarra = f => { if (!Pa.eq) return; const seg = Math.ceil(Pa.t), k = Pa.pts + '|' + seg + '|' + Pa.per + '|' + Pa.fe; if (k === ultP && !f) return; ultP = k; Arena.pizarra((x, w, h) => { x.fillStyle = '#07080c'; x.fillRect(0, 0, w, h); Pa.eq.forEach((E, i) => { const X = i ? w - 336 : 0, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, E.e.c1); g.addColorStop(.62, '#' + new THREE.Color(E.e.c1).multiplyScalar(.28).getHexString()); g.addColorStop(1, '#07080c'); x.fillStyle = g; x.fillRect(X, 0, 336, h); x.fillStyle = E.e.c2; x.fillRect(i ? X : 330, 0, 6, h); x.drawImage(Esc.lienzo(E.e), X + 84, 12, 168, 185); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = '236px "Anton",sans-serif'; x.fillText(String(Pa.pts[i]), X + 168, 448, 310); x.font = '46px "Saira Cond",sans-serif'; x.fillStyle = Pa.fe[i] > 4 ? '#ff5a3a' : '#c4cbd8'; x.fillText('FALTAS ' + Math.min(5, Pa.fe[i]), X + 168, 536); }); x.textAlign = 'center'; x.fillStyle = '#ffd23a'; x.font = '112px "DSEG7",monospace'; x.fillText(Pa.rel(Math.max(0, Pa.t)), w / 2, 250, 330); x.fillStyle = '#fff'; x.font = '74px "Saira Cond",sans-serif'; x.fillText(Pa.per > 4 ? 'T.E.' : Pa.per + 'º', w / 2, 400); }); };
@@ -174,7 +186,7 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
   /* ---------- Cada cuadro ---------- */
   TV.tick = (dt, v = 1) => {
     if (rep) { if (rep.va) repTick(dt); else TV.sigue(dt); return true; } // en repetición el partido espera
-    if (tb) { if (tb.va) tomaBanca(dt); else TV.sigue(dt); return true; }
+    if (tb) { if (tb.va) (tb.perreo ? tomaPerreo : tomaBanca)(dt); else TV.sigue(dt); return true; }
     if (Pa.on && !Pa.pausa) { if (pend && Pa.reloj - pend.t0 > .9) { arrancaToma(); if (tb) return true; } if (cola && !pend && Pa.reloj - cola.t > (cola.tipo === 'tobillos' ? 9 : .95)) { if (cola.tipo === 'tobillos' && !cola.d.metio) cola = null; else arrancaRepe(); } graba(dt * v); bancaTick(dt); TV.marcas(); TV.pizarra(); } return false; };
   TV.metioRoto = j => { if (cola?.tipo === 'tobillos' && cola.j === j) { cola.d.metio = true; } };
 }
