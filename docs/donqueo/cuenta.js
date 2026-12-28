@@ -35,7 +35,7 @@ const Paquete = {};
 
 /* ---------- La segunda copia, por si el navegador pierde la primera ---------- */
 const Copia = {
-  K: ['carreras', 'torneo', 'ajustes', 'cuenta'], db: null, cd: 0, otra: null,
+  K: ['carreras', 'torneo', 'ajustes', 'cuenta', 'online'], db: null, cd: 0, otra: null,
   abre() { return this.db ||= new Promise(r => { const t = setTimeout(() => r(null), 1500), fin = v => { clearTimeout(t); r(v); }; try { const q = indexedDB.open('donqueo', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => fin(q.result); q.onerror = q.onblocked = () => fin(null); } catch { fin(null); } }); },
   async pon(k, s) { if (!window.SITIO || !this.K.includes(k)) return; try { (await this.abre())?.transaction('k', 'readwrite').objectStore('k')[s ? 'put' : 'delete'](...(s ? [s, k] : [k])); } catch {} if (Dentro && k === 'carreras') this.carrera(s); },
   async lee(k) { const d = await this.abre(); return d ? new Promise(r => { setTimeout(() => r(null), 1500); try { const q = d.transaction('k').objectStore('k').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); } catch { r(null); } }) : null; },
