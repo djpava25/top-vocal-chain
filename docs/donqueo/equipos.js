@@ -1,4 +1,4 @@
-// Clubes del Superior del Distrito y equipos de la LNB, con sus uniformes, y plantillas de jugadores inventados.
+// Clubes del Superior, la LNB, universidades, desarrollo y la Gran Liga, con sus uniformes y plantillas de jugadores inventados.
 const FUENTES = { G: 'Graduate', A: 'Anton', S: 'Squada One', L: 'Alfa Slab One', T: 'Teko', B: 'Bowlby One SC', E: 'Staatliches', U: 'Bungee', C: 'Saira Cond' };
 const ATR = [['tri', 'Tiro de tres'], ['med', 'Media distancia'], ['ban', 'Bandeja'], ['don', 'Donqueo'], ['dri', 'Dribleo'], ['pas', 'Pase'], ['reb', 'Rebote'], ['rob', 'Robo'], ['tap', 'Tapón'], ['vel', 'Velocidad'], ['bri', 'Brinco'], ['res', 'Resistencia']];
 const PUESTOS = [null, { n: 'Armador', c: 'El 1', h: 1.84 }, { n: 'Escolta', c: 'El 2', h: 1.91 }, { n: 'Alero', c: 'El 3', h: 1.98 }, { n: 'Ala-pívot', c: 'El 4', h: 2.03 }, { n: 'Centro', c: 'El 5', h: 2.08 }];
@@ -39,14 +39,51 @@ Object.assign(EQ, {
   alces: { n: 'Alces', club: 'Toronto Alces', ab: 'TOR', liga: 'may', c1: '#1f4a34', c2: '#e6d9b8', f: 'B', pecho: 'TORONTO', px: 66, fza: 85, barrio: 'Toronto', k0: { camisa: '#f5f2e8', letra: '#1f4a34', borde: null, ribete: '#1f4a34', lado: '#1f4a34', dibujo: [6, .044, .005, 0] }, k1: { camisa: '#1d4632', letra: '#efe3c4', borde: null, ribete: '#e6d9b8', lado: '#102b1d', dibujo: [6, .044, .005, 0] } },
   nieblas: { n: 'Nieblas', club: 'San Francisco Nieblas', ab: 'SFN', liga: 'may', c1: '#6a55a0', c2: '#cfd3dc', f: 'S', pecho: 'NIEBLAS', fza: 88, barrio: 'San Francisco', k0: { camisa: '#f4f4f8', letra: '#5b478f', borde: null, ribete: '#6a55a0', lado: '#6a55a0', dibujo: [5, 0, 0, 0] }, k1: { camisa: '#5f4b95', letra: '#eef0f6', borde: null, ribete: '#cfd3dc', lado: '#3a2c63', dibujo: [5, 0, 0, 0] } },
 });
+// --- Universidades, liga de desarrollo y el resto de la Gran Liga (todo inventado) ---
+// [id, nombre, club, sigla, ciudad, color, segundo color, letra de la camiseta oscura, fuente, pecho, nivel, dibujo, ancho]
+const DIB = { 1: [1, .044, .005, 0], 2: [2, .040, .004, 0], 5: [5, 0, 0, 0], 6: [6, .045, .005, 0], 7: [7, .032, .005, 0] };
+const hazEq = (liga, [id, n, club, ab, ciudad, c1, c2, tx, f, pecho, fza, d, px]) => { EQ[id] = { n, club, ab, liga, c1, c2, f, pecho, fza, barrio: ciudad, ...(px ? { px } : {}), k0: { camisa: '#f6f5f1', letra: c1, borde: null, ribete: c1, lado: c1, dibujo: DIB[d] }, k1: { camisa: c1, letra: tx, borde: null, ribete: tx, lado: c2, dibujo: DIB[d] } }; };
+[['lakemont', 'Lakemont', 'Búhos de Lakemont', 'LAK', 'Lakemont', '#14285a', '#e3b23c', '#f4cf6a', 'B', 'LAKEMONT', 70, 1, 64],
+  ['ridgeview', 'Ridgeview', 'Halcones de Ridgeview', 'RID', 'Ridgeview', '#8c1d2f', '#2b2b30', '#ffffff', 'A', 'RIDGEVIEW', 73, 2, 62],
+  ['oakhollow', 'Oakhollow', 'Osos de Oakhollow', 'OAK', 'Oakhollow', '#1f4d36', '#c9a86a', '#f1e3c0', 'G', 'OAKHOLLOW', 66, 6, 62],
+  ['redpine', 'Redpine', 'Lobos de Redpine', 'RED', 'Redpine', '#b4232b', '#161616', '#ffffff', 'T', 'REDPINE', 69, 7],
+  ['bluecrest', 'Bluecrest', 'Delfines de Bluecrest', 'BLU', 'Bluecrest', '#0f7c8c', '#0a3a52', '#ffffff', 'S', 'BLUECREST', 64, 2, 62],
+  ['northgate', 'Northgate', 'Toros de Northgate', 'NOR', 'Northgate', '#4a2a7a', '#f0b41c', '#ffd766', 'L', 'NORTHGATE', 74, 1, 60],
+  ['sunridge', 'Sunridge', 'Pumas de Sunridge', 'SUN', 'Sunridge', '#d9641e', '#1d2b4f', '#ffffff', 'E', 'SUNRIDGE', 63, 5, 66],
+  ['ironvale', 'Ironvale', 'Martillos de Ironvale', 'IRO', 'Ironvale', '#4b535c', '#c8323a', '#ffffff', 'U', 'IRONVALE', 69, 6, 62],
+  ['maplecross', 'Maplecross', 'Castores de Maplecross', 'MAP', 'Maplecross', '#6e2233', '#d9c9a3', '#f3e7c6', 'C', 'MAPLECROSS', 62, 1, 60],
+  ['pinehaven', 'Pinehaven', 'Águilas de Pinehaven', 'PIN', 'Pinehaven', '#14603a', '#f2c318', '#ffe05a', 'A', 'PINEHAVEN', 67, 7, 62],
+  ['copperfield', 'Copperfield', 'Jaguares de Copperfield', 'COP', 'Copperfield', '#a55a2a', '#17171a', '#ffe9d2', 'G', 'COPPERFIELD', 65, 2, 54],
+  ['stonepeak', 'Stonepeak', 'Carneros de Stonepeak', 'STO', 'Stonepeak', '#1c5aa6', '#c3ccd8', '#ffffff', 'B', 'STONEPEAK', 71, 5, 60],
+].forEach(e => hazEq('uni', e));
+[['muelles', 'Muelles', 'Yonkers Muelles', 'YON', 'Yonkers', '#2f4a63', '#e0322e', '#ffffff', 'A', 'MUELLES', 77, 1],
+  ['arrecifes', 'Arrecifes', 'Tampa Arrecifes', 'TAM', 'Tampa', '#0e8577', '#ff8a5c', '#ffffff', 'U', 'ARRECIFES', 79, 6, 60],
+  ['linternas', 'Linternas', 'Worcester Linternas', 'WOR', 'Worcester', '#5e2430', '#f2b63c', '#ffd874', 'G', 'LINTERNAS', 76, 2, 60],
+  ['hornos', 'Hornos', 'Gary Hornos', 'GAR', 'Gary', '#22252b', '#f0662a', '#ff9a63', 'T', 'HORNOS', 78, 7],
+  ['aguiluchos', 'Aguiluchos', 'Fresno Aguiluchos', 'FRE', 'Fresno', '#20345c', '#7fb2e8', '#ffffff', 'L', 'AGUILUCHOS', 78, 1, 56],
+  ['rieles', 'Rieles', 'Waco Rieles', 'WAC', 'Waco', '#7c3a14', '#e8d3a0', '#fbe9bd', 'E', 'RIELES', 75, 5],
+  ['coyotes', 'Coyotes', 'Tucson Coyotes', 'TUC', 'Tucson', '#8a5a2b', '#1f6f6a', '#fff1d8', 'S', 'COYOTES', 76, 6],
+  ['brisas', 'Brisas', 'Tacoma Brisas', 'TAC', 'Tacoma', '#2b7a9b', '#163446', '#ffffff', 'C', 'BRISAS', 80, 2],
+].forEach(e => hazEq('des', e));
+[['campanas', 'Campanas', 'Filadelfia Campanas', 'FIL', 'Filadelfia', '#1d3f8f', '#d8323c', '#ffffff', 'G', 'FILADELFIA', 87, 1, 54],
+  ['engranajes', 'Engranajes', 'Detroit Engranajes', 'DET', 'Detroit', '#1c1f26', '#3f7fd6', '#ffffff', 'T', 'DETROIT', 84, 7],
+  ['cometas', 'Cometas', 'Orlando Cometas', 'ORL', 'Orlando', '#152a6b', '#8fd0ff', '#ffffff', 'U', 'ORLANDO', 86, 2],
+  ['cumbres', 'Cumbres', 'Denver Cumbres', 'DEN', 'Denver', '#0f2a44', '#f2c14e', '#ffd978', 'A', 'DENVER', 89, 5],
+  ['relampagos', 'Relámpagos', 'Dallas Relámpagos', 'DAL', 'Dallas', '#123a9c', '#e9e24a', '#fff36a', 'B', 'DALLAS', 88, 6],
+  ['escorpiones', 'Escorpiones', 'Phoenix Escorpiones', 'PHX', 'Phoenix', '#3a1d5c', '#f07420', '#ffa45c', 'E', 'PHOENIX', 86, 1],
+  ['orcas', 'Orcas', 'Seattle Orcas', 'SEA', 'Seattle', '#0d3b42', '#e8f1f2', '#ffffff', 'L', 'SEATTLE', 85, 7],
+  ['pinos', 'Pinos', 'Portland Pinos', 'POR', 'Portland', '#1d4b2f', '#c8322e', '#ffffff', 'S', 'PORTLAND', 84, 2, 62],
+].forEach(e => hazEq('may', e));
 for (const k in EQ) EQ[k].id = k;
-const LIGAS = { tbs: { n: 'El Superior', largo: 'Torneo Superior del Distrito', eq: Object.keys(EQ).filter(k => EQ[k].liga === 'tbs'), grupos: { A: ['mauricio', 'sanlazaro', 'bameso', 'millon'], B: ['sancarlos', 'barias', 'prados', 'huellas'] } }, lnb: { n: 'La LNB', largo: 'Liga Nacional de Baloncesto', eq: Object.keys(EQ).filter(k => EQ[k].liga === 'lnb') }, may: { n: 'La de afuera', largo: 'La liga de afuera', eq: Object.keys(EQ).filter(k => EQ[k].liga === 'may') } };
+const deLiga = l => Object.keys(EQ).filter(k => EQ[k].liga === l);
+const LIGAS = { tbs: { n: 'El Superior', largo: 'Torneo Superior del Distrito', eq: deLiga('tbs'), grupos: { A: ['mauricio', 'sanlazaro', 'bameso', 'millon'], B: ['sancarlos', 'barias', 'prados', 'huellas'] } }, lnb: { n: 'La LNB', largo: 'Liga Nacional de Baloncesto', eq: deLiga('lnb') }, uni: { n: 'La universidad', largo: 'Liga Universitaria', eq: deLiga('uni') }, des: { n: 'Desarrollo', largo: 'Liga de Desarrollo', eq: deLiga('des') }, may: { n: 'La Gran Liga', largo: 'La Gran Liga', eq: deLiga('may'), grupos: { A: ['puentes', 'faros', 'alces', 'vientos', 'marea', 'campanas', 'engranajes', 'cometas'], B: ['condores', 'nieblas', 'centauros', 'cumbres', 'relampagos', 'escorpiones', 'orcas', 'pinos'] } } };
 
 /* ---------- Jugadores inventados, siempre los mismos para cada equipo ---------- */
 const semilla = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
 const NOM = 'Wilmer Yohan Elvin Randy Starlin Jeison Kelvin Amaury Franklin Rafelito Nelson Deivi Yunior Erick Héctor Ismael Wander Raymundo Edward Bladimir Ronny Cristian Anyelo Jonás Ulises Geraldo Máximo Leury Danilo Joaquín Freddy Wilson Osvaldo Eliezer Robinson Dariel Emmanuel Luis Ángel Kendry Alexis'.split(' ');
 const APE = 'Peralta Encarnación Mateo Guzmán Paulino Cuevas Batista Polanco Frías Almonte Tejeda Marte Contreras Pimentel Lantigua Severino Familia Ozuna Mercedes Taveras Zapata Acosta Beltré Cabral Disla Espinal Fermín Germosén Heredia Infante Leclerc Montero Ogando Parra Quezada Rondón Toribio Ureña Zorrilla Belliard Carvajal Durán Jerez Lora Minaya Olivo Recio Tapia Vólquez Alcántara'.split(' ');
 const NOX = 'Terrell Marcus Darnell Jalen Tyrone Malik Andre Corey Isaiah Trevon'.split(' '), APX = 'Whitfield Coleman Hollis Barksdale Merritt Langston Pruitt Ellerbe Stroud Gaines Tolbert Rucker'.split(' ');
+const NOF = 'Jaylen Darius Keshawn Trey Devonte Cameron Brandon Xavier Elijah Jordan Micah Donovan Terrence Antoine Damian Kendall Javon Quincy Reggie Marquis Bryce Colton Hunter Wyatt Grayson Nolan Tobias Silas Lamar Dorian Kobe Zaire Amari Deshawn Rashad Cedric Emmett Luka Mateo Nikola'.split(' '), APF = 'Whitfield Coleman Hollis Barksdale Merritt Langston Pruitt Ellerbe Stroud Gaines Tolbert Rucker Ashby Crowder Delacroix Fairbanks Granger Hale Ingram Kimbrough Lockett Mayfield Norwood Oakes Prescott Quarles Ransom Sutter Thornton Vance Weatherby Yancey Bishop Carver Dunlap Easley Foxworth Gentry Holloway Ivey Jernigan Kirkland Lyles Mabry Nash Overton Pettiford Renfro Sizemore Truitt Underwood Vaughn Whitlock Abernathy Boykin Colquitt Dorsett Embry Fenwick Gadsden'.split(' ');
 const PEI = [['nada', 'rizo', 'twists', 'trenzas', 'alto', 'nada', 'dreads', 'rizo'], ['nada', 'rizo', 'trenzas', 'twists', 'mono', 'afro', 'nada', 'mota']], TENIS = ['#f4f4f4', '#17181b', '#ff4d8d', '#3be08c', '#ff7a1c', '#2b6bff', '#f4d21c', '#c9242e', '#8a4bff', '#f4f4f4'];
 const perfil = (r, pos, fza) => { const t = r(), b = {}; const M = { 1: { tri: 4, med: 2, ban: 2, don: -26, dri: 13, pas: 13, reb: -22, rob: 6, tap: -32, vel: 9, bri: -6 }, 2: { tri: 9, med: 6, ban: 3, don: -10, dri: 7, pas: 2, reb: -16, rob: 4, tap: -24, vel: 6, bri: 1 }, 3: { tri: 3, med: 4, ban: 5, don: 3, dri: 2, pas: -2, reb: -2, rob: 2, tap: -8, vel: 2, bri: 4 }, 4: { tri: -10, med: 0, ban: 6, don: 9, dri: -10, pas: -8, reb: 9, rob: -6, tap: 6, vel: -5, bri: 5 }, 5: { tri: -34, med: -9, ban: 8, don: 12, dri: -24, pas: -13, reb: 15, rob: -13, tap: 15, vel: -11, bri: 4 } }[pos]; for (const [k] of ATR) b[k] = Math.round(clamp(fza + (M[k] || 0) + (r() - .5) * 15 + (t < .28 && 'tri med'.includes(k) ? 6 : 0) + (t > .72 && 'don bri vel'.includes(k) ? 7 : 0), 28, 98)); return b; };
 // las figuras de un equipo: el mejor, y el segundo si anda pegado
@@ -54,8 +91,8 @@ const figuras = pl => { const L = pl.map(d => [nota(d.at, d.pos), d]).sort((a, b
 const hazPlantilla = id => {
   const e = EQ[id] || Pa_barrio[id], r = semilla('v2' + id), L = [], usa = new Set(), nums = new Set(); const esc = a => a[Math.floor(r() * a.length)];
   const orden = [1, 2, 3, 4, 5, 1, 2, 3, 4, 5]; orden.forEach((pos, i) => {
-    const imp = (id in EQ) && (i === 1 || i === 4 || (e.liga === 'lnb' && i === 3)) && r() < .85, ape = (() => { let a; do a = esc(imp ? APX : APE); while (usa.has(a)); usa.add(a); return a; })(), nom = esc(imp ? NOX : NOM); let num; do num = r() < .8 ? Math.floor(r() * 35) : esc([44, 50, 55, 77, 99, 0, 45, 88]); while (nums.has(num)); nums.add(num);
-    const f = e.fza + (i < 5 ? 2 : -7) + (i === 0 || i === 1 ? 2 : 0) + (imp ? 3 : 0) + (r() - .5) * 5, h = PUESTOS[pos].h + (r() - .5) * .07, osc = r(); const piel = imp ? (r() < .6 ? 4 : 3) : osc < .16 ? 1 : osc < .46 ? 2 : osc < .78 ? 3 : 4, cara = [[9, 11, 14, 1, 6], [6, 1, 10, 9, 0], [0, 3, 6, 1, 4, 10], [2, 0, 3, 8, 4, 7], [5, 7, 2, 8]][piel][Math.floor(r() * [5, 5, 6, 6, 4][piel])]; let pe = esc(PEI[i % 2]); if ([5, 8, 10].includes(cara) && pe === 'nada') pe = esc(['rizo', 'trenzas', 'twists']); const b = r(), za = esc(TENIS), sl = r(), mg = r();
+    const fuera = e.liga === 'uni' || e.liga === 'des' || e.liga === 'may', imp = (id in EQ) && (fuera ? r() < .8 : (i === 1 || i === 4 || (e.liga === 'lnb' && i === 3)) && r() < .85), ape = (() => { let a; do a = esc(imp ? fuera ? APF : APX : APE); while (usa.has(a)); usa.add(a); return a; })(), nom = esc(imp ? fuera ? NOF : NOX : NOM); let num; do num = r() < .8 ? Math.floor(r() * 35) : esc([44, 50, 55, 77, 99, 0, 45, 88]); while (nums.has(num)); nums.add(num);
+    const f = e.fza + (i < 5 ? 2 : -7) + (i === 0 || i === 1 ? 2 : 0) + (imp && !fuera ? 3 : 0) + (r() - .5) * 5, h = PUESTOS[pos].h + (r() - .5) * .07, osc = r(); const piel = imp && !fuera ? (r() < .6 ? 4 : 3) : osc < .16 ? 1 : osc < .46 ? 2 : osc < .78 ? 3 : 4, cara = [[9, 11, 14, 1, 6], [6, 1, 10, 9, 0], [0, 3, 6, 1, 4, 10], [2, 0, 3, 8, 4, 7], [5, 7, 2, 8]][piel][Math.floor(r() * [5, 5, 6, 6, 4][piel])]; let pe = esc(PEI[i % 2]); if ([5, 8, 10].includes(cara) && pe === 'nada') pe = esc(['rizo', 'trenzas', 'twists']); const b = r(), za = esc(TENIS), sl = r(), mg = r();
     L.push({ id: id + i, eq: id, nom, ape, num, pos, h: +h.toFixed(2), at: perfil(r, pos, f), imp, asp: { cara, piel, peinado: pe, barba: Math.floor(r() * 4), cinta: r() < .22 ? 1 : 0, zapato: za, zapato2: esc(['#8a8d94', '#17181b', '#ffffff']), suela: esc(TENIS), mangas: mg < .14 ? [1, 0, 0] : mg < .24 ? [0, 1, 0] : mg < .32 ? [1, 1, 0] : null, mallas: sl < .14 ? [1, 0, 0] : sl < .26 ? [0, 1, 0] : sl < .40 ? [1, 1, 0] : sl < .5 ? [0, 0, 1] : null, tela: r() < .5 ? '#101114' : '#f2f2f2', tatuaje: r() < .55 ? [1 + Math.floor(r() * 3), Math.floor(r() * 4), r(), .55 + r() * .3] : null, munequeras: r() < .25 ? [r() < .5 ? 1 : 0, 1, 0] : null, interior: r() < .10 ? 1 : 0, fuerte: .002 + (pos > 3 ? .010 : .004) + r() * .006, mediaAlto: r() < .5 ? .27 : .22 } });
   }); figuras(L).forEach(d => { d.fig = 1; }); return L;
 };
