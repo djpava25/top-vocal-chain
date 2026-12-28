@@ -21,6 +21,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;touch-act
 .logo h1{font-size:clamp(76px,calc(var(--uw)*25),128px);letter-spacing:-.02em;text-transform:uppercase;line-height:.8}.cinta{display:grid;grid-template-columns:repeat(6,1fr);height:11px;margin-top:15px;transform:skewX(-14deg);max-width:min(calc(var(--uw)*88),470px)}
 #carga{position:absolute;inset:0;display:grid;place-content:center;padding:30px;background:var(--tinta);z-index:5}#carga p{font-size:20px;margin-top:16px;color:var(--sub);max-width:22em}
 .avance{height:4px;background:var(--linea);margin-top:14px;overflow:hidden}.avance i{display:block;height:100%;background:var(--oro);transform:scaleX(0);transform-origin:left;transition:transform .15s}
+.premios{gap:7px}.premios li{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;background:#ffffff0f;padding:7px 10px 7px 8px;border-left:4px solid #ffffff26;line-height:1.15}.premios li.mio{background:#ffc93322;border-color:var(--oro)}.premios li:not(.mio) .trofeo{filter:grayscale(1);opacity:.55}.premios span{display:block;font-size:16px;color:var(--sub)}.premios b{display:block;font-size:20px;font-weight:800}.premios .tu{color:var(--oro);font-weight:900;font-style:italic}.premios small{display:block;font-size:16px;color:var(--sub)}.premios.chica b{font-size:18px}.trofeo{width:44px;height:44px;display:block}
+.vitrina{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.vitrina div{display:grid;justify-items:center;align-content:start;text-align:center;background:linear-gradient(#ffffff17,#ffffff08);border-bottom:4px solid var(--oro);padding:8px 4px 7px;line-height:1.1}.vitrina b{font-size:24px;font-weight:900;font-style:italic;color:var(--oro)}.vitrina span{font-size:15px;font-weight:700}.vitrina small{font-size:13px;color:var(--sub)}.fases.tres{grid-template-columns:repeat(3,1fr)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}#canto.ve,#pitch.ve{animation:ver 1.4s steps(1)!important}}
 @keyframes ver{0%{opacity:1}100%{opacity:0}}
 </style></head><body><div id="juego"><canvas id="mundo" aria-label="Estadio de béisbol en 3D"></canvas>
@@ -157,20 +159,22 @@ dl{margin:0;display:grid}dl div{display:flex;justify-content:space-between;gap:1
 <script src="estadio.js?v=6f29a4d8"></script>
 <script src="escena.js?v=ced9a117"></script>
 <script src="sonido.js?v=069e1d7f"></script>
-<script src="reglas.js?v=689ddc0c"></script>
-<script src="ligas.js?v=ed03f30e"></script>
-<script src="partido.js?v=cd42e733"></script>
+<script src="reglas.js?v=bba51720"></script>
+<script src="ligas.js?v=ddaa8d8e"></script>
+<script src="partido.js?v=ac83e8dc"></script>
 <script src="pci.js?v=f31af521"></script>
-<script src="defensa.js?v=eb071680"></script>
-<script src="cabina.js?v=87121b84"></script>
+<script src="defensa.js?v=dec2452a"></script>
+<script src="cabina.js?v=2706d3b5"></script>
 <script src="contrato.js?v=573a3d2e"></script>
 <script src="tele.js?v=41bf8331"></script>
 <script src="fiesta.js?v=439376a6"></script>
 <script src="duelo.js?v=e5cd642a"></script>
 <script src="lanzar.js?v=a80cb2e8"></script>
-<script src="lomita.js?v=051dde64"></script>
+<script src="lomita.js?v=7429846d"></script>
+<script src="premios.js?v=7db36567"></script>
+<script src="clasico.js?v=0caec92f"></script>
 <script src="control.js?v=2f1be867"></script>
 <script src="cuenta.js?v=cc48c12a"></script>
 <script src="instala.js?v=21248cc8"></script>
-<script src="juego.js?v=0cfc2563"></script>
+<script src="juego.js?v=599f649e"></script>
 </body></html>

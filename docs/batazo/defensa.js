@@ -100,7 +100,7 @@ function defensor(y, e, local) { // tu pelotero con guante y gorra; de pitcher n
   if (igual) { const q = m.quitar; m.quitar = () => { o.texto = null; q(); }; } m.casco(false); m.yo = true; if (o.zurdo) { m.g.scale.x = -1; m.zurdo = true; } return m;
 }
 function bateadorNpc(e, local, k = 0) { // el que batea cuando tú no
-  const m = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'corr', cara: [2, 5, 7, 9, 0, 3][k % 6], barba: k % 4, num: String([9, 28, 14, 6, 41, 33][k % 6]), apellido: apell()[(k * 7 + 3) % 20], chico: 1, bate: 1, madera: BATES[k % 5], bt: [0, 1, 10, 2, 5, 0, 7, 6, 3, 0, 8, 4][k % 12] }));
+  const m = Pel.crear(conTexto({ ...uniforme(e, local), tipo: 'corr', cara: [2, 5, 7, 9, 0, 3][k % 6], barba: k % 4, num: String([9, 28, 14, 6, 41, 33][k % 6]), apellido: apell(e)[(k * 7 + 3) % 20], chico: 1, bate: 1, madera: BATES[k % 5], bt: [0, 1, 10, 2, 5, 0, 7, 6, 3, 0, 8, 4][k % 12] }));
   m.base = 0; m.g.position.set(-.98, 0, .62); m.g.rotation.y = Math.PI / 2; m.puno = [1, 1]; m.anim(Pel.guardia(m), { ciclo: true, mezcla: 0 }); Mo.S.add(m.g); return m;
 }
 // Deslizarse: el cuerpo recorre lo que falta y los pies llegan a la base .62 s después

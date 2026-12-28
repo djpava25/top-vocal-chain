@@ -1,13 +1,13 @@
 // La cabina: qué dicen el narrador y el comentarista en cada momento del juego.
 const Cab = {};
 {
-  const az = p => Math.random() < p, ID = { ve: 'ven', pr: 'pr', mx: 'mex' }, eqv = e => ID[e.id] || e.id, apo = e => EQ.includes(e) || PAIS.includes(e) ? eqv(e) : e.ap.toLowerCase().normalize('NFD').replace(/[^a-z]/g, ''); // en las otras ligas se dice solo el apodo
+  const az = p => Math.random() < p, ID = { ve: 'ven', pr: 'pr', mx: 'mex' }, eqv = e => ID[e.id] || e.id, apo = e => EQ.includes(e) || PAIS.includes(e) || e.pais ? eqv(e) : e.ap.toLowerCase().normalize('NFD').replace(/[^a-z]/g, ''); // en las otras ligas se dice solo el apodo
   Cab.apodo = apo;
   let toco7 = null; const alante = c => c === 'alante' && az(.75) ? 'alante_' + apo(AL ? AL.e : colorMio()) : c; // quién se fue arriba, con nombre
 
   /* ---------- Antes del turno ---------- */
   Cab.abre = (m, v, c) => { // presentación: saludo, estadio, quiénes juegan y qué piensa el comentarista
-    const f = m.fase; Son.habla([...(cat() === 5 ? [m.tarde ? 'tarde' : 'noche', 'en_' + m.est] : ['abre_' + CT().k]), 'vis_' + eqv(v), 'loc_' + eqv(c), ...(f === 'final' ? cat() < 5 ? ['finalito'] : cat() > 5 ? ['finalgl', 'c_final'] : ['final', 'c_final'] : f === 'caribe' ? ['caribe'] : [cat() > 5 ? 'c_gl' : cat() > 0 && cat() < 5 && az(.65) ? 'c_menor' : 'c_previa'])], { dura: 7 }); toco7 = null;
+    const f = m.fase; if (f === 'cm') return Son.habla([m.tarde ? 'tarde' : 'noche', 'vis_' + eqv(v), 'loc_' + eqv(c), G.cm?.fase === 'f' ? 'c_final' : 'c_previa'], { dura: 7 }); Son.habla([...(cat() === 5 ? [m.tarde ? 'tarde' : 'noche', 'en_' + m.est] : ['abre_' + CT().k]), 'vis_' + eqv(v), 'loc_' + eqv(c), ...(f === 'final' ? cat() < 5 ? ['finalito'] : cat() > 5 ? ['finalgl', 'c_final'] : ['final', 'c_final'] : f === 'caribe' ? ['caribe'] : [cat() > 5 ? 'c_gl' : cat() > 0 && cat() < 5 && az(.65) ? 'c_menor' : 'c_previa'])], { dura: 7 }); toco7 = null;
   };
   Cab.turno = m => { // mientras se ve la pizarra y tu pelotero se acomoda
     const IN = m.inn || 9, l = m.linea, d = m.yo - m.el, b = [1, 2, 3].filter(i => m.bases[i]).join(''), v = l.vb + l.bb, F = [], pa = cat() > 0 && (!v || az(.4)); if (pa) Son.parlante(+G.yo.num || 0);

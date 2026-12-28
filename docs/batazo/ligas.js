@@ -40,8 +40,8 @@ const VIVO = [0, 1.7, 1.5, 1.2, .9, 0, 0]; // en las menores la bola sale más v
 const cat = () => G?.cat ?? 5, CT = () => CATS[cat()], liga = (c = cat()) => LIGAS[c], miEq = () => liga()[G ? G.eq : 0] || PAIS[0];
 const eqLid = () => !G ? 0 : cat() === 5 ? G.eq : G.alt?.[5]?.eq ?? 0; // tu equipo de la pelota dominicana, para el juego en línea
 const nivel = () => { const c = cat(); return c < 5 ? 6 + c : c > 5 ? [11, 12, 13, 5, 14][G.ngl || 0] : G?.nv || 0; };
-const apell = () => { const c = typeof Du !== 'undefined' && Du.on ? 5 : cat(); return c > 1 && c !== 5 ? APUS : APELL; };
-const parque = e => e.par ? { n: e.par, c: e.ciu } : PARQUES[e.est], sitioDe = m => m.fase === 'caribe' ? PARQUES[m.est] : parque(m.casa ? miEq() : equipo(m.riv));
+const apell = e => { if (e?.nombres) return e.nombres; const c = typeof Du !== 'undefined' && Du.on || G?.partido?.fase === 'cm' ? 5 : cat(); return c > 1 && c !== 5 ? APUS : APELL; };
+const parque = e => e.par ? { n: e.par, c: e.ciu } : PARQUES[e.est], sitioDe = m => m.fase === 'cm' ? { n: PARQUE_CLASICO.par, c: PARQUE_CLASICO.ciu } : m.fase === 'caribe' ? PARQUES[m.est] : parque(m.casa ? miEq() : equipo(m.riv));
 
 /* ---------- Momentos: lo que pasa entre un juego y otro ----------
    c: en qué ligas; b: solo si bateas; p: solo si eres pitcher; d: solo si juegas la defensa; q: quién habla; f: qué dice; o: dos respuestas con [texto, lo que cambia, lo que pasó]. med mueve la barra, pts son puntos, din es dinero */
