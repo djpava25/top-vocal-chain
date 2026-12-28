@@ -77,6 +77,8 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
     const u = mFin.uniforms, L = u.lente.value; if (L.z > 0 && rt.depthTexture) { const [A, B] = lj, q = mLej.uniforms; q.t.value = rt.texture; q.z.value = rt.depthTexture; q.lente.value.copy(L); q.px.value.set(.75 / rt.width, .75 / rt.height); pasa(mLej, A); for (let k = 0; k < 3; k++) { mBlu.uniforms.t.value = A.texture; mBlu.uniforms.d.value.set((.8 + k * 1.1) / A.width, 0); pasa(mBlu, B); mBlu.uniforms.t.value = B.texture; mBlu.uniforms.d.value.set(0, (.8 + k * 1.1) / A.height); pasa(mBlu, A); } u.le.value = A.texture; u.z.value = rt.depthTexture; u.rm.value.set(.0165 * rt.height / rt.width, .0165); } else L.z = 0;
     u.px.value.set(1 / rt.width, 1 / rt.height); u.nit.value = Mo.calidad > 1 ? .66 : .35; u.t.value = rt.texture; u.b0.value = br[0][0].texture; u.b1.value = br[1][0].texture; u.b2.value = br[2][0].texture; pasa(mFin, null);
   };
+  // deja listos de una vez los gráficos de todo lo que hay en la cancha (aunque esté escondido): si no, cada uno se preparaba la primera vez que salía y el juego daba un tirón
+  Mo.prepara = () => { try { R.setRenderTarget(Mo.directo ? null : rt); R.compile(Mo.S, Mo.C); } catch (e) { console.warn('preparar', e); } R.setRenderTarget(null); };
   Mo.directo = false; const pintarHDR = Mo.pintar;
   Mo.pintar = () => { if (!Mo.directo) return pintarHDR(); Mo.previo?.(); R.setRenderTarget(null); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.render(Mo.S, Mo.C); };
   const claridad = () => { const G = R.getContext(), W = G.drawingBufferWidth, H = G.drawingBufferHeight, p = new Uint8Array(4); let m = 0, n = 0; for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { G.readPixels(W * i / 6 | 0, H * j / 6 | 0, 1, 1, G.RGBA, G.UNSIGNED_BYTE, p); m = Math.max(m, p[0], p[1], p[2]); n++; } return m; };
@@ -85,10 +87,11 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
   // Ajusta la resolución según responda el teléfono. Si bajar no ayuda (por ejemplo, en ahorro de batería), la devuelve.
   let suma = 0, n = 0, prueba = null, fijo = false; const flojo = () => matchMedia('(pointer:coarse)').matches && ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4);
   Mo.grafica = k => { const tope = Math.min(devicePixelRatio || 1, 2.5); prueba = null; suma = n = 0; fijo = k !== 'auto'; if (k === 'baja') { Mo.pr = Math.min(tope, 1.15); Mo.calidad = Math.min(Mo.calidad, 1); Mo.lujo = false; } else { Mo.pr = k !== 'alta' && flojo() ? Math.min(tope, 2) : tope; if (Mo.modo !== 1) Mo.calidad = 2; Mo.lujo = k === 'alta' || !flojo(); } Mo.medir(); Mo.cala?.(); };
-  const baja = () => { if (Mo.lujo) Mo.lujo = false; else if (Mo.pr > 2) Mo.pr = 2; else if (Mo.pr > 1.5) Mo.pr = 1.5; else if (Mo.pr > 1.2) Mo.pr = 1.2; else if (Mo.calidad > 1) { Mo.calidad = 1; Mo.bajar?.(); } else if (Mo.pr > .95) Mo.pr = .95; else return false; return true; };
+  const baja = () => { if (Mo.pr > 2) Mo.pr = 2; /* en la pantalla de un teléfono de 2.5 a 2 casi no se nota, y es un tercio menos de trabajo */ else if (Mo.lujo) Mo.lujo = false; else if (Mo.pr > 1.5) Mo.pr = 1.5; else if (Mo.pr > 1.2) Mo.pr = 1.2; else if (Mo.calidad > 1) { Mo.calidad = 1; Mo.bajar?.(); } else if (Mo.pr > .95) Mo.pr = .95; else return false; return true; };
   Mo.rendimiento = dt => {
     if (fijo || dt > .2) return; suma += dt; if (++n < 50) return; const m = suma / n; suma = n = 0;
-    if (prueba && m > prueba.m * .88) { if (++prueba.k > 3 || !baja()) { Mo.pr = prueba.pr; Mo.calidad = prueba.cal; Mo.lujo = prueba.lujo; prueba = null; fijo = true; } Mo.medir(); return; }
-    prueba = null; if (m > .0262) { prueba = { m, pr: Mo.pr, cal: Mo.calidad, lujo: Mo.lujo, k: 1 }; if (baja()) Mo.medir(); else { prueba = null; fijo = true; } }
+    if (prueba && m > .0188 && m > prueba.m * .93) { if (++prueba.k > 3 || !baja()) { Mo.pr = prueba.pr; Mo.calidad = prueba.cal; Mo.lujo = prueba.lujo; prueba = null; fijo = true; } Mo.medir(); return; }
+    // se busca que vaya a 60 por segundo: con 40 o 50 la imagen salta a destiempo y se siente trabada
+    prueba = null; if (m > .0188) { prueba = { m, pr: Mo.pr, cal: Mo.calidad, lujo: Mo.lujo, k: 1 }; if (baja()) Mo.medir(); else { prueba = null; fijo = true; } }
   };
 }
