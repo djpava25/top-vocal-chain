@@ -91,7 +91,7 @@ async function miTurno(m, ses) {
     pone(); await espera(500); await Shuffle.termina(ses);
   }
 }
-const prepara = () => Mo.prepara([yo.suelto?.(), Fiesta.arma()]); // deja listo todo lo del partido antes de que se vea
+const prepara = () => { Fildeo.arma(); Mo.prepara([yo.suelto?.(), Fiesta.arma()]); }; // deja listo todo lo del partido antes de que se vea
 async function jugar(m) {
   const ses = ++sesion, r = equipo(m.riv), parq = sitioDe(m); G.partido = m; guardar(); const me = colorMio(), loc = m.casa ? me : r, vis = m.casa ? r : me, comp = m.est === 'quisqueya' && loc.est === vis.est;
   const escog = comp && loc.id === 'escogido'; const car = m.fase === 'caribe' || m.fase === 'cm'; await irEstadio(m.est, m.tarde, car ? '#1f4fc4' : escog ? vis.c : loc.c, car ? '#d3152b' : escog ? loc.c : colorVs(loc.c, vis.c), car ? .7 : comp ? 1 : .34, [cat() ? `Rumbo a ${parq.c}` : 'Vamos para', parq.n], '#f1f0ea', vis.c, m.fase === 'cm' ? PARQUE_CLASICO : loc); if (ses !== sesion) return;
