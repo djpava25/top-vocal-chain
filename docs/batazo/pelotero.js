@@ -180,7 +180,9 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     P.huesoDe = n => hu[BI[n]]; P.origen = n => V(...D._.j[BI[n]]);
     P.hueso = (n, out = V()) => { hu[BI[n]].updateWorldMatrix(true, false); return hu[BI[n]].getWorldPosition(out); };
     P.mano = (S, out = V()) => { const h = hu[BI['mano' + S]], mk = D._['m' + S]; h.updateWorldMatrix(true, false); out.set(mk[0][0] + mk[2][0] * .085 + mk[3][0] * .03 - D._.j[BI['mano' + S]][0], mk[0][1] + mk[2][1] * .085 + mk[3][1] * .03 - D._.j[BI['mano' + S]][1], mk[0][2] + mk[2][2] * .085 + mk[3][2] * .03 - D._.j[BI['mano' + S]][2]); return out.applyMatrix4(h.matrixWorld); };
-    P.quitar = () => { P.fuera = true; g.parent?.remove(g); mat.dispose(); const t = o.texto; t?.dispose?.(); if (t?.image?.getContext) t.image.width = t.image.height = 0; sk.dispose?.(); }; // el lienzo de las letras se suelta en el acto: en el iPhone la memoria de lienzos es poca y al lanzar cambia el bateador a cada rato
+    P.suelto = () => { const m = new THREE.Mesh(geo('bate'), mat); m.castShadow = true; return m; }; // el mismo material sin esqueleto: el bate cuando sale volando
+    // el material no se bota al quitarlo: si se botara, sus gráficos habría que prepararlos otra vez en pleno juego, y ahí se sentía el tirón
+    P.quitar = () => { P.fuera = true; g.parent?.remove(g); const t = o.texto; t?.dispose?.(); if (t?.image?.getContext) t.image.width = t.image.height = 0; sk.dispose?.(); }; // el lienzo de las letras se suelta en el acto: en el iPhone la memoria de lienzos es poca y al lanzar cambia el bateador a cada rato
     P.anim(o.inicio || 'parado', { ciclo: true, t: rnd(3) }); return P;
   };
 }
