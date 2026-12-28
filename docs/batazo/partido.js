@@ -29,7 +29,7 @@ function ensayaBate(y, e) {
   const k = lado(), el = yo, g = Pel.guardia(yo), c = Pel.carga(yo), dc = Pel.dur(c); let f = 0, t1 = reloj; yo.casco(true); yo.puno = [1, 1]; yo.g.rotation.y = -.42 * k; yo.mira = V(5 * k, 1.7, -1.2); yo.anim(g, { ciclo: true, mezcla: 0 });
   const mio = paso = () => {
     if (yo !== el || modo !== 'menu' || !$('[data-c=bt]')) { if (paso === mio) paso = null; if (yo === el && modo === 'menu') ponMenu(); return; } const t = reloj - t1;
-    if (!f && t > 1.7) { f = 1; yo.anim(c, { mezcla: .16 }); } else if (f === 1 && t > 1.7 + dc) { f = 2; yo.swing(.5, .5, SW0, 1, .07); Son.abanico(); } else if (f === 2 && t > 3.1 + dc) { f = 0; t1 = reloj; yo.anim(g, { ciclo: true, mezcla: .45 }); }
+    if (!f && t > 1.7) { f = 1; yo.anim(c, { mezcla: .16 }); } else if (f === 1 && t > 1.7 + dc) { f = 2; yo.swing(.5, .5, SW0, 1, .07); Son.abanico(); } else if (f === 2 && t > 1.7 + dc + Remate.DUR - .03) { f = 0; t1 = reloj; yo.anim(g, { ciclo: true, mezcla: .45 }); }
   };
 }
 // Y el shuffle, visto de frente
@@ -195,7 +195,7 @@ function vuelaBate(dt) {
   }
   B.quieto = B.v.length() + B.w.length() < .5 && B.c.y < .06 ? B.quieto + dt : 0; B.m.position.copy(B.c).addScaledVector(B.d, -KNOB); B.m.quaternion.setFromUnitVectors(YB, B.d);
 }
-function soltarBate() { sueltaBate(V(-.9 * lado(), 1.6, .8), V(3, 0, 4)); }
+function soltarBate() { sueltaBate(V(-.8 * lado(), .35, .55), V(1.8, 0, 1.6)); }
 function animarJugada(j, velC, derbi) {
   Tele.nitido(); Fildeo.arma(); for (const m of campo) m.alcance = null;
   return new Promise(fin => {
@@ -222,9 +222,9 @@ function animarJugada(j, velC, derbi) {
       // corredores
       for (const c of corridos) { const { m, mv } = c; if (j.tipo === 'foul' || !mv) continue; const ini = j.sac ? j.t + .1 : .2; if (t < ini) continue; if (!m.sale) m.sale = { o: m.g.position.clone().sub(ruta(c.s, mv[1], V())), k: 0 }; if (c.s < mv[1]) { c.s = Math.min(mv[1], c.s + 7.4 / 27.4 * dt); correr(m, Math.min(c.s, 3.9999), mv[1], dt, 7.4); } else if (mv[1] === 4) { if (c.fin === undefined) c.fin = t; ir(m, -8, 5, 3, dt); } else m.anim('parado', { ciclo: true, mezcla: .3 }); }
       // bateador
-      if (j.tipo === 'hr') { if (t > .30 && yo.act !== cP) { yo.anim(cP, { t: 0, mezcla: .16 }); yo.puno = [1, .35]; } if (yo.act === cP) { yo.mira = b.position; if (yo.t > Pel.ev(cP + '.mira') + .3) yo.vel = 0; } }
-      else if (!derbi && j.tipo !== 'foul') { if (t > .30 && !ret) { ret = true; soltarBate(j); yo.mira = null; yo.puno = [.45, .45]; yo.sale = { o: yo.g.position.clone(), k: 0 }; }
-        if (ret) { const vR = j.tipo === 'hr' ? 4.0 : j.tipo === 'hit' ? (j.n * 27.4) / Math.max(1, tC - .35) : velC, para = j.tipo === 'elevado' && t > j.t + .2; if (sYo < nC && !para) { sYo = Math.min(nC, sYo + vR / 27.4 * dt); correr(yo, Math.min(sYo, 3.9999), nC + (j.tipo === 'hr' ? 1 : 0), dt, vR); } else if (j.tipo === 'hit') { if (!son1) { son1 = true; if (j.n > 1) Fx.polvo(yo.g.position, 10, 1); } girar(yo, Math.atan2(Mo.C.position.x - yo.g.position.x, Mo.C.position.z - yo.g.position.z), dt, 5); yo.anim(j.n > 1 ? 'celebra' : 'parado', { ciclo: j.n < 2, mezcla: .3 }); } else yo.anim('parado', { ciclo: true, mezcla: .4 }); } }
+      if (j.tipo === 'hr') { if (t > Remate.SIGUE && yo.act !== cP) { yo.anim(cP, { t: 0, mezcla: .3 }); yo.puno = [1, .35]; } if (yo.act === cP) { yo.mira = b.position; const ve = Pel.ev(cP + '.mira') + .3; if (yo.t > ve) { yo.vel = 0; yo.t = ve + Math.sin(t * 2.4) * .06; } } }
+      else if (!derbi && j.tipo !== 'foul') { if (t > Remate.SIGUE && !ret) { ret = true; soltarBate(j); yo.mira = null; yo.puno = [.45, .45]; yo.sale = { o: yo.g.position.clone(), k: 0 }; }
+        if (ret) { const vR = j.tipo === 'hr' ? 4.0 : j.tipo === 'hit' ? (j.n * 27.4) / Math.max(1, tC - .05 - Remate.SIGUE) : velC, para = j.tipo === 'elevado' && t > j.t + .2; if (sYo < nC && !para) { sYo = Math.min(nC, sYo + vR / 27.4 * dt); correr(yo, Math.min(sYo, 3.9999), nC + (j.tipo === 'hr' ? 1 : 0), dt, vR); } else if (j.tipo === 'hit') { if (!son1) { son1 = true; if (j.n > 1) Fx.polvo(yo.g.position, 10, 1); } girar(yo, Math.atan2(Mo.C.position.x - yo.g.position.x, Mo.C.position.z - yo.g.position.z), dt, 5); yo.anim(j.n > 1 ? 'celebra' : 'parado', { ciclo: j.n < 2, mezcla: .3 }); } else yo.anim('parado', { ciclo: true, mezcla: .4 }); } }
       // cámara
       const bp = b.position, lej = Math.hypot(bp.x, bp.z), fl = clamp(lej / 62); cBola.lerp(bp, 1 - Math.exp(-9 * dt));
       if (j.tipo === 'hit' && t > Math.max(tC + .1, dur - 1.6) && t > j.t + .3) { if (!camK) { camK = 1; const y = yo.g.position, h = V(y.x, 0, y.z + 19.4).normalize(); Cam.corte(V(y.x - h.x * 5.2 + 1.2, 1.35, y.z - h.z * 5.2 + 1.2), V(y.x, 1.12, y.z), 21); yo.mira = Mo.C.position; Tele.enfoca(5.2, 1.3, 1.3); Est.foco(y, 3.2); Est.animo = Math.max(Est.animo, 1); } }
@@ -254,7 +254,7 @@ const _s = [];
 const PIES = ['puntaL', 'puntaR'], _pie = V(); // la sombrita pegada a cada zapato
 function cuadro(real) {
   const dt = Math.min(.05, real) * ritmo; reloj += dt; Mo.tiempo.value += dt; for (let i = esperas.length - 1; i >= 0; i--) if (reloj >= esperas[i].f) esperas.splice(i, 1)[0].r();
-  paso?.(reloj, dt); Pci.apaga(dt); Shuffle.tick(dt); Receptor.tick(dt); pit?.va?.(dt); if (yo?.act === 'esquiva' && yo.t > Pel.dur('esquiva') - .1) idleBate(); const L = [yo, ...campo, rec, amp, ...corr, ...amigos]; _s.length = 0; for (const m of L) if (m && m.g.visible) { m.tick(dt); if (m.act === 'alerta' && m.t > 1.4) m.anim('listo', { ciclo: true, mezcla: .6 }); const p = m.g.position, a = m.g.rotation.y, q = m.pose.p, x = q[0] * m.g.scale.x, z = q[2]; _s.push([p.x + Math.cos(a) * x + Math.sin(a) * z, p.y, p.z - Math.sin(a) * x + Math.cos(a) * z, m === yo ? .55 : .62, .8]); if (m === yo || m === pit || m === rec || m === amp) for (const h of PIES) { m.hueso(h, _pie); const y0 = Math.max(0, p.y), al = _pie.y - y0 - .11; if (al < .16) _s.push([_pie.x, y0, _pie.z, .235 - Math.max(0, al) * .7, 1]); } } // la sombra sigue al cuerpo aunque el movimiento lo lleve lejos de su punto
+  paso?.(reloj, dt); Pci.apaga(dt); Shuffle.tick(dt); Receptor.tick(dt); pit?.va?.(dt); if (yo?.act === 'esquiva' && yo.t > Pel.dur('esquiva') - .1) idleBate(); if (yo?.act === 'sw' && modo === 'juego' && yo.t > Remate.DUR - .03) yo.anim(Pel.guardia(yo), { ciclo: true, mezcla: .3 }); const L = [yo, ...campo, rec, amp, ...corr, ...amigos]; _s.length = 0; for (const m of L) if (m && m.g.visible) { m.tick(dt); if (m.act === 'alerta' && m.t > 1.4) m.anim('listo', { ciclo: true, mezcla: .6 }); const p = m.g.position, a = m.g.rotation.y, q = m.pose.p, x = q[0] * m.g.scale.x, z = q[2]; _s.push([p.x + Math.cos(a) * x + Math.sin(a) * z, p.y, p.z - Math.sin(a) * x + Math.cos(a) * z, m === yo ? .55 : .62, .8]); if (m === yo || m === pit || m === rec || m === amp) for (const h of PIES) { m.hueso(h, _pie); const y0 = Math.max(0, p.y), al = _pie.y - y0 - .11; if (al < .16) _s.push([_pie.x, y0, _pie.z, .235 - Math.max(0, al) * .7, 1]); } } // la sombra sigue al cuerpo aunque el movimiento lo lleve lejos de su punto
   Fildeo.pega?.(); vuelaBate(dt);
   if (Fx.bola.visible) { const p = Fx.bola.position; _s.push([p.x, 0, p.z, Math.max(.10, Fx.bola.scale.x * .06), 1]); }
   Fx.sombras(_s); Fx.tick(dt); Est.tick(dt); Cam.tick(dt); Mo.pintar();

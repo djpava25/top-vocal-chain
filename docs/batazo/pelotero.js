@@ -6,7 +6,7 @@ const Pel = { listo: false, NC: 12 };
   Pel.cargar = async cara => {
     const lista = [Carga.json(d + 'peloteros.json'), Carga.bin(d + 'peloteros.geo.json'), Carga.json(d + 'clips.json'), Carga.bin(d + 'clips.geo.json'), Carga.tex(d + 'uni_n.webp', { an: 8 }), Carga.tex(d + 'uni_c.webp', { an: 8 }), Carga.tex(d + 'ojo.webp', { srgb: 1 }), Carga.tex(d + 'barbas.webp'), Carga.tex(d + 'caras.webp', { srgb: 1 }), Carga.tex(d + 'cara1n.webp')];
     const hd = cara >= 0 ? Pel.cara(cara) : null, le = letras(); [D, buf, A, abuf, T.n, T.c, T.ojo, T.bar, T.caras, T.cn] = await Promise.all(lista); await le; if (hd) await hd.catch(() => {});
-    nb = D._.h.length; BI = Object.fromEntries(D._.h.map((h, i) => [h, i])); Pel.BI = BI; Pel.J = D._.j; Pel.clips = A; Pel.info = D._; Pel.listo = true;
+    nb = D._.h.length; BI = Object.fromEntries(D._.h.map((h, i) => [h, i])); Pel.BI = BI; Pel.J = D._.j; Pel.clips = A; Pel.info = D._; Pel.listo = true; Remate.arma(); // los remates se arman en la pantalla de carga, no en pleno swing
   };
   // Cara en alta: malla fina, piel de cerca y relieve. Se baja solo la que hace falta
   Pel.cara = i => HD[i] ||= Promise.all([Carga.json(`${d}cab${i}.json`), Carga.bin(`${d}cab${i}.geo.json`), Carga.tex(`${d}cara${i}.webp`, { srgb: 1, an: 8 }), Carga.tex(`${d}cara${i}n.webp`, { an: 8 })]).then(([j, b, c, n]) => HD[i].ok = { g: arma(j, b), c, n }).catch(e => { delete HD[i]; throw e; });
@@ -150,9 +150,9 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
       const a = g.rotation.y, [x, , z] = P.pose.p, X = x * g.scale.x, y0 = g.position.y; if (Math.hypot(x, z) < .01) return P; g.position.x += Math.cos(a) * X + Math.sin(a) * z; g.position.z += -Math.sin(a) * X + Math.cos(a) * z; if (suelo) g.position.y = suelo(g.position.x, g.position.z); const dy = g.position.y - y0;
       for (const o of [P.pose, P.ant]) { o.p[0] -= x; o.p[1] -= dy; o.p[2] -= z; } const d = P.des || [0, 0, 0]; P.des = [d[0] + x, d[1] + dy, d[2] + z]; return P;
     };
-    P.swing = (x, y, t = 0, vel = 1, mezcla = .05) => { P.anim('sw', { t, vel, mezcla, igual: true }); P.sw = [clamp(x) * 2, clamp(y) * 2]; return P; };
+    P.swing = (x, y, t = 0, vel = 1, mezcla = .05) => { Remate.arma(); P.anim('sw', { t, vel, mezcla, igual: true }); P.sw = [clamp(x) * 2, clamp(y) * 2]; return P; };
     P.tick = dt => {
-      P.t += dt * P.vel; let s;
+      P.t += dt * P.vel; let s; { const va_ = P.sw ? smooth(clamp((P.t - Remate.T0) / .12)) * (1 - smooth(clamp((P.t - Remate.VUELVE - .3) / .25))) : 0; P.abre = P.abre ? lerp(P.abre, va_, 1 - Math.exp(-14 * dt)) : va_; if (P.abre < .02) P.abre = 0; }
       if (P.sw) { const [x, y] = P.sw, a = Math.min(1, Math.floor(y)), b = Math.min(1, Math.floor(x)), u = x - b, v = y - a; muestra(`sw${a}${b}`, P.t, false, tA); muestra(`sw${a}${b + 1}`, P.t, false, tB); funde(tA, tB, u, tC); muestra(`sw${a + 1}${b}`, P.t, false, tA); muestra(`sw${a + 1}${b + 1}`, P.t, false, tB); funde(tA, tB, u, tD); s = funde(tC, tD, v, tA); } else s = muestra(P.act, P.t, P.ciclo, tA); if (P.des) for (let m = 0; m < 3; m++) s.p[m] -= P.des[m];
       if (P.mezcla > 0) { P.tm += dt; const w = smooth(P.tm / P.mezcla); if (w >= 1) P.mezcla = 0; else s = funde(P.ant, s, w, tB); }
       funde(s, s, 0, P.pose); P.aplica(); if (h) gesto(dt);
@@ -162,7 +162,7 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     P.aplica = () => {
       const gu = piezas.guante || piezas.mascotin; if (gu) { const n = fino ? 'cuerpo' : 'cuerpo_n', q = gu.visible ? sinMano(n) : geo(n); if (piezas.cuerpo.geometry !== q) piezas.cuerpo.geometry = q; }
       const s = P.pose; for (const k of A.b) hu[k].quaternion.set(s.q[k * 4], s.q[k * 4 + 1], s.q[k * 4 + 2], s.q[k * 4 + 3]); const j = D._.j[0]; hu[0].position.set(j[0] + s.p[0], j[1] + s.p[1], j[2] + s.p[2]);
-      for (const [S, k, sg, mk] of [['L', 0, 1, D._.mL], ['R', 1, -1, D._.mR]]) { const c = P.puno[k]; va.set(...mk[1]); hu[BI['dedos' + S]].quaternion.setFromAxisAngle(va, sg * c * 1.45); hu[BI['dedos2' + S]].quaternion.setFromAxisAngle(va, sg * c * 1.75); vb.set(...mk[2]); hu[BI['pulgar' + S]].quaternion.setFromAxisAngle(vb, -sg * c * .75); }
+      for (const [S, k, sg, mk] of [['L', 0, 1, D._.mL], ['R', 1, -1, D._.mR]]) { const c = k ? P.puno[1] * (1 - .8 * (P.abre || 0)) : P.puno[0]; va.set(...mk[1]); hu[BI['dedos' + S]].quaternion.setFromAxisAngle(va, sg * c * 1.45); hu[BI['dedos2' + S]].quaternion.setFromAxisAngle(va, sg * c * 1.75); vb.set(...mk[2]); hu[BI['pulgar' + S]].quaternion.setFromAxisAngle(vb, -sg * c * .75); }
       if (P.mira) { hu[0].updateMatrixWorld(true); const cu = hu[BI.cuello], ca = hu[BI.cabeza]; ca.getWorldPosition(va); vb.copy(P.mira).sub(va); g.getWorldQuaternion(q0).invert(); vb.applyQuaternion(q0); vc.setFromMatrixColumn(hu[BI.col2].matrixWorld, 2).normalize().applyQuaternion(q0); if (g.scale.x < 0) { vb.x = -vb.x; vc.x = -vc.x; } let y = Math.atan2(vb.x, vb.z) - Math.atan2(vc.x, vc.z); y = Math.atan2(Math.sin(y), Math.cos(y)); const pt = clamp(-Math.atan2(vb.y, Math.hypot(vb.x, vb.z)), -.9, .6); y = clamp(y, -1.25, 1.25); P.my = lerp(P.my || 0, y, .14); P.mp = lerp(P.mp || 0, pt, .14); q1.setFromEuler(new THREE.Euler(P.mp * .45, P.my * .45, 0, 'YXZ')); cu.quaternion.slerp(q1, .85); ca.quaternion.slerp(q1, .85); }
       if (P.alcance?.w > .01) alcanza(P.alcance.p, P.alcance.w);
       if (P.bate) { P.bate.visible = !!s.hb && P.lleva; if (s.hb) { vb.set(s.b[3], s.b[4], s.b[5]).normalize(); P.bb.position.set(s.b[0], s.b[1], s.b[2]); P.bb.quaternion.setFromUnitVectors(YY, vb); } }
