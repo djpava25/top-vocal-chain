@@ -102,7 +102,7 @@ else if(aZ.x>14.5&&aZ.x<15.5)transformed+=uVuP*max(smoothstep(1.84,1.58,aB.y),sm
 else if(aZ.x>17.5&&aZ.x<18.5)transformed+=uVuP*(smoothstep(1.70,1.55,aB.y)*.8);`;
   const FC = `#include <common>
 varying vec3 vB;varying vec3 vBn;varying vec2 vZ;varying vec2 vU;uniform sampler2D tN,tC,tCar,tCarN,tBar,tOjo,tTx,tTat,tPor;
-uniform vec4 uCaja,uDis,uTat;uniform vec3 uTin,uTinB,uTinT,uCue,uPie,uBar,uPelo,uCam,uLad,uRib,uRi2,uPan,uPla,uZap,uZa2,uSue,uCal,uCin,uOj,uMan,uManC,uMal,uMalC,uInC,uMun;uniform float uInt,uPico,uLar,uMang,uSurco,uSudor,uAmb,uAfr,uFu;uniform vec3 uRim;
+uniform vec4 uCaja,uDis,uTat;uniform vec3 uTin,uTinB,uTinT,uCue,uPie,uBar,uPelo,uCam,uLad,uRib,uRi2,uPan,uPla,uZap,uZa2,uSue,uCal,uCin,uOj,uMan,uManC,uMal,uMalC,uInC,uMun;uniform float uInt,uPico,uLar,uMang,uSurco,uSudor,uAmb,uAfr,uFu,uTraje;uniform vec3 uRim;
 float hs(vec3 p){return fract(sin(dot(floor(p),vec3(12.99,78.23,37.72)))*43758.5);}
 float nz(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec4 rizos(vec3 p){vec3 i=floor(p-.5);float d=9.;vec3 m=vec3(0.);for(int k=0;k<8;k++){vec3 g=i+vec3(float(k&1),float((k>>1)&1),float(k>>2));vec3 o=g+.15+.7*vec3(hs(g),hs(g+19.),hs(g+47.))-p;float e=dot(o,o);if(e<d){d=e;m=o;}}return vec4(m,sqrt(d));}
@@ -149,6 +149,7 @@ else if(z==0){vec3 tp=texture2D(tC,vU).rgb;float tq=tp.r-tp.g;c=mix(pow(tp,vec3(
   if(uMang>.5){s=dentro(.62-t1)*step(t2,.3);sc=uCam;}
   float m=iz?uMan.y:uMan.x;if(m>.5){float v=dentro(t1-.30)*dentro(.93-t2);sc=mix(sc,uManC,v);s=max(s,v);}
   float mu=iz?uMun.y:uMun.x;if(mu>.5){float v=dentro(t2-.80)*dentro(.945-t2);sc=mix(sc,uManC,v);s=max(s,v);}
+  if(uTraje>.5){s=dentro(.93-t2);sc=uCam;if(uTraje<1.5)sc=mix(sc,vec3(.80),dentro(t2-.885));else{sc=mix(sc,uLad,dentro(.20-t1));sc=mix(sc,uRib,dentro(t2-.78));}}
   c=mix(c,sc*(.90+.14*nz(vB*620.)),s);gRug=mix(gRug,.70,s);gPiel*=1.-s;gTela=max(gTela,s);gFor=mix(gFor,.35,s);
  }else{ // piernas
   float s=0.;vec3 sc=uCal;bool iz=q.x>0.;
@@ -157,10 +158,12 @@ else if(z==0){vec3 tp=texture2D(tC,vU).rgb;float tq=tp.r-tp.g;c=mix(pow(tp,vec3(
    float v=dentro(UMED/1.045-q.y);sc=mix(sc,uCal*(.93+.10*step(.5,fract(atan(q.x-(iz?.113:-.113),q.z)*14.))),v);s=max(s,v);}
   c=mix(c,sc*(.92+.12*nz(vB*560.)),s);gRug=mix(gRug,.72,s);gPiel*=1.-s;gTela=max(gTela,s);gFor=mix(gFor,min(gFor,.45),s);
  }}
-else if(z==1){vec3 k=texture2D(tC,vU).rgb,e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gCav=e.z;gFor=1.;gTela=1.;gRug=.80;float es=escote(q);if(uMang>.5)es=min(es,q.y-1.492);
+else if(z==1){vec3 k=texture2D(tC,vU).rgb,e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gCav=e.z;gFor=1.;gTela=1.;gRug=.80;float es=escote(q);if(uMang>.5)es=min(es,q.y-1.492);if(uTraje>.5)es=min(es,q.y-1.515);
  float ax=abs(q.x),lado=smoothstep(.095,.115,ax)*smoothstep(1.345,1.305,q.y);c=dibujo(uCam,vec2(q.z+.012,q.y),lado,false,vU.x*T_/2048.*1.48);
  vec2 u;vec4 x=vec4(0.);if(vBn.z<-.02){u=vec2(.5-vB.x/.42,(vB.y-1.105)/.42);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.)x=texture2D(tTx,vec2(u.x,u.y*.5));}else if(vBn.z>.02){u=vec2(.5+vB.x/.42,(vB.y-1.070)/.42);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&(u.x>.26||u.y>.205))x=texture2D(tTx,vec2(u.x,.5+u.y*.5));}
  float rib=max(k.g*step(es,-.02),dentro(es+.0115));if(uMang>.5)rib=dentro(es+.012);c=mix(c,uRib,rib);c=mix(c,x.rgb,x.a*(1.-rib));gRug=mix(gRug,.62,x.a);
+ if(uTraje>1.5){float fr=step(0.,vBn.z);c=mix(c,uLad,max(dentro(ax-.135),dentro(q.y-1.47))*(1.-x.a));c=mix(c,uRib,linea(q.x,.0045)*fr*dentro(q.y-1.02));}
+ else if(uTraje>.5){float fr=step(0.,vBn.z),h=clamp((q.y-1.17)/.34,0.,1.),an=.008+.078*h,dz=ax-an,v=dentro(-dz)*dentro(q.y-1.17)*fr;c=uCam;c=mix(c,uCam*.45,linea(dz-.016,.006)*dentro(q.y-1.17)*fr);c=mix(c,uCam*1.6+.006,(dentro(.016-dz)-dentro(-dz))*dentro(q.y-1.17)*fr*.6);c=mix(c,vec3(.78,.77,.74),v);c=mix(c,uRib,(1.-smoothstep(.015,.020,ax+max(0.,1.22-q.y)*.3))*dentro(q.y-1.17)*dentro(1.50-q.y)*fr);c=mix(c,vec3(.78,.77,.74),dentro(es+.014));c=mix(c,uCam*.3,linea(q.x,.0022)*dentro(1.17-q.y)*fr);c=mix(c,uCam*.25,(1.-smoothstep(.007,.010,length(vec2(q.x-.012,q.y-1.13))))*fr);}
  #ifdef HEROE
  if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){float ob=vBn.z<0.?0.:.5;vec2 e2=vec2(1./700.,0.);vec2 b=vec2(u.x,ob+u.y*.5);float gx=texture2D(tTx,b-e2.xy).a-texture2D(tTx,b+e2.xy).a,gy=texture2D(tTx,b-e2.yx*.5).a-texture2D(tTx,b+e2.yx*.5).a;gRel=vec2(gx*sign(vBn.z),gy)*.45;}
  #endif
@@ -172,6 +175,7 @@ else if(z==2){vec3 k=texture2D(tC,vU).rgb,e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;g
  if(uLar<.5){float r=max(dentro(.0095-(q.y-.548))*step(.5,uDis.w>=0.?1.:1.),0.);c=mix(c,uRib,r);
   if(vBn.z>.2&&q.x>0.){vec2 u=vec2((q.x-.045)/.105,(q.y-.575)/.082);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec4 x=texture2D(tTx,vec2(u.x*.25,.5+u.y*.0996));c=mix(c,x.rgb,x.a);}}}
  float w=dentro(q.y-.972);c=mix(c,mix(uRib,uPan*.75,step(.5,uLar)),w);gCav*=mix(1.,.85+.25*step(.5,fract(vU.x*150.)),w);
+ if(uTraje>1.5)c=mix(c,uLad,lado*(1.-smoothstep(.014,.020,abs(q.z)))*(1.-w));else if(uTraje>.5){float fa=dentro(q.y-.90);c=mix(c,uCam,fa);c=mix(c,uCam*.35,linea(q.y-.90,.006));}
  c*=.965+.05*nz(vB*vec3(900.,700.,900.));}
 else if(z==17){vec3 e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gCav=e.z;gFor=1.;c=uLar>.5?uPan:uCal;gTela=1.;gRug=.9;}
 else if(z==4||z==5){vec3 k=texture2D(tC,vU).rgb,e=texture2D(tN,vU).rgb;gN=e.xy*2.-1.;gFor=1.;gCav=e.z;vec3 b=mix(uZap,uZa2,clamp(k.b*1.2,0.,1.));b=mix(b,uSue,clamp(k.g*1.5,0.,1.));if(q.y<.030)b=mix(b,uSue,.85);c=mix(vec3(.014),b,smoothstep(.05,.60,k.r+k.g*.5));if(z==5)c=uSue*(.25+k.r*2.2);gRug=z==4?.40:.55;}
@@ -204,7 +208,7 @@ reflectedLight.indirectDiffuse*=uAmb;reflectedLight.indirectSpecular*=uAmb;{floa
     const u = { tN: { value: T.n }, tC: { value: T.c }, tCar: { value: T.caras }, tCarN: { value: T.cn }, tBar: { value: T.bar }, tOjo: { value: T.ojo }, tTx: { value: o.texto }, tTat: { value: T.tat }, tPor: { value: T.por }, uCaja: { value: new THREE.Vector4((c % 4) / 4, 1 - (Math.floor(c / 4) + 1) / 4, 1 / 4, 1 / 4) },
       uTin: { value: lin3(p.cara) }, uTinB: { value: lin3(p.brazo) }, uTinT: { value: lin3(p.torso) }, uCue: { value: lin3(p.cuello) }, uPie: { value: lin3(p.pie) }, uBar: { value: V(...b) }, uPelo: { value: C3(o.pelo || '#120d0b') }, uCam: { value: C3(o.camisa) }, uLad: { value: C3(o.lado || o.camisa) }, uRib: { value: C3(o.ribete) }, uRi2: { value: C3(o.ribete2 || o.ribete) }, uPan: { value: C3(o.pantalon || o.camisa) }, uPla: { value: C3(o.ladoP || o.lado || o.camisa) },
       uDis: { value: new THREE.Vector4(...ds) }, uTat: { value: new THREE.Vector4(...(o.tatuaje || [0, 0, 0, 0])) }, uZap: { value: C3(o.zapato || '#f0f0f0') }, uZa2: { value: C3(o.zapato2 || '#8a8d94') }, uSue: { value: C3(o.suela || '#d8322c') }, uCal: { value: C3(o.media || '#f2f2f2') }, uCin: { value: C3(o.cinta || '#fff') }, uMan: { value: v2(o.mangas) }, uManC: { value: C3(o.mangaC || '#f2f2f2') }, uMun: { value: v2(o.munequeras) }, uMal: { value: v2(o.mallas) }, uMalC: { value: C3(o.mallaC || '#f2f2f2') }, uInC: { value: C3(o.interiorC || '#101114') }, uInt: { value: o.interior ? 1 : 0 },
-      uPico: { value: o.pico ?? 1 }, uLar: { value: o.largo ? 1 : 0 }, uMang: { value: o.polo ? 1 : 0 }, uSudor: { value: o.sudor || 0 }, uGor2: { value: o.gordo || 0 }, uFue: { value: ((o.fuerte ?? .006) - .008) * .65 }, uOj: { value: V(...Jug.info.ojos[0]) }, uGes: { value: V() }, uVue: { value: V() }, uVuP: { value: V() }, uVuL: { value: new THREE.Vector4() }, uVuR: { value: new THREE.Vector4() }, uRim: Jug.rim, uAmb: Jug.amb, uAfr: { value: c === 4 ? 1 : 0 }, uFu: { value: 0 } };
+      uTraje: { value: o.traje || 0 }, uPico: { value: o.pico ?? 1 }, uLar: { value: o.largo ? 1 : 0 }, uMang: { value: o.polo ? 1 : 0 }, uSudor: { value: o.sudor || 0 }, uGor2: { value: o.gordo || 0 }, uFue: { value: ((o.fuerte ?? .006) - .008) * .65 }, uOj: { value: V(...Jug.info.ojos[0]) }, uGes: { value: V() }, uVue: { value: V() }, uVuP: { value: V() }, uVuL: { value: new THREE.Vector4() }, uVuR: { value: new THREE.Vector4() }, uRim: Jug.rim, uAmb: Jug.amb, uAfr: { value: c === 4 ? 1 : 0 }, uFu: { value: 0 } };
     const m = new THREE.MeshStandardMaterial({ normalMap: T.n, roughness: 1, metalness: 1 }); m.userData.u = u; m.normalScale.set(1.15, 1.15); m.defines = { ...m.defines, T_: '2048.', UMED: (o.mediaAlto ?? .27).toFixed(3), CORTO: MED.corto.toFixed(3) }; if (h) m.defines.HEROE = 1;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', VS).replace('#include <begin_vertex>', VB).replace('#include <skinning_vertex>', VK);

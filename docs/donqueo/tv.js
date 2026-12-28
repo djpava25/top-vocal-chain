@@ -34,11 +34,36 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
     const T = Pa.tiroI; if (Bola.est === 'aire' && T && !T.ya && !T.toco && T.tipo !== 'donqueo' && T.tipo !== 'bandeja') Fx.estela(true, Bola.p, T.perf ? '#ffd23f' : '#ffffff', T.perf ? 1.6 : .55, T.perf ? .085 : .05, .34); else Fx.estela(false); };
 
   /* ---------- Bancas y coaches ---------- */
-  TV.bancas = si => { banca.forEach(b => { quitaToalla(b); b.P.quitar(); }); banca = []; if (!si || !Pa.eq) return; const n = Mo.calidad > 1 ? 5 : Mo.calidad > 0 ? 3 : 0; Pa.eq.forEach((E, k) => { const s = k ? 1 : -1, si_ = Arena.sillas?.filter(p => Math.sign(p.x) === s).sort((a, b) => Math.abs(a.x) - Math.abs(b.x)); if (!si_?.length) return; const kit = E.e['k' + E.kit] || E.e.k0, cc = kit.lado && kit.lado !== '#ffffff' ? kit.lado : E.e.c1, tx = Jug.texto({ chico: 1, sigla: '', pecho: E.e.ab, px: 120, fuente: 'Anton', letra: '#ffffff' }); E.ban.slice(0, n).forEach((d, i) => { const o = ropa(d, E.id, E.kit, { lejos: 1, texto: tx }); Object.assign(o, { texto: tx, textoFijo: 1, polo: 1, camisa: cc, lado: cc, ribete: '#ffffff', dibujo: [0, 0, 0, 0], letra: '#fff' }); const P = Jug.crear(o), p = si_[i + 1] || si_[i]; P.reposo = i % 2 ? 'banca2' : 'banca'; P.g.position.set(p.x, 0, p.z + .02); Mo.S.add(P.g); P.tick(rnd(3)); banca.push({ P, k, base: P.reposo, sen: 1, x0: p.x, z0: p.z + .02 }); });
-      const o = { tipo: 'npc', lejos: 1, cara: k ? 13 : 5, escala: .97, camisa: '#1a1c22', pantalon: '#23262d', ribete: '#1a1c22', polo: 1, largo: 1, zapato: '#111', zapato2: '#111', suela: '#222', dibujo: [0, 0, 0, 0], barba: k ? 1 : 2, gordo: .03, texto: tx, textoFijo: 1, peinado: 'nada' }; const P = Jug.crear(o); P.reposo = 'coach'; P.g.position.set(s * 3.3, 0, -9.0); Mo.S.add(P.g); P.tick(rnd(3)); banca.push({ P, k, base: 'coach', coach: 1, t: rnd(4, 9), tx }); });
-    if (n > 4 && Arena.fotos && !Arena.afuera) for (const s of [-1, 1]) [[-2.7, 6, '#17181c', '#2a3550'], [-3.7, 11, '#d8d6cf', '#23262d'], [-6.9, 9, '#5a2230', '#2b2d33']].forEach(([z, cara, camisa, pantalon], i) => { const o = { tipo: 'npc', lejos: 1, cara: (cara + (s > 0 ? 3 : 0)) % 16, escala: .96, camisa, pantalon, ribete: camisa, polo: 1, largo: 1, zapato: '#15161a', zapato2: '#15161a', suela: '#e8e8e8', dibujo: [0, 0, 0, 0], barba: i, gordo: .02, texto: Arena.nada ||= Jug.texto({ letra: '#ffffff' }), textoFijo: 1, peinado: i === 1 ? 'rizo' : 'nada' }; const P = Jug.crear(o); P.reposo = i % 2 ? 'banca2' : 'banca'; P.g.position.set(s * 16.16, 0, z); P.g.rotation.y = -s * Math.PI / 2; Mo.S.add(P.g); P.tick(rnd(3)); banca.push({ P, k: s > 0 ? 1 : 0, base: P.reposo, foto: 1 }); }); };
-  TV.bancaDice = (k, que) => { for (const b of banca) if (b.k === k && !b.foto && !b.fx) { if (b.coach) b.P.accion(que === 'bien' ? 'aplaude' : 'lamenta', { entra: .2 }); else if (que === 'bien' && rnd() < .7) { const c = ['celebra', 'brinca', 'aplaude', 'fuerza'][Math.floor(rnd(4))]; b.P.reposo = 'alerta'; b.P.g.position.z = -10.25; b.P.accion(c, { entra: .25, sale: .25, alFin: () => { b.P.reposo = b.base; b.P.g.position.z = -10.73; } }); } } };
-  const bancaTick = dt => { if (!banca.length) return; tB += dt; const pa = tb ? 0 : 1 / (Mo.calidad > 1 ? 24 : 12); if (tB < pa) return; for (const b of banca) { if (b.foto) { b.P.g.visible = Mo.C.position.x * b.P.g.position.x < 200; b.q = (b.q || 0) + tB; if (b.q > .13) { b.P.mira = Bola.p; b.P.tick(b.q); b.q = 0; } continue; } b.P.mira = Bola.p; if (b.fx) { vivir(b, tB); continue; } if (b.coach) { b.t -= tB; if (b.t < 0 && !b.P.ac) { b.t = rnd(6, 14); b.P.accion(rnd() < .6 ? 'manda' : 'aplaude', { entra: .3, sale: .3 }); } } b.P.tick(tB); } tB = 0; };
+  // cada banca, como en un juego de verdad: los técnicos de saco del lado de la mesa, y después los suplentes sentados, casi todos con su abrigo y sus pantalones de calentar
+  const SACOS = [['#171b2a', '#7a1220'], ['#202126', '#1c4fa8'], ['#4a3a2b', '#c8a046'], ['#101115', '#8a8f99']];
+  // toallas: una al cuello y otra en las piernas, amarradas al hueso para que se muevan con el cuerpo
+  let tG_ = null; const toallas = () => { if (tG_) return tG_; const J_ = Jug.info.j, BI = Jug.BI, m = new THREE.MeshStandardMaterial({ color: '#f1f0ea', roughness: .95, side: THREE.DoubleSide });
+    const cinta_ = (L, hueso) => { const P = [], ix = [], o = J_[BI[hueso]]; L.forEach(([x, y, z, ax, ay, az], i) => { P.push(x - ax - o[0], y - ay - o[1], z - az - o[2], x + ax - o[0], y + ay - o[1], z + az - o[2]); if (i) { const b = i * 2 - 2; ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+    // al cuello: baja por el pecho de un lado, pasa por detrás de la nuca y baja por el otro
+    const u = [[.115, 1.20, .150], [.112, 1.33, .158], [.108, 1.45, .138], [.102, 1.545, .085], [.094, 1.615, .005], [.060, 1.625, -.070]].map(([x, y, z]) => [x, y, z, .048, 0, 0]);
+    const cuello = cinta_([...u, [0, 1.625, -.095, 0, -.030, -.030], ...u.slice().reverse().map(([x, y, z]) => [-x, y, z, -.048, 0, 0])], 'col2');
+    // en las piernas: una tira que abraza el muslo por delante; sentado queda encima
+    const R = .134, A = 12, P = [], ix = [], o = J_[BI.musloR], N = 4; for (let k = 0; k <= N; k++) { const y = lerp(.83, .60, k / N), cx = lerp(-.100, -.112, k / N); for (let i = 0; i <= A; i++) { const a = -1.9 + 3.8 * i / A, r = R * (1 - .10 * k / N) + Math.sin(i * 2.3 + k) * .004; P.push(cx + Math.sin(a) * r - o[0], y - o[1], Math.cos(a) * r - o[2]); if (i && k) { const q = k * (A + 1) + i; ix.push(q - A - 2, q - A - 1, q - 1, q - 1, q - A - 1, q); } } } const pierna = new THREE.BufferGeometry(); pierna.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); pierna.setIndex(ix); pierna.computeVertexNormals();
+    return tG_ = { m, cuello: ['col2', cuello], pierna: ['musloR', pierna] }; };
+  const ponToalla = (P, que) => { const T = toallas(), [hueso, g] = T[que], o = new THREE.Mesh(g, T.m); o.frustumCulled = false; o.userData.que = que; P.hu[Jug.BI[hueso]].add(o); return o; };
+  // la toalla de las piernas se quita al pararse y vuelve al sentarse
+  const depie = (b, si) => b.panos?.forEach(o => { if (o.userData.que === 'pierna') o.visible = !si; });
+  TV.bancas = si => { banca.forEach(b => { quitaToalla(b); b.P.quitar(); }); banca = []; if (!si || !Pa.eq) return; const n = Mo.calidad > 1 ? 6 : Mo.calidad > 0 ? 4 : 2, nt = Mo.calidad > 1 ? 3 : Mo.calidad > 0 ? 2 : 0, ZB = Arena.zBanca;
+    Arena.nada ||= Jug.texto({ letra: '#ffffff' });
+    Pa.eq.forEach((E, k) => { const s = k ? 1 : -1, si_ = Arena.sillas?.filter(p => Math.sign(p.x) === s).sort((a, b) => Math.abs(a.x) - Math.abs(b.x)); if (!si_?.length) return; const kit = E.e['k' + E.kit] || E.e.k0, cc = kit.lado && kit.lado !== '#ffffff' ? kit.lado : E.e.c1, c2 = E.e.c2 && E.e.c2.toLowerCase() !== cc.toLowerCase() ? E.e.c2 : '#f2f2f2', tx = Jug.texto({ chico: 1, sigla: '', pecho: E.e.ab, px: 120, fuente: 'Anton', letra: '#ffffff' });
+      const traje = (i, cara, peinado, barba) => { const [saco, corbata] = SACOS[i % SACOS.length]; return { tipo: 'npc', lejos: 1, traje: 1, cara, escala: .96 + .012 * (i % 3), camisa: saco, pantalon: saco, ribete: corbata, polo: 1, largo: 1, zapato: '#111', zapato2: '#111', suela: '#1a1a1a', dibujo: [0, 0, 0, 0], barba, gordo: .03, texto: Arena.nada, textoFijo: 1, peinado }; };
+      const sienta_ = (o, p, i, extra) => { const P = Jug.crear(o); P.reposo = i % 2 ? 'banca2' : 'banca'; P.g.position.set(p.x, 0, p.z + .02); Mo.S.add(P.g); P.tick(rnd(3)); recorta(P); const b = { P, k, base: P.reposo, sen: 1, x0: p.x, z0: p.z + .02, ...extra }; banca.push(b); return b; };
+      for (let i = 0; i < nt && i < si_.length; i++) sienta_(traje(i + 1 + k, (k ? 8 : 2) + i * 3, i === 1 ? 'rizo' : 'nada', i % 3), si_[i], i + 1, { staff: 1 });
+      E.ban.slice(0, n).forEach((d, i) => { const p = si_[nt ? nt + 1 + i : 1 + i] || si_[i]; const calienta = i % 3 !== 2; const o = ropa(d, E.id, E.kit, { lejos: 1 }); if (calienta) Object.assign(o, { traje: 2, texto: tx, textoFijo: 1, polo: 1, largo: 1, camisa: cc, pantalon: cc, lado: c2, ribete: '#ffffff', dibujo: [0, 0, 0, 0], letra: '#fff' }); const b = sienta_(o, p, i); b.panos = []; if (i % 3 === 2 || i === 1) b.panos.push(ponToalla(b.P, 'cuello')); if (i === 0 || i === 3) b.panos.push(ponToalla(b.P, 'pierna')); });
+      // el dirigente, de pie entre la mesa y su banca
+      const P = Jug.crear(traje(k ? 3 : 0, k ? 13 : 5, 'nada', k ? 1 : 2)); P.reposo = 'coach'; P.g.position.set(s * 4.60, 0, ZB + .92); Mo.S.add(P.g); P.tick(rnd(3)); recorta(P); banca.push({ P, k, base: 'coach', coach: 1, t: rnd(4, 9), tx }); });
+    if (Mo.calidad > 1 && Arena.fotos && !Arena.afuera) for (const s of [-1, 1]) [[-2.7, 6, '#17181c', '#2a3550'], [-3.7, 11, '#d8d6cf', '#23262d'], [-6.9, 9, '#5a2230', '#2b2d33']].forEach(([z, cara, camisa, pantalon], i) => { const o = { tipo: 'npc', lejos: 1, cara: (cara + (s > 0 ? 3 : 0)) % 16, escala: .96, camisa, pantalon, ribete: camisa, polo: 1, largo: 1, zapato: '#15161a', zapato2: '#15161a', suela: '#e8e8e8', dibujo: [0, 0, 0, 0], barba: i, gordo: .02, texto: Arena.nada, textoFijo: 1, peinado: i === 1 ? 'rizo' : 'nada' }; const P = Jug.crear(o); P.reposo = i % 2 ? 'banca2' : 'banca'; P.g.position.set(s * 16.16, 0, z); P.g.rotation.y = -s * Math.PI / 2; Mo.S.add(P.g); P.tick(rnd(3)); banca.push({ P, k: s > 0 ? 1 : 0, base: P.reposo, foto: 1 }); }); };
+  TV.bancaDice = (k, que) => { for (const b of banca) if (b.k === k && !b.foto && !b.fx) { if (b.coach) b.P.accion(que === 'bien' ? 'aplaude' : 'lamenta', { entra: .2 }); else if (b.staff) { if (que === 'bien') b.P.accion('aplaude', { capa: 'arriba', entra: .2, sale: .3 }); } else if (que === 'bien' && rnd() < .7) { const c = ['celebra', 'brinca', 'aplaude', 'fuerza'][Math.floor(rnd(4))]; b.P.reposo = 'alerta'; b.P.g.position.z = b.z0 + .48; depie(b, true); b.P.accion(c, { entra: .25, sale: .25, alFin: () => { b.P.reposo = b.base; b.P.g.position.z = b.z0; depie(b, false); } }); } } };
+  // de los sentados solo se anima el que está en cuadro; y la cámara no dibuja al que queda fuera
+  const vista_ = new THREE.Frustum(), bola_ = new THREE.Sphere(V(), 1.4), mm = new THREE.Matrix4(), mm2 = new THREE.Matrix4();
+  const enCuadro = () => { Mo.C.updateMatrixWorld(); vista_.setFromProjectionMatrix(mm.multiplyMatrices(Mo.C.projectionMatrix, mm2.copy(Mo.C.matrixWorld).invert())); };
+  const recorta = P => { for (const k in P.piezas) { const m = P.piezas[k]; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.6); m.frustumCulled = true; } };
+  const bancaTick = dt => { if (!banca.length) return; tB += dt; const pa = tb ? 0 : 1 / (Mo.calidad > 1 ? 24 : 12); if (tB < pa) return; enCuadro(); for (const b of banca) { if (!b.foto && !b.fx) { bola_.center.set(b.P.g.position.x, 1, b.P.g.position.z); if (!tb && !b.P.ac && !vista_.intersectsSphere(bola_)) continue; if (b.staff && !tb) { b.q = (b.q || 0) + tB; if (b.q < .10) continue; b.P.mira = Bola.p; b.P.tick(b.q); b.q = 0; continue; } } if (b.foto) { b.P.g.visible = Mo.C.position.x * b.P.g.position.x < 200; b.q = (b.q || 0) + tB; if (b.q > .13) { b.P.mira = Bola.p; b.P.tick(b.q); b.q = 0; } continue; } b.P.mira = Bola.p; if (b.fx) { vivir(b, tB); continue; } if (b.coach) { b.t -= tB; if (b.t < 0 && !b.P.ac) { b.t = rnd(6, 14); b.P.accion(rnd() < .6 ? 'manda' : 'aplaude', { entra: .3, sale: .3 }); } } b.P.tick(tB); } tB = 0; };
 
   /* ---------- La fiesta de la banca: cuando alguien la donquea ---------- */
   // cada quien hace lo suyo, de izquierda a derecha: toalla, los dos que se chocan en el aire, el que aguanta a los demás, las manos en la cabeza
@@ -47,14 +72,14 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
   const cab = V(), hom = V(), pm = V(), nor = V(), ded = V(), codo = V(), dir = V(), ca = V(), cm = V(), EJE = V(1, 0, 0);
   const hazToalla = () => { const ge = new THREE.PlaneGeometry(.56, .21, 12, 3); ge.translate(.28, 0, 0); const m = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: .95, side: THREE.DoubleSide })); m.frustumCulled = false; m.userData.p = Float32Array.from(ge.attributes.position.array); m.visible = false; Mo.S.add(m); return m; };
   const quitaToalla = b => { const m = b.toalla; if (!m) return; Mo.S.remove(m); m.geometry.dispose(); m.material.dispose(); b.toalla = null; };
-  const sienta = b => { quitaToalla(b); b.fx = null; const P = b.P; P.alza = 0; P.inc = 0; P.reposo = b.base; P.g.position.set(b.x0, 0, b.z0); P.g.rotation.y = 0; };
-  const empieza = (b, rol, espera, dur, d) => { quitaToalla(b); b.P.suelta(.15); b.fx = { rol, t: -espera, dur, d, f: rnd(1) }; if (rol === 'toalla') b.toalla = hazToalla(); };
+  const sienta = b => { quitaToalla(b); depie(b, false); b.fx = null; const P = b.P; P.alza = 0; P.inc = 0; P.reposo = b.base; P.g.position.set(b.x0, 0, b.z0); P.g.rotation.y = 0; };
+  const empieza = (b, rol, espera, dur, d) => { quitaToalla(b); depie(b, rol !== 'duele'); b.P.suelta(.15); b.fx = { rol, t: -espera, dur, d, f: rnd(1) }; if (rol === 'toalla') b.toalla = hazToalla(); };
   TV.fiesta = d => { // d: el que la donqueó
     if (!Pa.eq) return; const k = d.eq; if (k === 0 && Pa.mio <= 0) Arena.furiaT = 7; // en tu casa la gente se vuelve loca
-    const J = banca.filter(b => !b.foto && !b.coach), suyos = J.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), otros = J.filter(b => b.k !== k);
+    const J = banca.filter(b => !b.foto && !b.coach && !b.staff), suyos = J.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), otros = J.filter(b => b.k !== k);
     suyos.forEach((b, i) => empieza(b, ROLES[i % ROLES.length], rnd(.2), 6.4, d)); { const a = suyos[1], c = suyos[2]; if (a && c) { c.fx.t = a.fx.t; c.fx.f = a.fx.f; a.fx.junta = (c.x0 - a.x0) / 2; c.fx.junta = -a.fx.junta; } else if (a) a.fx.rol = 'brinca'; }
     otros.forEach((b, i) => { if (i % 2 === 0) empieza(b, 'duele', .3 + rnd(.4), 3.4, d); });
-    for (const b of banca) if (b.coach) b.P.accion(b.k === k ? 'fuerza' : 'lamenta', { entra: .2 });
+    for (const b of banca) if (b.coach || b.staff) b.P.accion(b.k === k ? 'fuerza' : 'lamenta', b.staff ? { capa: 'arriba', entra: .2, sale: .3 } : { entra: .2 });
   };
   // los brazos, encima de la pose
   const brazos = f => P => {
@@ -79,7 +104,7 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
     if (f.junta) { const cerca = .55 + .45 * Math.max(0, Math.sin(f.t * 1.7 * 2 * Math.PI + f.f * 6.28)); dx = f.junta * .5 * cerca; ry = Math.sign(f.junta) * 1.15; dz = .03; }
     if (f.rol === 'brinca') { dx = Math.sin(f.t * 3.3 + f.f * 6) * .10; ry = Math.sin(f.t * 2.1 + f.f * 6) * .5; }
     if (f.rol === 'toalla') ry = Math.sin(f.t * 1.6 + f.f * 6) * .35;
-    P.g.position.set(b.x0 + dx * s, 0, duele ? b.z0 : lerp(b.z0, -10.20 + dz, s)); P.g.rotation.y = ry * s;
+    P.g.position.set(b.x0 + dx * s, 0, duele ? b.z0 : lerp(b.z0, b.z0 + .53 + dz, s)); P.g.rotation.y = ry * s;
     P.alza = 0; if (s > .75 && (f.junta || f.rol === 'brinca' || f.rol === 'toalla')) { const u = (f.t * 1.7 + f.f) % 1; if (u < .7) P.alza = (f.junta ? .30 : f.rol === 'brinca' ? .27 : .11) * 4 * (u / .7) * (1 - u / .7); }
     P.inc = f.rol === 'cabeza' ? -.09 * s : 0;
     const j = f.d.P.g.position; if (!duele && f.t > 0) P.mira = cm.set(j.x, 1.9, j.z);
@@ -93,7 +118,7 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
   const rotula = t => { const b = document.querySelector('#repe b'); if (b) b.textContent = t; const p = document.querySelector('#repe p'); if (p && t !== 'REPETICIÓN') p.innerHTML = ''; };
   const todos = v => [...(Pa.J || []), ...(Pa.arb || [])].forEach(q => q.P.ver(v ? true : q.P.g.position.z > -3.4));
   const arrancaToma = () => {
-    const c = pend; pend = null; const S = banca.filter(b => b.k === c.k && !b.coach && !b.foto); if (!S.length) return;
+    const c = pend; pend = null; const S = banca.filter(b => b.k === c.k && !b.coach && !b.foto && !b.staff); if (!S.length) return;
     ultT = Pa.reloj; tb = { ...c, cx: S.reduce((a, b) => a + b.x0, 0) / S.length, cara: S.find(b => b.fx?.rol === 'cabeza'), t: 0, va: false }; Pa.repe = true; const T = tb;
     const ya = () => { if (tb !== T) return; T.va = true; cine(true); UI.repe?.(true); rotula('LA BANCA'); todos(false); for (let i = 0; i < 4; i++) Fx.marca(i, false); Fx.estela(false); tomaBanca(0); };
     UI.cortina ? UI.cortina(ya) : ya();
@@ -103,12 +128,12 @@ const TV = { rumbo: Math.PI, modo: 'tv', bx: 0, bz: 0, repes: true, toma: null }
     const V_ = vert(), s = Math.sign(T.cx), x = Math.abs(T.cx), P1 = 1.0;
     Cam.va = 0; Cam.vx = 0;
     if (T.cara && T.t < P1) { // el primer plano del que no se lo cree
-      const p = T.cara.P.g.position, k = T.t / P1; T.cara.P.mira = cm.set(p.x, 1.8, -6); ca.set(p.x - s * lerp(.55, .30, k), 1.92, p.z + lerp(2.35, 2.05, k)); dir.set(p.x, 1.70 * T.cara.P.esc, p.z); Cam.corte(ca, dir, V_ ? 40 : 24); TV.lente(ca.distanceTo(dir), 2.5, .6); Arena.foco(cm.set(p.x, 0, -10), 4); return; }
+      const p = T.cara.P.g.position, k = T.t / P1; T.cara.P.mira = cm.set(p.x, 1.8, -6); ca.set(p.x - s * lerp(.55, .30, k), 1.92, p.z + lerp(2.35, 2.05, k)); dir.set(p.x, 1.70 * T.cara.P.esc, p.z); Cam.corte(ca, dir, V_ ? 40 : 24); TV.lente(ca.distanceTo(dir), 2.5, .6); Arena.foco(cm.set(p.x, 0, p.z), 4); return; }
     const u = clamp((T.t - P1) / (T.dur - P1)), a = smooth(clamp(u / .6)), b = T.casa ? smooth(clamp((u - .48) / .42)) : 0;
     // primero un paneo frente a la banca; en casa la cámara sube para que se vea la gente
-    ca.set(s * lerp(lerp(x - 1.9, x + .8, a), x + .4, b), lerp(2.25, 3.9, b), lerp(lerp(-5.5, -5.2, a), -1.6, b));
-    dir.set(s * lerp(x - .2, x + .15, a), lerp(1.68, 3.1, b), lerp(-10.4, -13.4, b));
-    if (V_) dir.y += lerp(.62, .2, b); /* de pie el teléfono: mirar más arriba, para que no salga tanto piso */ Cam.corte(ca, dir, V_ ? lerp(50, 60, b) : lerp(28, 36, b)); TV.lente(ca.distanceTo(dir), 5, .4); Arena.foco(cm.set(s * x, 0, -10), 7);
+    const ZB = Arena.zBanca, dz = ZB + 10.75; ca.set(s * lerp(lerp(x - 1.9, x + .8, a), x + .4, b), lerp(2.25, 3.9, b), lerp(lerp(-5.5, -5.2, a), -1.6, b) + dz);
+    dir.set(s * lerp(x - .2, x + .15, a), lerp(1.58, 3.0, b), lerp(ZB + .35, -13.0, b));
+    if (V_) dir.y += lerp(.62, .2, b); /* de pie el teléfono: mirar más arriba, para que no salga tanto piso */ Cam.corte(ca, dir, V_ ? lerp(50, 60, b) : lerp(28, 36, b)); TV.lente(ca.distanceTo(dir), 5, .4); Arena.foco(cm.set(s * x, 0, ZB), 7);
   };
   const finToma = () => {
     const T = tb; if (!T || T.sale) return; T.sale = true;
