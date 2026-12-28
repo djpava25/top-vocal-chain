@@ -2,7 +2,7 @@
 {
   const paso = dt => { Mo.tiempo.value += dt; if (Juego.manual) Mando.pads(dt); Mando.lee(); const ve = UI.modo;
     if (Vit.P) { Vit.tick(dt); if (!TV.toma) Vit.cam(); else TV.tomaTick(dt); }
-    else if (Pa.on) { const v = Pa.c.mira && ve === 'juego' ? Ver.velo : 1, rep = TV.tick(dt, v); if (ve === 'rapido') Jue.rapido(); else if (!rep && !Pa.pausa && ve !== 'descanso') { let t = dt * v; if (Juego.lento > 0) { Juego.lento -= dt; t *= Juego.lento > .12 ? .32 : .62; } while (t > .001) { const h = Math.min(t, 1 / 30); if (!Pa.on || TV.enRepe()) break; Pa.tick(h); t -= h; } if (Pa.on && Pa.c.demo) Jue.demoTick(); } else if (Pa.on && !rep && (Pa.pausa && ve === 'intro' || ve === 'descanso')) Pa.posa(dt); if (Pa.on && !rep) { if (TV.toma) TV.tomaTick(dt); else TV.sigue(dt * v); } }
+    else if (Pa.on) { const v = Pa.c.mira && ve === 'juego' ? Ver.velo : 1, rep = TV.tick(dt, v); if (ve === 'rapido') Jue.rapido(); else if (!rep && !Pa.pausa && ve !== 'descanso') { let t = dt * v; if (Juego.lento > 0) { Juego.lento -= dt; t *= Juego.lento > .12 ? .32 : .62; } while (t > .001) { const h = Math.min(t, 1 / 30); if (!Pa.on || TV.enRepe()) break; Pa.tick(h); t -= h; } if (Pa.on && Pa.c.demo) Jue.demoTick(); } else if (Pa.on && !rep && (Pa.pausa && ve === 'intro' || ve === 'descanso' || ve === 'tiempo')) { Pa.posa(dt); if (ve === 'tiempo') TV.bancaTick(dt); } if (Pa.on && !rep) { if (TV.toma) TV.tomaTick(dt); else TV.sigue(dt * v); } }
     Cam.tick(dt); Fx.tick(dt); Fuego.tick(dt); Arena.tick(dt); UI.tick(dt); Son.tick(dt); Mo.pintar(); };
   const Juego = window.Juego = { manual: false, lento: 0, paso };
   const barra = $('#carga .avance i'); Carga.aviso = v => { barra.style.transform = `scaleX(${v.toFixed(3)})`; };

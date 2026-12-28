@@ -45,7 +45,7 @@ const Control = { hay: false, ps: false, usa: false };
     const c = capa(); if (!c) { foco = null; return; } if (!Control.usa) return; cuida(c); if (dormia) { dirA = lm > .55 ? '?' : ''; rep = .3; return; } // el primer toque solo enseña dónde uno está parado
     const d = lm > .55 ? (Math.abs(lx) > Math.abs(ly) ? (lx > 0 ? 'd' : 'i') : ly > 0 ? 'a' : 'b') : ''; if (d && (d !== dirA || (rep -= dt) <= 0)) { rep = d !== dirA ? .38 : .11; camina(c, d); } dirA = d;
     if (rm > .3) { if (Math.abs(ry) > Math.abs(rx) || !Vit.P) c.scrollTop -= ry * dt * 1100; else Vit.gira(rx * dt * 3); }
-    if (E[0] === 1) toca(c); else if (E[1] === 1) vuelve(c); else if (E[4] === 1) cartas(c, -1); else if (E[5] === 1) cartas(c, 1); else if (E[9] === 1) { if (c.id === 'pausa') A.seguir(); else if (['descanso', 'final'].includes(UI.modo)) c.querySelector('.gran')?.click(); } };
+    if (E[0] === 1) toca(c); else if (E[1] === 1) vuelve(c); else if (E[4] === 1) cartas(c, -1); else if (E[5] === 1) cartas(c, 1); else if (E[9] === 1) { if (c.id === 'pausa') A.seguir(); else if (['descanso', 'final', 'tiempo'].includes(UI.modo)) c.querySelector('.gran')?.click(); } };
   Mando.pads = dt => Control.tick(dt || 1 / 60);
 
   /* ---------- Lo que se siente en la mano ---------- */
