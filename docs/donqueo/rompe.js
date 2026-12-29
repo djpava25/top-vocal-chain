@@ -34,6 +34,86 @@ const Rompe = window.Rompe = {};
   // de la jugada a la cancha
   const enCancha = (g, u, w) => { const a = g.s * u * g.k, b = w < 0 ? w * g.kw : w; return [g.x0 + g.rx * a + g.fx * b, g.z0 + g.rz * a + g.fz * b]; };
 
+  /* ---------- Pisar bien: la rodilla va hacia la punta, el pie pisa plano y el tobillo no se dobla más de lo que da ---------- */
+  const eu = new THREE.Euler(), qp = new THREE.Quaternion(), pt = V(), RAD = Math.PI / 180, gira = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const SUELA = [[.055, -.10, -.06], [-.055, -.10, -.06], [.065, -.10, .13], [-.065, -.10, .13], [0, -.092, .19]];
+  // S: pie; (x, y, z): dónde va el tobillo, en su cuerpo; yaw: hacia dónde apunta; aire: cuánto va levantado
+  const pisa = (P, S, x, y, z, yaw, w = 1, aire = 0) => {
+    const mu = Jug.BI['muslo' + S] * 3, pi = Jug.BI['pierna' + S] * 3, pe = Jug.BI['pie' + S], X = P.GP, Q = P.GQ, hx = X[mu], hy = X[mu + 1], hz = X[mu + 2];
+    const l1 = Math.hypot(X[pi] - hx, X[pi + 1] - hy, X[pi + 2] - hz), l2 = Math.hypot(X[pe * 3] - X[pi], X[pe * 3 + 1] - X[pi + 1], X[pe * 3 + 2] - X[pi + 2]);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = fz, lz = -fx, abre = S === 'L' ? .22 : -.22, kx = fx + lx * abre, kz = fz + lz * abre;
+    let yy = y;
+    for (let i = 0; i < 3; i++) {
+      let ux = x - hx, uy = yy - hy, uz = z - hz, D = Math.hypot(ux, uy, uz); ux /= D; uy /= D; uz /= D; D = clamp(D, .15, (l1 + l2) * .997);
+      const k = kx * ux + kz * uz; let px = kx - k * ux, py = -k * uy, pz = kz - k * uz; const n = Math.hypot(px, py, pz) || 1; px /= n; py /= n; pz /= n;
+      const a = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(l1 * l1 - a * a, 1e-6));
+      const ex = ux * (a - D) + px * h, ey = uy * (a - D) + py * h, ez = uz * (a - D) + pz * h, m = Math.hypot(ex, ey, ez) || 1; // la espinilla, del tobillo a la rodilla
+      const d = Math.atan2((ex * fx + ez * fz) / m, ey / m), lado = Math.asin(clamp((ex * lx + ez * lz) / m, -1, 1));
+      let alza = d > 28 * RAD ? d - 28 * RAD : d < -28 * RAD ? d + 28 * RAD : 0; // talón arriba (o punta arriba) para que el tobillo no se quiebre
+      alza = clamp(clamp(lerp(alza, Math.max(alza, 18 * RAD), aire), d - 30 * RAD, d + 40 * RAD), -1.1, .9); // en el aire la punta cae, sin pasarse
+      eu.set(alza, yaw, -Math.sign(lado) * clamp(Math.abs(lado) - 14 * RAD, 0, 22 * RAD), 'YXZ'); qp.setFromEuler(eu);
+      let bajo = 0; for (const [a_, b_, c_] of SUELA) bajo = Math.min(bajo, pt.set(a_, b_, c_).applyQuaternion(qp).y);
+      yy = Math.max(y, .006 - bajo);
+    }
+    X[pi] = hx + kx * .5; X[pi + 1] = hy; X[pi + 2] = hz + kz * .5; // la rodilla se dobla para donde mira el pie
+    Q[pe * 4] = qp.x; Q[pe * 4 + 1] = qp.y; Q[pe * 4 + 2] = qp.z; Q[pe * 4 + 3] = qp.w;
+    P.pierna(S, x, yy, z, w);
+  };
+
+  // no deja el tobillo doblado más de lo normal, sin mover la pierna
+  const qe = new THREE.Quaternion(), qs = new THREE.Quaternion(), qd = new THREE.Quaternion();
+  const tobillo = (P, S) => {
+    const pi = Jug.BI['pierna' + S], pe = Jug.BI['pie' + S], G = P.GQ, X = P.GP;
+    qe.fromArray(G, pe * 4); pt.set(X[pi * 3] - X[pe * 3], X[pi * 3 + 1] - X[pe * 3 + 1], X[pi * 3 + 2] - X[pe * 3 + 2]).normalize().applyQuaternion(qd.copy(qe).invert());
+    const d = Math.atan2(pt.z, pt.y), lado = Math.asin(clamp(pt.x, -1, 1)), de = d > 30 * RAD ? d - 30 * RAD : d < -32 * RAD ? d + 32 * RAD : 0, dl = Math.sign(lado) * Math.max(0, Math.abs(lado) - 16 * RAD);
+    if (!de && !dl) return; eu.set(de, 0, -dl, 'XYZ'); qe.multiply(qd.setFromEuler(eu)); qe.toArray(G, pe * 4);
+    qs.fromArray(G, pi * 4).invert().multiply(qe).toArray(P.pose.q, pe * 4); P.fk();
+  };
+
+  /* ---------- El que lo cuida desliza: un pie primero y el otro detrás, sin cruzarlos ---------- */
+  const capaDef = (o, d, P) => {
+    const dt = P.dt_ || 1 / 60, rot = P.g.rotation.y, c = Math.cos(rot), sn = Math.sin(rot), E = P.esc, rapido = Math.hypot(o.vx, o.vz);
+    d.w = Math.min(1, (d.w || 0) + dt / .14); const w = d.wa = smooth(d.w);
+    if (!d.pies) d.pies = Object.fromEntries(['L', 'R'].map(S => { const q = P.aMundo(P.junta('pie' + S, V())); return [S, { x: q.x, z: q.z, t: 1, x0: q.x, z0: q.z, x1: q.x, z1: q.z, dur: .15, yaw: rot }]; }));
+    const quiere = (S, adel) => { const k = S === 'L' ? .36 : -.36, f = S === 'L' ? .10 : -.08; return [o.x + (c * k + sn * f) * E + o.vx * adel, o.z + (-sn * k + c * f) * E + o.vz * adel]; };
+    let pide = null, falta = .15, enAire = 0;
+    for (const S of ['L', 'R']) { const p = d.pies[S]; if (p.t < 1) { p.t = Math.min(1, p.t + dt / p.dur); const u = smooth(p.t); p.x = lerp(p.x0, p.x1, u); p.z = lerp(p.z0, p.z1, u); if (p.t < .65) enAire++; } }
+    for (const S of ['L', 'R']) { const p = d.pies[S]; if (p.t < 1) continue; const [x, z] = quiere(S, .06), m = Math.hypot(x - p.x, z - p.z); if (m > falta && (!enAire || m > .55)) { falta = m; pide = S; } }
+    if (pide) { const p = d.pies[pide]; p.dur = clamp(.19 - rapido * .018, .11, .19); const [x, z] = quiere(pide, p.dur * .8); p.x0 = p.x; p.z0 = p.z; p.x1 = x; p.z1 = z; p.t = 0; }
+    P.pose.p[1] -= .07 * w; P.fk();
+    const lateral = o.vx * c - o.vz * sn, voltea = clamp(lateral / 3, -1, 1) * 26 * RAD;
+    for (const S of ['L', 'R']) {
+      const p = d.pies[S], vuela = p.t < 1 ? Math.sin(Math.PI * p.t) : 0, meta = rot + voltea + (S === 'L' ? 14 : -14) * RAD;
+      p.yaw += gira(meta - p.yaw) * (1 - Math.exp(-dt * (p.t < 1 ? 18 : 2))); p.yaw = meta + clamp(gira(p.yaw - meta), -.6, .6);
+      const q = P.aCuerpo(V().set(p.x, P.g.position.y, p.z)), u = p.u = [q.x, .106 + .06 * vuela, q.z, gira(p.yaw - rot), vuela * .7]; pisa(P, S, u[0], u[1], u[2], u[3], w, u[4]);
+    }
+  };
+  const viste = o => {
+    const P = o.P, d = o.gd, antes = P.encima;
+    const capa_ = P_ => {
+      antes?.(P_); if (o.gd === d) return capaDef(o, d, P_);
+      // se cayó o se le fue: los pies sueltan la posición poco a poco, sin brinco
+      d.wa = (d.wa || 0) - (P.dt_ || 1 / 60) / .2;
+      if (d.wa > 0 && d.pies) { const w = smooth(d.wa); P.pose.p[1] -= .07 * w; P.fk(); for (const S of ['L', 'R']) { const u = d.pies[S].u; if (u) pisa(P_, S, u[0], u[1], u[2], u[3], w, u[4]); } return; }
+      if (P.encima === capa_) P.encima = antes || null; if (o.a?.n !== 'rompeCae') P.pisar = true;
+    };
+    P.encima = capa_; P.pisar = false;
+  };
+
+  /* ---------- En los dribles de siempre: el que dribla y el que lo marca también pisan bien ---------- */
+  const acomoda = (P, S, w) => {
+    const mu = Jug.BI['muslo' + S] * 3, pe = Jug.BI['pie' + S], X = P.GP, x = X[pe * 3], y = X[pe * 3 + 1], z = X[pe * 3 + 2]; if (y > .34) return; // en el aire se deja como está
+    qe.fromArray(P.GQ, pe * 4); pt.set(0, 0, 1).applyQuaternion(qe);
+    const tiene = Math.atan2(pt.x, pt.z), sale = clamp((x - X[mu]) * 1.6, -.8, .8); // la punta se abre hacia donde va la pierna
+    pisa(P, S, x, y, z, sale + clamp(gira(tiene - sale), -.35, .35), w, clamp((y - .12) / .15));
+  };
+  Rompe.cuida = (j, P) => {
+    const dt = Pa._dt || 1 / 60, h = Bola.due;
+    const va = Pa.on && Pa.fase === 'juego' && Bola.est === 'dribla' && h && !j.gn && !j.gd && !j.a && !(j.piso > 0) && !(j.alt > .02) && !(P.ac && !P.ac.capa) && (h === j || j.eq !== h.eq && Math.hypot(j.x - h.x, j.z - h.z) < 2.6);
+    j.pw = clamp((j.pw || 0) + (va ? dt / .15 : -dt / .2)); const w = smooth(j.pw) * (1 - smooth((P.v - 3) / 1.5)); // corriendo duro manda la carrera
+    if (w > .001) { acomoda(P, 'L', w); acomoda(P, 'R', w); }
+  };
+
   /* ---------- Empezar ---------- */
   const listo = j => j && Pa.on && !Pa.pausa && !Pa.repe && Pa.fase === 'juego' && !Pa.c.auto && Bola.due === j && Pa.libre(j) && !j.gn && !j.gira && !(j.ret > 0) && !(j.piso > 0) && !j.saca && Pa.lado(j.eq) * j.x > .6 && Pa.dAro(j) > 3.2;
   Rompe.puede = j => listo(j) && !((j.rompeT || -99) > Pa.reloj - ESPERA);
@@ -41,7 +121,7 @@ const Rompe = window.Rompe = {};
     if (!Rompe.puede(j)) return false; if (j.mv && j.mv.va && j.mv.u < .7) return false; if (Bola.est === 'mano') Pa.pica(j); if (Bola.est !== 'dribla' || !j.dr) return false;
     j.mv = null;
     const l = Pa.lado(j.eq), a0 = angDe(l * ARO_X - j.x, -j.z), fx = Math.sin(a0), fz = Math.cos(a0), E = j.P.esc;
-    const g = j.gn = { t: 0, i: 0, tau: 0, lanzado: false, te: 0, w: 0, sale: false, ocupa: true, s: j.dr.s1, a0, ang: a0, fx, fz, rx: -fz, rz: fx, x0: j.x, z0: j.z, u: 0, v: 0, k: 1, kw: 1, E, def: null };
+    const g = j.gn = { t: 0, i: 0, tau: 0, lanzado: false, te: 0, w: 0, sale: false, ocupa: true, s: j.dr.s1, a0, ang: a0, fx, fz, rx: -fz, rz: fx, x0: j.x, z0: j.z, u: 0, v: 0, k: 1, kw: 1, E, def: null, pie: {} };
     // que el paso no lo saque de la cancha: si no cabe, abre menos
     const cabe = () => [[1.84, .92], [1.42, .70], [.96, -.66]].every(([u, w]) => { const [x, z] = enCancha(g, u * E, w * E); return Math.abs(z) < CZ - .35 && l * x > .45; });
     while (g.k > .25 && !cabe()) g.k -= .15; while (g.kw > .15 && !cabe()) g.kw -= .17;
@@ -50,7 +130,7 @@ const Rompe = window.Rompe = {};
     const antes = j.P.encima; g.capa = P => { antes?.(P); capa(j, P); }; g.antes = antes; j.P.encima = g.capa;
     // el que lo cuida: el más cercano que tenga por delante
     let q = null, m = 2.9; for (const o of Pa.eq[1 - j.eq].J) { if (o.piso > 0 || o.alt > .05 || !Pa.libre(o)) continue; const dx = o.x - j.x, dz = o.z - j.z, d = Math.hypot(dx, dz); if (d < m && dx * fx + dz * fz > -.25) { m = d; q = o; } }
-    if (q) { const dx = q.x - j.x, dz = q.z - j.z; g.def = q; q.gd = { h: j, u0: (dx * g.rx + dz * g.rz) * g.s / E, w0: clamp((dx * fx + dz * fz) / E, .95, 1.6), decidido: false }; q.tr = Pa.reloj + 2.6; q.brin = 0; q.manos = 0; }
+    if (q) { const dx = q.x - j.x, dz = q.z - j.z; g.def = q; q.gd = { h: j, u0: (dx * g.rx + dz * g.rz) * g.s / E, w0: clamp((dx * fx + dz * fz) / E, .95, 1.6), decidido: false }; q.tr = Pa.reloj + 2.6; q.brin = 0; q.manos = 0; viste(q); }
     UI.dato?.('Rompetobillos', '#ffd23a', j); Pa.ev('arranca', { j });
     return true;
   };
@@ -110,7 +190,8 @@ const Rompe = window.Rompe = {};
 
   /* ---------- La caída: se abre de piernas, mete la mano, se sienta y se levanta ---------- */
   Jug.VIRTUAL.rompeCae = ['sentado_', 2.9];
-  Jug.GESTOS.rompeCae = (P, dt) => {
+  Jug.GESTOS.rompeCae = (P, dt) => { caida(P, dt); tobillo(P, 'L'); tobillo(P, 'R'); };
+  const caida = (P, dt) => {
     const a = P.ac; a.tt = (a.tt || 0) + (dt || 0); const t = a.tt, m = P.mz || 1;
     // el tiempo del movimiento de sentarse: entra tarde, se queda sentado y después se para
     a.t = t < .30 ? .02 : t < .80 ? lerp(.02, .52, (t - .30) / .50) : t < 2.0 ? lerp(.52, .95, (t - .80) / 1.2) : .95 + (t - 2.0) * 1.3;
@@ -122,8 +203,8 @@ const Rompe = window.Rompe = {};
     // la pierna de ese lado se le va; la otra se queda atrás
     const fx = m * lerp(.28, .74, res), tx = -m * lerp(.24, .06, res);
     const afuera = m > 0 ? 'L' : 'R', adentro = m > 0 ? 'R' : 'L';
-    P.pierna(afuera, lerp(m > 0 ? lx : rx, fx, w), lerp(m > 0 ? ly : ry, .11, w), lerp(m > 0 ? lz : rz, .22, w));
-    P.pierna(adentro, lerp(m > 0 ? rx : lx, tx, w), lerp(m > 0 ? ry : ly, .11, w), lerp(m > 0 ? rz : lz, -.24, w));
+    pisa(P, afuera, lerp(m > 0 ? lx : rx, fx, w), lerp(m > 0 ? ly : ry, .11, w), lerp(m > 0 ? lz : rz, .22, w), m * .55, w);
+    pisa(P, adentro, lerp(m > 0 ? rx : lx, tx, w), lerp(m > 0 ? ry : ly, .11, w), lerp(m > 0 ? rz : lz, -.24, w), -m * .30, w);
     // los brazos buscan el balance y uno va al piso
     const S = afuera, sg = m, S2 = adentro, n = V(), f = V(), pol = V(), p = V();
     if (w > .001) { p.set(-sg * .50, 1.30 - .24 * res, .22); n.set(0, -1, 0); f.set(-sg * .9, .1, .4).normalize(); pol.set(-sg * .3, -.8, -.5); P.brazo(S2, p, n, f, w, pol); }
@@ -139,9 +220,14 @@ const Rompe = window.Rompe = {};
     const X = P.GP, c2 = Jug.BI.col2 * 3, ya = Math.atan2(X[c2 + 2] - X[2], X[c2 + 1] - X[1]), i = inc - Math.max(0, ya - .20) * .7;
     P.tuerce('cadera', i * .35 * w, tuer * .25 * w, lado * .25 * w); P.fk(); P.tuerce('col1', i * .35 * w, tuer * .35 * w, lado * .40 * w); P.fk(); P.tuerce('col2', i * .30 * w, tuer * .40 * w, lado * .35 * w); P.tuerce('cuello', -Math.max(0, i) * .62 * w, -tuer * .7 * w, -lado * .6 * w); P.fk();
     const uno = s > 0 ? 'R' : 'L', dos = s > 0 ? 'L' : 'R';
+    // los pies se abren hacia donde se va; el que está pisando no gira sobre el tabloncillo
+    const dt = P.dt_ || 1 / 60, rot = P.g.rotation.y, voltea = clamp((j.vx * Math.cos(rot) - j.vz * Math.sin(rot)) / 2.2, -1, 1) * 38 * RAD;
     for (const [S, K, A] of [[uno, PIE1, SUBE1], [dos, PIE2, SUBE2]]) {
-      const [x, z] = enCancha(g, K(t, 1) * g.E, K(t, 2) * g.E); v.set(x, P.g.position.y, z); P.aCuerpo(v);
-      P.pierna(S, v.x, .106 + arco(t, A), v.z, w);
+      const [x, z] = enCancha(g, K(t, 1) * g.E, K(t, 2) * g.E), sube_ = arco(t, A), meta = rot + voltea + (S === 'L' ? 12 : -12) * RAD, p = g.pie[S] ||= { x, z, yaw: meta };
+      const mueve = sube_ > .004 || Math.hypot(x - p.x, z - p.z) > .35 * dt; p.x = x; p.z = z;
+      p.yaw += gira(meta - p.yaw) * (1 - Math.exp(-dt * (mueve ? 18 : 2.5))); p.yaw = meta + clamp(gira(p.yaw - meta), -.6, .6);
+      v.set(x, P.g.position.y, z); P.aCuerpo(v);
+      pisa(P, S, v.x, .106 + sube_, v.z, gira(p.yaw - rot), w, clamp(sube_ / .1));
     }
     // la mirada: primero a él, y al final, clavada en el que quedó en el piso
     const o = g.def; if (o && (g.i >= 3 || m > 0)) { const c = o.P.junta('cabeza', w_); o.P.aMundo(c); P.mira = g.mira ||= V(); g.mira.copy(c); if (m > 0) { P.tuerce('cabeza', .10 * m * w, 0, 0); P.tuerce('cuello', .06 * m * w, 0, 0); P.fk(); } }
@@ -165,6 +251,12 @@ const Rompe = window.Rompe = {};
     const esp = ve && !Rompe.puede(j), pad = Mando.ult === 'pad', letra = pad ? (Control.ps ? 'L2' : 'LT') : 'R', k = ve + '|' + esp + '|' + pad + '|' + letra; if (k === visto) return; visto = k;
     b.hidden = !ve; b.classList.toggle('esp', esp); const t = b.lastElementChild; t.className = pad ? 'l_lb' : ''; t.textContent = letra;
   };
-  const tic = UI.tick; UI.tick = dt => { tic(dt); try { pinta(); } catch (e) { console.warn('rompe', e); } };
+  // se le avisa a cada jugador que, ya puesta la pose, se revise los pies (antes de acomodar las manos)
+  const engancha = j => {
+    const P = j.P; P.duenoPies = j; if (P.conPies) return; P.conPies = true;
+    const tick = P.tick; let de = null, junto = null;
+    P.tick = (dt, manos) => { if (manos && manos !== de) { de = manos; junto = Q => { Rompe.cuida(P.duenoPies, Q); de(Q); }; } return tick(dt, manos && junto); };
+  };
+  const tic = UI.tick; UI.tick = dt => { tic(dt); try { pinta(); if (Pa.on) Pa.J.forEach(engancha); } catch (e) { console.warn('rompe', e); } };
   addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && Pa.on && UI.modo === 'juego' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { Mando.ult = 'pc'; Rompe.dale(); } });
 }
