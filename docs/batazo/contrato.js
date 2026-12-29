@@ -13,7 +13,7 @@ const TIENDA = [
 const caraNueva = y => { if (!y || y.cv === 2) return y; const { piel, ...z } = y; return { ...z, cara: [[3, 8], [1, 8], [0, 0], [2, 2], [7, 7]][piel ?? 1]?.[(y.cara || 0) % 2] ?? 1, barba: y.barba ? 1 : 0, medias: 1, cv: 2 }; };
 const Banco = {
   /* ---------- Cuánto vales y qué te ofrecen ---------- */
-  valor(y = G.yo, s = null, x = {}) { const n = nivelY(y), pr = s?.vb > 7 ? s.h / s.vb : .27, fb = clamp(1 + (pr - .27) * 2.2 + ((s?.hr ?? 3) - 3) * .035 + (x.mvp ? .35 : 0) + (x.campeon ? .15 : 0) + (x.oro ? .15 : 0) + Math.min(.2, (s?.br || 0) * .012), .72, 2.3), fp = s?.lo > 26 ? clamp(1 + (3.6 - s.lc * 27 / s.lo) * .17 + (s.lk * 27 / s.lo - 8) * .03 + (s.lg - s.lp) * .03 + (x.cy ? .35 : 0) + (x.campeon ? .15 : 0), .72, 2.3) : 1, f = !esP(y) ? fb : y.dos ? Math.min(2.4, Math.max(fb, fp) * 1.12) : fp; return redondo(4.2e5 * Math.pow(1.075, n - 35) * f); },
+  valor(y = G.yo, s = null, x = {}) { const n = nivelY(y), q = DIF[x.d ?? 1].pr, pr = s?.vb > 7 ? s.h / s.vb - q.avg : .27, fb = clamp(1 + (pr - .27) * 2.2 + ((s?.hr ?? 3) / (s ? q.m : 1) - 3) * .035 + (x.mvp ? .35 : 0) + (x.campeon ? .15 : 0) + (x.oro ? .15 : 0) + Math.min(.2, (s?.br || 0) * .012), .72, 2.3), fp = s?.lo > 26 ? clamp(1 + (3.6 + q.efe - s.lc * 27 / s.lo) * .17 + (s.lk * 27 / s.lo / q.l - 8) * .03 + (s.lg - s.lp) * .03 + (x.cy ? .35 : 0) + (x.campeon ? .15 : 0), .72, 2.3) : 1, f = !esP(y) ? fb : y.dos ? Math.min(2.4, Math.max(fb, fp) * 1.12) : fp; return redondo(4.2e5 * Math.pow(1.075, n - 35) * f); },
   ultimo: () => G.historial[G.historial.length - 1] || null,
   numeros(o, a = o.a) { if (o.pr) { const q = CATS[o.pr], b = redondo(o.s); return { sal: q.s, bono: b, jr: q.jr, tot: b + q.s }; } const [k, b] = PLAZO[a], sal = redondo(o.s * k), bono = redondo(o.s * o.b * b); return { sal, bono, jr: redondo(o.s * o.j, 5e3), tot: sal * a + bono }; },
   oferta(e, v, k) { return { e, s: redondo(v * k), s0: redondo(v * k), t: +rnd(1.07, 1.34).toFixed(3), p: 3, a: 2, b: +rnd(.07, .2).toFixed(3), j: +rnd(.005, .017).toFixed(4), u: 0, f: 0, d: rnd(FRASEG.length) | 0 }; },
@@ -22,7 +22,7 @@ const Banco = {
     const c = o.c ?? cat(), mio = c === cat() && !o.sin, h = this.ultimo(), v = o.bono || this.vale(c, h), L = [0, 1, 2, 3, 4, 5].filter(i => i !== (mio ? G.eq : o.no)).sort(() => Math.random() - .5).slice(0, o.n || 3), ks = [rnd(1.06, 1.24), rnd(.9, 1.08), rnd(.8, .98), rnd(.72, .9), rnd(.66, .84), rnd(.6, .8)];
     G.vale = v; G.oferta = [...(mio ? [this.oferta(G.eq, v, rnd(.93, 1.1))] : []), ...L.map((e, i) => ({ ...this.oferta(e, v, ks[i]), ...(o.bono ? { pr: c } : {}) }))]; if (c > 5) for (const x of G.oferta) if (x.s < CATS[6].s) x.s = x.s0 = CATS[6].s; if (c === cat()) delete G.ofc; else G.ofc = c;
   },
-  vale(c, h = this.ultimo()) { const v = this.valor(G.yo, h?.s || (G.stats.vb > 7 || G.stats.lo > 26 ? G.stats : null), h || {}); return c > 5 ? Math.max(CATS[6].s, redondo(v * 4)) : v; },
+  vale(c, h = this.ultimo()) { const v = this.valor(G.yo, h?.s || (G.stats.vb > 7 || G.stats.lo > 26 ? G.stats : null), h || { d: Dif.temp() }); return c > 5 ? Math.max(CATS[6].s, redondo(v * 4)) : v; },
   pide(o) { // pedir más: 'sube', 'ultima' (no hay más) o 'fuera' (se paran de la mesa)
     if (o.u || o.f) return 'ultima'; const n = redondo(o.s * rnd(1.05, 1.12)); o.p--; if (n <= o.s0 * o.t) { o.s = n; if (o.p < 1) o.u = 1; return 'sube'; } if (o.e === G.eq && G.ofc === undefined || o.p > 0 && Math.random() < .55 || G.oferta.filter(x => !x.f).length < 3) { o.u = 1; return 'ultima'; } o.f = 1; return 'fuera';
   },

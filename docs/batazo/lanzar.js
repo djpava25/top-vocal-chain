@@ -37,7 +37,7 @@ const Medidor = { // sube del suelo a la marca dorada; e es el elemento
 // op, cuando lanzas en la carrera: libre (sin reloj), tol (el margen que te da el control), suelta y quiebre propios, y lo que dice la guía
 function elegir(ses, op = {}) {
   return new Promise(fin => {
-    const L = $('#lanza'), sv = $('#blanco'), pu = $('#punto'), ha = $('#aroL'), co = $('#cola'), md = $('#med'), ah = Du.real ? () => performance.now() : () => reloj * 1000, t0 = ah(), fino = op.tol ? clamp(op.tol * 1.1, .034, .06) : .04, sue = op.suelta || sueltaDe, qu = op.quiebre || (t => QUIEBRE[t]); // practicando, la pausa también para el reloj
+    const L = $('#lanza'), sv = $('#blanco'), pu = $('#punto'), ha = $('#aroL'), co = $('#cola'), md = $('#med'), ah = Du.real ? () => performance.now() : () => reloj * 1000, t0 = ah(), fino = op.tol ? clamp(op.tol * 1.1, .034 * Math.min(1, op.fino || 1), .06 * Math.max(1, op.fino || 1)) : .04, sue = op.suelta || sueltaDe, qu = op.quiebre || (t => QUIEBRE[t]); // practicando, la pausa también para el reloj
     let est = 'apunta', p = null, tA = 0, dedo = null, listo = false, tAnt = '', gr = 0, sobre = false, tMov = -9, C = { x: Mo.w / 2, y: Mo.h / 2, k: 100 }, sB = 1, vis = '';
     L.className = ''; L.dataset.est = 'apunta'; L.dataset.z = pit?.zurdo ? 1 : 0; md.style.setProperty('--f0', ((LLENA - fino) / SEPASA).toFixed(4)); md.style.setProperty('--f1', ((LLENA + fino) / SEPASA).toFixed(4)); Medidor.pon(0); Medidor.dice(''); Tecla.prepara();
     const guia = t => { $('#guia').textContent = t; };

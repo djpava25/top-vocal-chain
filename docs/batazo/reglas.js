@@ -39,13 +39,13 @@ const avg = s => s.vb ? (s.h / s.vb).toFixed(3).replace(/^0/, '') : '.000', nive
 const borde = (x, y) => 1.2 - .6 * smooth((Math.max(Math.abs(x) / .27, Math.abs(y - .85) / .35) - .35) / .75); // en los duelos, el margen del bateador: 1.2 por el medio, .6 en las esquinas
 
 /* ---------- Física del batazo ---------- */
-const xNv = nv => NV[nv].x ?? nv; // dificultad en una sola medida: los niveles 0 a 5 y los de las otras ligas
+const xNv = nv => NV[nv].x ?? nv, xB = nv => xNv(NV[nv].b ?? nv); // qué tan dura es una liga, en una sola medida: los niveles 0 a 5 y los de las otras ligas. xB: sin contar la dificultad que escogiste
 const G0 = 9.81, ROCE = .0046, DT = 1 / 60, TIRO = 32;
 // Los tres swings. 0 normal; 1 de poder: sale más duro y más alto, con menos margen; 2 de contacto: más margen, pero sale más suave y más baja
 const SWING = [{ n: 'Normal', t: 1, r: 1, v: 1, la: 0 }, { n: 'Poder', t: .68, r: .76, v: 1, la: 5 }, { n: 'Contacto', t: 1.2, r: 1.3, v: .88, la: -2 }], cualSw = p => p === 2 ? 2 : p ? 1 : 0;
 const F = {
-  ventana: (at, nv, poder) => (.092 + at.con * .00034 - xNv(nv) * .006 - (NV[nv].aprieta ? .010 : 0)) * SWING[cualSw(poder)].t,
-  radio: (at, nv, poder) => (.168 + at.con * .00072 - xNv(nv) * .008 - (NV[nv].aprieta ? .018 : 0)) * SWING[cualSw(poder)].r,
+  ventana: (at, nv, poder) => (.092 + at.con * .00034 - xB(nv) * .006 - (NV[nv].aprieta ? .010 : 0)) * SWING[cualSw(poder)].t * (NV[nv].kv || 1),
+  radio: (at, nv, poder) => (.168 + at.con * .00072 - xB(nv) * .008 - (NV[nv].aprieta ? .018 : 0)) * SWING[cualSw(poder)].r * (NV[nv].kr || 1),
   // dx, dy: distancia del toque a la bola. terr: segundos, negativo = temprano
   contacto(dx, dy, terr, at, nv, poder, bor = 1) {
     const w = cualSw(poder), S = SWING[w], W = this.ventana(at, nv, w) * bor, Rr = this.radio(at, nv, w) * bor, d = Math.hypot(dx, dy) / Rr, tt = Math.abs(terr) / W;
@@ -115,7 +115,7 @@ const P = {
       if (!m.alta && m.ent >= IN && (m.casa ? m.yo > m.el : m.el > m.yo)) return this.cerrar(m);
       const mio = this.mio(m); if (mio && m.idx === 2 && batea()) return 'yo'; if (!mio && m.lz?.act) { if (Lomita.toca(m)) return 'lanza'; if (m.lz.act) { Lomita.simula(m); continue; } } if (!mio && Defensa.toca(m)) return 'def'; const y0 = m.yo;
       const quien = mio ? apell()[(m.idx * 2 + G.eq * 3) % 20] : ''; if (mio) m.idx = (m.idx + 1) % 9;
-      const a = (mio ? .02 : m.f * .09 - .03 + (Defensa.i() > 0 ? .012 : 0)), x = Math.random(); let n = 0, t = '';
+      const a = (mio ? .02 - Dif.d().eq : m.f * .09 - .03 + (Defensa.i() > 0 ? .012 : 0) + Dif.d().eq), x = Math.random(); let n = 0, t = '';
       if (x < .085) { this.boleto(m, quien || 'x'); t = 'base por bolas'; } else if (x < .24 + a) { n = 1; t = 'sencillo'; } else if (x < .285 + a) { n = 2; t = 'doble'; } else if (x < .29 + a) { n = 3; t = 'triple'; } else if (x < .315 + a) { n = 4; t = 'jonrón'; } else { m.outs++; t = ['ponchado', 'rodado y out', 'elevado y out'][rnd(3) | 0]; if (mio && t === 'ponchado') m.lanz = { k: (m.lanz?.k || 0) + 1 }; }
       if (n) { m.hits[m.alta ? 0 : 1]++; let c = 0; const nb = [0, 0, 0, 0]; for (let b = 3; b > 0; b--) if (m.bases[b]) { const d = b + n + (n === 1 && b === 2 && Math.random() < .55 ? 1 : 0); if (d > 3) c++; else nb[d] = m.bases[b]; } if (n > 3) c++; else nb[n] = quien || 'x'; m.bases = nb; this.anota(m, c); if (c) t += c > 1 ? `, ${c} carreras` : ', 1 carrera'; }
       if (mio && (batea() || m.yo > y0)) m.log.push(`${quien}: ${t}`); if (m.log.length > 4) m.log.shift();
@@ -133,7 +133,7 @@ const REG = 10, RRJ = 6, regs = () => CT().reg; // juegos de la temporada regula
 const CAL = (() => { const R = []; let r = [1, 2, 3, 4, 5]; for (let v = 0; v < 5; v++) { const o = [0, ...r]; R.push([0, 1, 2].map(i => (v + i) % 2 ? [o[i], o[5 - i]] : [o[5 - i], o[i]])); r = [r[4], ...r.slice(0, 4)]; } return R.concat(R.map(j => j.map(([a, b]) => [b, a]))); })();
 const RR4 = [[[0, 3], [1, 2]], [[2, 0], [3, 1]], [[0, 1], [2, 3]], [[3, 0], [2, 1]], [[0, 2], [1, 3]], [[1, 0], [3, 2]]]; // [visita, casa]
 const T = {
-  nueva: (eq, nv, extra = {}) => ({ fase: 'reg', j: 0, sreg: null, sfin: null, sf: 0, tabla: EQ.map((_, i) => ({ g: 0, p: 0, f: i === eq ? 0 : clamp(rnd(-.55, .55) + (cat() === 5 ? nv * .07 : cat() > 5 ? .28 : 0), -.6, .85) })), rr: null, serie: null, stats: vacio(), ...extra }),
+  nueva: (eq, nv, extra = {}) => ({ fase: 'reg', j: 0, sreg: null, sfin: null, sf: 0, tabla: EQ.map((_, i) => ({ g: 0, p: 0, f: i === eq ? 0 : clamp(rnd(-.55, .55) + (cat() === 5 ? nv * .07 : cat() > 5 ? .28 : 0), -.6, .85) })), rr: null, serie: null, dt: undefined, stats: vacio(), ...extra }), // dt: el nivel más fácil que has usado en la temporada
   orden(t = G.tabla, ids) { return t.map((x, i) => ({ ...x, i: ids ? ids[i] : i })).sort((a, b) => b.g - a.g || (a.i === G.eq ? -1 : b.i === G.eq ? 1 : b.f - a.f)); },
   par() { if (G.fase === 'reg') return CAL[(G.j + G.temp - 1) % REG].find(p => p.includes(G.eq)); return RR4[G.j].map(p => p.map(k => G.rr.eqs[k])).find(p => p.includes(G.eq)); },
   hoy() { // el juego que toca
@@ -158,6 +158,6 @@ const T = {
   },
   fin(r) { // cierra la temporada
     const k = cat(), s = G.stats, pr = s.vb ? s.h / s.vb : 0, ef = s.lo > (k < 5 ? 45 : 90) ? s.lc * 27 / s.lo : 99; const P_ = k >= 5 ? Premios.temporada(k, r) : null; // en la pelota dominicana y en las Grandes Ligas los premios se compiten
-    const mvp = P_ ? !!P_.won.mvp : pr >= .38 && s.hr >= 4, oro = P_ ? !!P_.won.guante : (s.dj || 0) >= 16 && (s.de || 0) < 2 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .36 : .24), cy = P_ ? !!P_.won.lanz : ef <= 2 && s.lk * 3 >= s.lo; if (k === 6) G.nGL = Clasico.mayores() + 1; const sube = k === 5 && G.nv < 5 && (r.fuera !== 'reg' || pr >= .3 || ef <= 3); if (k > 5 && (r.campeon || pr >= .33 || ef <= 2.6)) G.ngl = Math.min(4, (G.ngl || 0) + 1); const f = { ed: G.yo.edad, eq: G.eq, cat: k, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera, ...(oro ? { oro } : {}), ...(cy ? { cy } : {}), ...(P_ ? { pr: P_.pr } : {}) }; if (cy) G.cy = (G.cy || 0) + 1; if (oro) { G.oros = (G.oros || 0) + 1; G.yo.pts += 6; } G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; if (!(k === 5 && G.gl)) G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); Banco.cierre(); return { ...r, cierre: f, sube, de };
+    const D = DIF[Dif.temp()], q = D.pr, mvp = P_ ? !!P_.won.mvp : pr >= .38 + q.avg && s.hr >= Math.round(4 * q.m), oro = P_ ? !!P_.won.guante : (s.dj || 0) >= 16 && (s.de || 0) < 2 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .36 : .24), cy = P_ ? !!P_.won.lanz : ef <= 2 + q.efe && s.lk * 3 >= s.lo * q.l; if (k === 6) G.nGL = Clasico.mayores() + 1; const sube = k === 5 && G.nv < 5 && (r.fuera !== 'reg' || pr >= .3 + q.avg || ef <= 3 + q.efe); if (k > 5 && (r.campeon || pr >= .33 + q.avg || ef <= 2.6 + q.efe)) G.ngl = Math.min(4, (G.ngl || 0) + 1); const f = { ed: G.yo.edad, eq: G.eq, cat: k, temp: G.temp, s: { ...s }, mvp, campeon: !!r.campeon, caribe: r.caribe === 'gano', fuera: r.fuera, ...(D === DIF[1] ? {} : { d: Dif.temp() }), ...(oro ? { oro } : {}), ...(cy ? { cy } : {}), ...(P_ ? { pr: P_.pr } : {}) }; if (cy) G.cy = (G.cy || 0) + 1; if (oro) { G.oros = (G.oros || 0) + 1; G.yo.pts += 6; } G.historial.push(f); if (mvp) G.mvp++; if (r.campeon) G.yo.pts += 6; if (r.caribe === 'gano') G.yo.pts += 6; const de = G.nv; if (sube) G.nv++; if (!(k === 5 && G.gl)) G.yo.edad++; G.temp++; Object.assign(G, this.nueva(G.eq, G.nv)); Banco.cierre(); return { ...r, cierre: f, sube, de };
   },
 };

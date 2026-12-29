@@ -1,7 +1,7 @@
 // El PCI: el círculo con que se batea. Lo llevas hasta donde viene la bola y el swing sale desde ahí, con el control, el ratón, el teclado o el dedo.
 const COLSW = ['#ffffff', '#ff6a32', '#4fc3ff'], COLBATE = ['#ffe21a', '#ff7a2e', '#4fc3ff'];
 const Pci = {
-  on: false, f: '', x: 0, y: .85, tx: 0, ty: .85, a: 0, k: 1, n: 0, c: '#ffffff', b: null, sw: null, d: null, rat: null, r: .2, r0: .2, bor: 1, o: [0, 0], q: null, g: null, arcos: 0, kv: 0,
+  on: false, f: '', x: 0, y: .85, tx: 0, ty: .85, a: 0, k: 1, n: 0, c: '#ffffff', b: null, sw: null, d: null, rat: null, r: .2, r0: .2, bor: 1, o: [0, 0], q: null, g: null, arcos: 0, kv: 0, D: DIF[1], // D: la dificultad con que entró este lanzamiento
   modo: () => Control.usa || Ajustes.bateo !== 'toque', // si no, se batea tocando la bola, como antes
   ayuda: () => { const v = Ajustes.pci ?? 1; return Du.on && Du.real ? Math.min(1, v) : v; }, // 0: lo mueves tú solo; 1: al final te ayuda un poco; 2: se mueve solo, menos contra otra persona
   bate: () => Ajustes.forma !== 'circulo', col: w => (Pci.bate() ? COLBATE : COLSW)[w],
@@ -9,13 +9,13 @@ const Pci = {
   VEL: [null, { palo: .40, pega: 45, tecla: 1.5, dedo: 1.7 }, { palo: .45, pega: 90, tecla: 2.4, dedo: 2.5 }, { palo: .52, pega: 200, tecla: 3.4, dedo: 3.5 }], vel: () => Pci.VEL[Ajustes.vel] || Pci.VEL[2],
   lejos: () => Pci.modo() ? 'El PCI quedó lejos de la bola' : 'Tocaste lejos de la bola',
   punto() { // dónde va el bate. Con la ayuda, si ya lo tenías cerca, se acomoda un poco al soltar el swing; mientras lo mueves va libre
-    const q = this.q; if (q && this.ayuda() === 1) { const w = .45 * (1 - smooth((Math.hypot(this.x - q.X, this.y - q.Y) - .12) / .2)); this.x += (q.X - this.x) * w; this.y += (q.Y - .012 - this.y) * w; } return V(this.x, this.y, 0);
+    const q = this.q; if (q && this.ayuda() === 1) { const w = .45 * this.D.ay * (1 - smooth((Math.hypot(this.x - q.X, this.y - q.Y) - .12) / .2)); this.x += (q.X - this.x) * w; this.y += (q.Y - .012 - this.y) * w; } return V(this.x, this.y, 0);
   },
   gira() { const h = -.80 * lado() - this.x, v = 1.24 + (this.y - .85) * .5 - this.y, l = Math.hypot(h, v); this.g = this.bate() ? [h / l, v / l] : null; this.arcos = Ajustes.forma === 'arcos' ? 1 : 0; }, // el mango siempre mira a las manos del bateador: en la bola baja el bate se para y en la alta se acuesta
 
   /* ---------- Un lanzamiento ---------- */
-  entra(at, nv, bor) {
-    const a = rnd(6.283), s = Math.abs(gauss()) * (.17 - Math.min(99, at.con) * .0009); this.o = [Math.cos(a) * s, Math.sin(a) * s - .015]; // cuando se mueve solo, el bateador con mejor contacto lo pone más cerca
+  entra(at, nv, bor, D = DIF[1]) {
+    this.D = D; const a = rnd(6.283), s = Math.abs(gauss()) * (.17 - Math.min(99, at.con) * .0009) * D.auto; this.o = [Math.cos(a) * s, Math.sin(a) * s - .015]; // cuando se mueve solo, el bateador con mejor contacto lo pone más cerca
     this.on = true; this.sw = this.b = null; this.n = 0; this.k = 1; this.q = null; this.kv = 0; this.c = this.col(0); this.r0 = F.radio(at, nv, 0); this.bor = bor; UI.poder = 0; if (this.f !== 'raton') this.centra(); if (Tecla.pc) document.activeElement?.blur?.(); $('#mundo').style.cursor = 'none'; this.pinta();
   },
   centra() { this.tx = 0; this.ty = .85; const d = this.d; if (d) { d.x0 = d.x; d.y0 = d.y; d.px = 0; d.py = .85; } },
@@ -87,10 +87,10 @@ const Pci = {
   aro: ya => Pci.bate() ? ya ? '#4dff88' : '#ffffff' : ya ? '#ffffff' : '#ffd21a', // el aro que marca la bola; con el bate amarillo, el aro es blanco y se pone verde cuando es la hora
   dibujo: () => Pci.bate() ? `<svg class="dpci" viewBox="-60 -44 120 88" aria-hidden="true"><defs><linearGradient id="gba" gradientUnits="userSpaceOnUse" x1="14" x2="50" y1="0" y2="0"><stop offset="0" stop-color="#ffe21a"/><stop offset="1" stop-color="#ffe21a" stop-opacity="0"/></linearGradient></defs><g class="pal gr" style="--c:#ffe21a" transform="translate(16 10)">${Pci.palito(-.9, .44, 1.75)}</g></svg>` : '<svg class="dpci" viewBox="-60 -44 120 88" aria-hidden="true"><path d="M-24 -9A26 26 0 0 1 -9 -24M9 -24A26 26 0 0 1 24 -9M24 9A26 26 0 0 1 9 24M-9 24A26 26 0 0 1 -24 9"/><path class="f" d="M0 -29v7M0 22v7M-29 0h7M22 0h7"/><circle class="f" r="19"/><circle class="f" r="33" stroke-dasharray="2.5 4"/><path class="h" d="M-5 -4h10v4l-5 5l-5 -5z"/></svg>',
   leccion() {
-    const q = this.aparato(), l = Control.l, auto = this.ayuda() === 2, ver = this.bate() ? ' y se ponga verde' : ''; this.vio();
-    const mueve = auto ? '<b>El PCI se mueve solo</b> hasta donde viene la bola. Tú pones el tiempo.' : `<b>Lleva el PCI hasta la bola</b> ${{ pad: 'con la palanca izquierda', pc: 'con el ratón, o con W A S D', tel: Giro.quiere() ? 'deslizando el pulgar izquierdo por la pantalla' : 'deslizando un dedo por la pantalla' }[q]}. El aro ${this.bate() ? 'blanco' : 'amarillo'} te marca por dónde viene.`;
-    const tira = { pad: `<b>Dale cuando el aro se cierre${ver}:</b> ${l(0)} es el swing normal, ${l(2)} el de poder y ${l(1)} el de contacto.`, pc: `<b>Dale cuando el aro se cierre${ver}:</b> clic o espacio es el swing normal, clic derecho o E el de poder, y Q el de contacto.`, tel: `<b>${Giro.quiere() ? 'Con el pulgar derecho' : 'Con el otro dedo'}, toca el swing</b> cuando el aro se cierre${ver}: normal, poder o contacto.` }[q];
-    return `<h2>Cómo se batea</h2><div class="qpci">${this.dibujo()}<p>${this.bate() ? 'Este bate es tu PCI. Pon el punto donde viene la bola: ahí es donde más duro le das.' : 'Este es tu PCI. Ahí es donde va a pasar el bate.'}</p></div><ol class="pasos"><li>${mueve}</li><li>${tira}</li><li><b>Un poquito debajo de la bola</b> la elevas y buscas el jonrón.</li></ol><p class="nota">Con poder la bola va más lejos, pero el PCI se achica. Con contacto se agranda, y sale más suave: bueno para cuando tienes dos strikes. Si viene fuera del cuadro, no le tires. En Pausa le cambias la velocidad, la forma y la ayuda al PCI.</p>`;
+    const q = this.aparato(), l = Control.l, auto = this.ayuda() === 2, sin = Dif.d().aro <= 0, ver = sin ? 'la bola vaya llegando al plato' : `el aro se cierre${this.bate() ? ' y se ponga verde' : ''}`; this.vio();
+    const mueve = auto ? '<b>El PCI se mueve solo</b> hasta donde viene la bola. Tú pones el tiempo.' : `<b>Lleva el PCI hasta la bola</b> ${{ pad: 'con la palanca izquierda', pc: 'con el ratón, o con W A S D', tel: Giro.quiere() ? 'deslizando el pulgar izquierdo por la pantalla' : 'deslizando un dedo por la pantalla' }[q]}. ${sin ? 'En este nivel no sale el aro: síguela con los ojos.' : `El aro ${this.bate() ? 'blanco' : 'amarillo'} te marca por dónde viene.`}`;
+    const tira = { pad: `<b>Dale cuando ${ver}:</b> ${l(0)} es el swing normal, ${l(2)} el de poder y ${l(1)} el de contacto.`, pc: `<b>Dale cuando ${ver}:</b> clic o espacio es el swing normal, clic derecho o E el de poder, y Q el de contacto.`, tel: `<b>${Giro.quiere() ? 'Con el pulgar derecho' : 'Con el otro dedo'}, toca el swing</b> cuando ${ver}: normal, poder o contacto.` }[q];
+    return `<h2>Cómo se batea</h2><div class="qpci">${this.dibujo()}<p>${this.bate() ? 'Este bate es tu PCI. Pon el punto donde viene la bola: ahí es donde más duro le das.' : 'Este es tu PCI. Ahí es donde va a pasar el bate.'}</p></div><ol class="pasos"><li>${mueve}</li><li>${tira}</li><li><b>Un poquito debajo de la bola</b> la elevas y buscas el jonrón.</li></ol><p class="nota">Con poder la bola va más lejos, pero el PCI se achica. Con contacto se agranda, y sale más suave: bueno para cuando tienes dos strikes. Si viene fuera del cuadro, no le tires. En Pausa le cambias la velocidad, la forma y la ayuda al PCI.</p>${Dif.avisoAro()}`;
   },
 };
 addEventListener('pointermove', e => { if (Pci.d || e.pointerType === 'mouse' && Pci.on) Pci.mueve(e); }, { passive: true });

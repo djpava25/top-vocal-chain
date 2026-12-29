@@ -48,9 +48,9 @@ const Clasico = {
   // La tabla del grupo: en empate, pasas tú y después el más fuerte
   orden() { const c = G.cm; return c.t.map((x, i) => ({ ...x, i })).sort((a, b) => b.g - a.g || (a.i === 0 ? -1 : b.i === 0 ? 1 : CLAS[c.A[b.i - 1]].f - CLAS[c.A[a.i - 1]].f)); },
   fin(como) {
-    const c = G.cm, s = c.s, pr = s.vb ? s.h / s.vb : 0, ef = s.lo ? s.lc * 27 / s.lo : 99;
-    const bueno = batea() && s.vb >= 8 && (pr >= .35 || s.hr >= 2 || s.ci >= 5) || esP() && s.lo >= 9 && ef <= 2.5 && s.lk >= 5;
-    const mejor = como === 'campeon' && (batea() && s.vb >= 8 && (pr >= .4 || s.hr >= 3 || s.ci >= 7) || esP() && s.lg >= 1 && ef <= 2.5);
+    const c = G.cm, s = c.s, pr = s.vb ? s.h / s.vb : 0, ef = s.lo ? s.lc * 27 / s.lo : 99, q = DIF[c.d ?? Dif.i()].pr;
+    const bueno = batea() && s.vb >= 8 && (pr >= .35 + q.avg || s.hr >= 2 || s.ci >= 5) || esP() && s.lo >= 9 && ef <= 2.5 + q.efe && s.lk >= 5;
+    const mejor = como === 'campeon' && (batea() && s.vb >= 8 && (pr >= .4 + q.avg || s.hr >= 3 || s.ci >= 7) || esP() && s.lg >= 1 && ef <= 2.5 + q.efe);
     const x = { ed: c.ed, fin: como, s: { ...s }, ...(mejor ? { mvp: true } : {}), ...(bueno ? { te: true } : {}) }; (G.clasicos ||= []).push(x); delete G.cm;
     const pts = (como === 'campeon' ? 10 : 0) + (mejor ? PREMIOS.cm.p : 0) + (bueno ? PREMIOS.te.p : 0); G.yo.pts += pts;
     const mv = [s.vb || !s.lo ? `${avg(s)}, ${s.hr} HR, ${s.ci} CI` : '', s.lo ? `${efe(s)} EFE, ${s.lk} K` : ''].filter(Boolean).join(' · ');

@@ -52,7 +52,8 @@ const Premios = {
     return { n: L[n], e: LIGAS[c][otros[Math.floor(this.azar(i * 9 + 2, c, t) * otros.length)]].ab };
   },
   // La línea con que el rival termina la temporada regular. j: cuántos juegos van (para la carrera a mitad de temporada)
-  linea(k, c = cat(), t = G.temp, j = CATS[c].reg) {
+  linea(k, c = cat(), t = G.temp, j = CATS[c].reg) { return Dif.rival(this.linea_(k, c, t, j)); },
+  linea_(k, c, t, j) {
     const i = this.CLAVES.indexOf(k), u = q => this.azar(i * 9 + 3 + q, c, t), gl = c > 5 ? 1 : 0, f = Math.min(1, j / CATS[c].reg), tot = v => Math.round(v * f), tasa = (v, q, a) => v + (u(q) - .5) * a * (1 - f), ent = (v, n) => v + Math.floor(u(n) * 1e3 % 1 * 2);
     if (k === 'cam') return { avg: tasa(.355 - gl * .01 + u(0) * .06, 6, .14) };
     if (k === 'hr') return { hr: tot(3 + gl + Math.floor(u(0) * 3)) };
@@ -93,14 +94,14 @@ const Premios = {
     if (k === 'guante') return this.guanteDe(s);
     if (k === 'bate') return vb && this.peso(me) >= this.peso(l);
     if (k === 'lanz') return ip && this.pesoL(me) >= this.pesoL(l);
-    if (k === 'mvp') return batea() && vb && me.avg >= .3 && this.peso(me) + extra >= this.peso(l) || esP() && ip && this.pesoL(me) + extra >= this.pesoL(this.linea('lanz', c, t, j)) + 14;
+    if (k === 'mvp') return batea() && vb && me.avg >= .3 + DIF[Dif.temp()].pr.avg && this.peso(me) + extra >= this.peso(l) || esP() && ip && this.pesoL(me) + extra >= this.pesoL(this.linea('lanz', c, t, j)) + 14;
     if (k === 'novato') return l.avg === undefined ? ip && this.pesoL(me) >= this.pesoL(l) : vb && this.peso(me) >= this.peso(l);
     return false;
   },
   // El MVP de la Serie Final: lo que hiciste solo en esos juegos
   serie() {
-    const a = G.sfin; if (!a) return 0; const d = k => (G.stats[k] || 0) - (a[k] || 0), vb = d('vb');
-    return batea() && (vb && d('h') / vb >= .333 && (d('hr') >= 1 || d('ci') >= 3) || d('hr') >= 2 || d('ci') >= 5) || esP() && (d('lg') >= 1 && d('lo') > 0 && d('lc') * 27 / d('lo') <= 3 || d('lk') >= 8) ? 1 : -1;
+    const a = G.sfin; if (!a) return 0; const d = k => (G.stats[k] || 0) - (a[k] || 0), vb = d('vb'), q = DIF[Dif.temp()].pr;
+    return batea() && (vb && d('h') / vb >= .333 + q.avg && (d('hr') >= 1 || d('ci') >= 3) || d('hr') >= 2 || d('ci') >= 5) || esP() && (d('lg') >= 1 && d('lo') > 0 && d('lc') * 27 / d('lo') <= 3 + q.efe || d('lk') >= Math.round(8 * q.l)) ? 1 : -1;
   },
   enSerie() { const a = G.sfin; if (!a) return ''; const d = k => (G.stats[k] || 0) - (a[k] || 0), p = batea() ? `${d('h')} de ${d('vb')}, ${d('hr')} HR, ${d('ci')} CI` : '', q = esP() && d('lo') ? `${entradas({ lo: d('lo') })} entradas, ${d('lk')} K` : ''; return [p, q].filter(Boolean).join(' · ') + ' en la serie'; },
   // Se cierra la temporada (r: cómo terminó el torneo). Devuelve lo que ganaste y deja la gala lista
