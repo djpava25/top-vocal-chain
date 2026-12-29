@@ -1,0 +1,87 @@
+// El ranked: partidos en línea por puntos, con rangos y tabla. No hay servidor: cada teléfono lleva su ficha, la firma con su llave y la deja en los mismos relevos del juego en línea.
+// Antes de cada partido los dos firman con cuántos puntos llegan; esa firma va en la ficha, y el que se ponga puntos a mano no aparece en la tabla.
+const RANGOS = [['Bronce', '#e0a06a', '#7a4420', '#3a1d0b'], ['Plata', '#eef3f9', '#7f8da0', '#2b3542'], ['Oro', '#ffe27a', '#b37a06', '#4a2f00'], ['Platino', '#b9fff0', '#1f8f8b', '#063b3e'], ['Diamante', '#bfe4ff', '#2f63e0', '#0b1f5c'], ['Leyenda', '#ffb199', '#c01640', '#3d0418']], DIVIS = ['III', 'II', 'I'];
+const Rk = {
+  LIGA: 300, TOPE: 300, // cada rango son 300 puntos, en tres divisiones de 100. Contra la máquina se sube hasta Plata
+  liga: p => Math.min(5, Math.floor(p / 300)),
+  rango(p) { const l = this.liga(p), d = l > 4 ? -1 : Math.floor(p % 300 / 100); return { l, d, n: RANGOS[l][0] + (l > 4 ? '' : ' ' + DIVIS[d]), falta: l > 4 ? 0 : 100 - p % 100, va: l > 4 ? 1 : p % 100 / 100 }; },
+  // Lo que cambia: ganarle a uno con más puntos da más, y perder con uno de menos cuesta más. De Plata y de Oro no se baja en toda la temporada
+  aplica(p, q, g) { const d = clamp((q - p) / 30, -10, 10), l = this.liga(p); return g ? p + Math.round(26 + d) : Math.max(l === 1 ? 300 : l === 2 ? 600 : 0, p - Math.max(3, Math.round([6, 12, 17, 20, 23, 25][l] - d * .7))); },
+  maquina: (p, g) => p >= 300 ? p : g ? Math.min(300, p + 12) : Math.max(0, p - 5),
+  // Las temporadas son de un mes, con la hora de aquí. La primera termina con enero de 2027
+  hora: () => Date.now() + (Cuenta.df || 0) * 1000,
+  temp(t = this.hora()) { const d = new Date(t - 144e5); return Math.max(1, (d.getUTCFullYear() - 2027) * 12 + d.getUTCMonth() + 1); },
+  cierre(T = this.temp()) { const d = Math.ceil((Date.UTC(2027, T, 1, 4) - this.hora()) / 864e5); return d > 1 ? `termina en ${d} días` : 'termina hoy'; },
+  va: () => typeof Red !== 'undefined' && !!Red.ficha,
+  linea() { const r = lin().rk; return r && r.T === this.temp() && r.g + r.l ? `Ranked: ${this.rango(r.p).n} · ${r.p} puntos` : 'Partido, derbi de jonrones y ranked'; }, // debajo del botón del menú
+
+  /* ---------- Tu ficha: va con tu pelotero en línea, y con tu usuario si le pusiste uno ---------- */
+  yo() { const L = lin(); let r = L.rk; if (!r || !r.s && this.va()) { const f = this.va() ? Red.firmante() : { s: '', k: '' }; r = L.rk = { ...f, T: this.temp(), p: 0, g: 0, l: 0, r: 0, u: [], ant: [] }; guardaLin(); } if (r && r.T < this.temp()) { if (r.g + r.l) { r.ant = [{ T: r.T, p: r.p, g: r.g, l: r.l }, ...(r.ant || [])].slice(0, 12); r.nueva = 1; } Object.assign(r, { T: this.temp(), p: Math.min(600, Math.floor(r.p / 2)), g: 0, l: 0, r: 0, u: [] }); guardaLin(); } return r || null; },
+  sanea(x) { if (!/^[0-9a-f]{64}$/.test(x?.s || '') || !/^[0-9a-f]{64}$/.test(x.k || '')) return null; const N = (v, a, b) => ent_(v, a, b); return { s: x.s, k: x.k, T: N(x.T, 1, 999), p: N(x.p, 0, 99999), g: N(x.g, 0, 99999), l: N(x.l, 0, 99999), r: Math.min(999, Math.max(-999, Math.trunc(Number(x.r) || 0))), u: (Array.isArray(x.u) ? x.u : []).slice(0, 5), ant: (Array.isArray(x.ant) ? x.ant : []).slice(0, 12).map(a => ({ T: N(a?.T, 1, 999), p: N(a?.p, 0, 99999), g: N(a?.g, 0, 99999), l: N(a?.l, 0, 99999) })) }; },
+  junta(x) { const a = lin().rk, b = this.sanea(x); if (b && (!a || b.T > a.T || b.T === a.T && b.g + b.l > a.g + a.l)) lin().rk = b; }, // la que trae tu usuario, si va más adelante que la de aquí
+  tarjeta() { const r = this.yo(); return r?.s ? { k: r.k, p: r.p, g: r.g, l: r.l, T: r.T } : null; }, // lo que ve el rival
+  lee_(o) { return o && /^[0-9a-f]{64}$/.test(o.k || '') ? { k: o.k, p: ent_(o.p, 0, 99999), g: ent_(o.g, 0, 99999), l: ent_(o.l, 0, 99999), T: ent_(o.T, 1, 999) } : null; },
+
+  /* ---------- El partido por puntos ---------- */
+  texto: c => `batazo/rk/${c.T}/${c.id}/${c.d ? c.mi : c.k}/${c.d ? c.p : c.q}/${c.d ? c.k : c.mi}/${c.d ? c.q : c.p}`, // lo que firman los dos: primero el dueño de la sala
+  hoy() { const r = this.yo(), d = new Date(this.hora() - 144e5).toISOString().slice(0, 10); if (r.hoy?.d !== d) r.hoy = { d, n: {} }; return r.hoy.n; },
+  async empieza(M, id) { // al arrancar: se firma, y desde aquí el que se vaya pierde
+    const r = this.yo(); this.pac = null; if (!Du.real) { this.pac = { maq: 1, T: r.T, p: r.p, t: Date.now(), n: 'La Máquina' }; return pon('batazo-rk', this.pac); }
+    const o = M.otro.rk; if (!o || o.T !== r.T || !/^[a-z0-9]{8,16}$/.test(id || '')) return; const c = this.pac = { T: r.T, id, d: M.dueno ? 1 : 0, mi: r.k, p: r.p, k: o.k, q: o.p, t: Date.now(), n: Du.rival, f: '' }; try { const f = await Red.firma(r.s, this.texto(c)); if (this.pac === c) Du.S?.manda('pacto', { id, f }); } catch (e) { console.warn('pacto', e); }
+  },
+  async firmo(d) { const c = this.pac; if (!c || c.maq || c.f || d?.id !== c.id || !/^[0-9a-f]{128}$/.test(d.f || '')) return; if (await Red.cuadra(c.k, this.texto(c), d.f) && this.pac === c) { c.f = d.f; pon('batazo-rk', c); } },
+  // Cuando se acaba. Devuelve de dónde a dónde pasaste, o por qué no contó
+  cierra(gano) {
+    const c = this.pac, r = this.yo(); this.pac = null; bota('batazo-rk'); if (!r) return null; const a = r.p; if (!c || !c.maq && !c.f || c.T !== r.T) return { a, b: a, no: 'No se pudo confirmar con tu rival. Este partido no contó.' };
+    if (!c.maq) { const H = this.hoy(), q = c.k.slice(0, 16); if ((H[q] || 0) >= 3) return { a, b: a, no: 'Ya jugaron tres por puntos hoy. Con el mismo rival no cuentan más hasta mañana.' }; H[q] = (H[q] || 0) + 1; }
+    r.p = c.maq ? this.maquina(a, gano) : this.aplica(a, c.q, gano); gano ? r.g++ : r.l++; r.r = gano ? Math.max(1, (r.r || 0) + 1) : Math.min(-1, (r.r || 0) - 1); r.u = [c.maq ? ['', '', 0, gano ? 1 : 0, a, '', 0] : [c.id, c.k, c.q, gano ? 1 : 0, a, c.f, c.d], ...r.u].slice(0, 5); guardaLin(); this.manda(); return { a, b: r.p };
+  },
+  pendiente() { // cerraste el juego en medio de un partido por puntos: cuenta como perdido, menos si el que se había ido era el otro
+    const c = lee('batazo-rk'), g = lee('batazo-duelo'); if (!c || g?.D && !g.D.fin && Date.now() - g.t < 90000) return; this.pac = c; const x = c.aus ? (bota('batazo-rk'), this.pac = null) : this.cierra(false); if (x && !x.no) this.dejo = { ...x, n: String(c.n || 'tu rival').replace(/[<>&"]/g, '').slice(0, 18) };
+  },
+  sigue() { const c = lee('batazo-rk'); if (c) this.pac = c; }, // volviste al mismo partido
+
+  /* ---------- La tabla ---------- */
+  async manda() { const r = lin().rk; if (!this.va() || !r?.s || !(r.g + r.l)) return 0; const y = aspecto(miPerfil()); r.sucia = 1; let n = 0; try { n = await Red.ficha(r.s, r.T, this.liga(r.p), { v: 1, n: y.nombre, e: lin().eq ?? 0, p: r.p, g: r.g, l: r.l, r: r.r, u: r.u }, Cuenta.df || 0); } catch (e) { console.warn('ficha', e); } if (n) { r.sucia = 0; pon('batazo-linea', lin()); this.tb = null; } return n; },
+  bien(d) { // ¿los puntos salen de sus últimos partidos?
+    const E = v => Number.isInteger(v) && v >= 0 && v < 1e5; if (!E(d.p) || !E(d.g) || !E(d.l) || !(d.g + d.l) || !Array.isArray(d.u) || d.u.length !== Math.min(5, d.g + d.l)) return false; let p = d.p; for (const u of d.u) { if (!Array.isArray(u) || !E(u[2]) || !E(u[4])) return false; if ((u[1] ? this.aplica(u[4], u[2], u[3]) : this.maquina(u[4], u[3])) !== p || !u[1] && u[4] > 300) return false; p = u[4]; } return d.g + d.l > 5 ? p <= 600 + (d.g - d.u.filter(u => u[3]).length) * 36 : p <= 600;
+  },
+  async firmas(x) { if (x.ok !== undefined) return x.ok; if (!await Red.legitima(x.e)) return x.ok = false; for (const u of x.d.u) if (u[1] && (u[1] === x.k || !await Red.cuadra(String(u[1]), this.texto({ T: this.temp(), id: String(u[0]).slice(0, 16), d: u[6], mi: x.k, p: u[4], k: u[1], q: u[2] }), String(u[5])))) return x.ok = false; return x.ok = true; },
+  async tabla(ya) { // todos los que han jugado esta temporada, del primero al último
+    if (this.tb && this.tb.T === this.temp() && !ya && performance.now() - this.tb.t < 90000) return this.tb; const T = this.temp(), r = this.yo(); let F = (await Red.fichas(T)).filter(x => this.bien(x.d) && x.k !== r?.k).map(x => ({ ...x, n: decente(String(x.d.n || '').replace(/[<>&"`]/g, '').trim().slice(0, 18) || 'El Prospecto'), q: ent_(x.d.e, 0, 5), p: x.d.p, g: x.d.g, l: x.d.l }));
+    if (r && r.g + r.l) F.push({ k: r.k, yo: 1, ok: true, n: aspecto(miPerfil()).nombre, q: lin().eq ?? 0, p: r.p, g: r.g, l: r.l }); F.sort((a, b) => b.p - a.p || a.l - b.l || b.g - a.g || (a.k < b.k ? -1 : 1)); for (let i = 0; i < Math.min(60, F.length); i++) if (!await this.firmas(F[i])) F.splice(i--, 1); const mi = F.findIndex(x => x.yo); return this.tb = { T, L: F, n: F.length, mi: mi < 0 ? 0 : mi + 1, t: performance.now() };
+  },
+
+  /* ---------- El escudo: el plato de home con la bola en el medio y una base por división ---------- */
+  escudo(p, t = 64) {
+    const { l, d } = this.rango(p), [, a, b, c] = RANGOS[l], i = `rk${this.ne = (this.ne || 0) + 1}`, // cada escudo con su propio brillo: si comparten nombre y el primero está escondido, los demás salen apagados
+       bat = l > 2 && l < 5 ? `<g stroke="${c}" stroke-width="9" stroke-linecap="round"><path d="M20 30L80 84M80 30L20 84"/></g><g stroke="${a}" stroke-width="5" stroke-linecap="round"><path d="M20 30L80 84M80 30L20 84"/></g>` : '', pluma = 'M33 45L3 20Q3 35 14 42ZM32 53L4 38Q7 50 19 53ZM34 61L10 55Q16 65 28 64Z', ala = l > 4 ? `<g fill="${a}" stroke="${c}" stroke-width="2" stroke-linejoin="round"><path d="${pluma}"/><path d="${pluma}" transform="matrix(-1 0 0 1 100 0)"/></g>` : '';
+    return `<svg class="esc" viewBox="0 0 100 112" width="${t}" height="${Math.round(t * 1.12)}" aria-hidden="true"><defs><linearGradient id="${i}" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".52" stop-color="${b}"/><stop offset=".53" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M50 3L90 14V66L50 109L10 66V14Z" fill="${c}"/><path d="M50 8L85 17.600V64L50 101.600L15 64V17.600Z" fill="url(#${i})"/><path d="M50 16L78 23.600V61L50 91L22 61V23.600Z" fill="${c}" opacity=".9"/>${bat}${ala}<circle cx="50" cy="49" r="19.500" fill="#fdfbf5" stroke="${c}" stroke-width="2"/><g fill="none" stroke="#c8202c" stroke-width="2"><path d="M37.500 35.500Q46 49 37.500 62.500M62.500 35.500Q54 49 62.500 62.500"/><path d="M37 40.500l5-1.600M39 46l5.300-.6M39 52l5.300.6M37 57.500l5 1.600M63 40.500l-5-1.600M61 46l-5.300-.6M61 52l-5.300.6M63 57.500l-5 1.600" stroke-width="1.500"/></g>${l > 4 ? `<path d="M35 25L31 8l10.500 7L50 3l8.500 12L69 8l-4 17z" fill="#ffd23f" stroke="${c}" stroke-width="2.200" stroke-linejoin="round"/>` : [0, 1, 2].map(k => `<path d="M${50 + (k - 1) * 13.5} ${(k === 1 ? 82 : 76) - 7}l7 7-7 7-7-7z" fill="${k <= d ? '#fff' : '#ffffff26'}" stroke="${c}" stroke-width="1.600"/>`).join('')}</svg>`;
+  },
+  barra(p, antes) { const q = this.rango(p); return `<div class="rkb"><i style="transform:scaleX(${q.va.toFixed(3)})"></i></div><span class="rkf">${q.l > 4 ? `${p.toLocaleString('es-DO')} puntos` : `${p} puntos · te faltan ${q.falta} para ${this.rango(p + q.falta).n}`}</span>`; },
+};
+
+/* ---------- Pantallas ---------- */
+const VistaRk = {
+  fichaRk(p, n) { const q = p < 0 ? null : Rk.rango(p); return `<div class="rkf_">${q ? Rk.escudo(p, 38) : ''}<span><b>${n}</b><small>${q ? `${q.n} · ${p}` : 'Sin rango'}</small></span></div>`; },
+  dejoRk() { const x = Rk.dejo; if (!x) return ''; Rk.dejo = null; return `<div class="aviso"><h3>${x.por === 'rinde' ? 'Te rendiste' : 'Dejaste un ranked a medias'}</h3><p>Contra ${esc(x.n)}. Cuenta como perdido${x.a > x.b ? `: ${x.b - x.a} puntos` : ''}.</p></div>`; },
+  cambioRk(x) { // lo que ganaste o perdiste en este partido
+    const b = Rk.rango(x.b), a = Rk.rango(x.a), d = x.b - x.a, ot = !x.no && a.n !== b.n; return `<div class="rkfin ${x.no ? '' : d > 0 ? 'sube' : d < 0 ? 'baja' : ''}" id="rkfin">${Rk.escudo(x.b, 74)}<div>${x.no ? `<p class="nota">${x.no}</p>` : `<p class="rkd"><b>${d > 0 ? '+' : ''}${d}</b> ${ot ? d > 0 ? `¡Subiste a ${b.n}!` : `Bajaste a ${b.n}` : b.n}</p>${Rk.barra(x.b)}`}</div></div>`;
+  },
+  subeRk(f) { // la barra arranca de donde estabas y llega a donde quedaste
+    const x = f?.rk, i = $('#rkfin .rkb i'); if (!x || x.no || !i || f.vio) return; f.vio = 1; const a = Rk.rango(x.a), b = Rk.rango(x.b), t = i.style.transform; i.style.transition = 'none'; i.style.transform = `scaleX(${a.n === b.n ? a.va : x.b > x.a ? 0 : 1})`; void i.offsetWidth; i.style.transition = ''; requestAnimationFrame(() => { i.style.transform = t; }); if (a.n !== b.n) $('#rkfin').classList.add('ot');
+  },
+};
+async function verRanked() {
+  olvidaSala(); paraBuscar(); if (Du.mesa || Du.S) Du.cierra(); DL.cierra(); if (modo !== 'menu') salirAlMenu(); else { quitar(amigos); caras = ''; hacerYo(miPerfil() || undefined); } camMenu(false); UI.vista = 'ranked'; UI.tema(); Son.gala = 0; const web = Rk.va(); if (web) await Cuenta.hora(); if (UI.vista !== 'ranked') return; const r = Rk.yo(), p = r?.p || 0, q = Rk.rango(p), n = r ? r.g + r.l : 0, ant = r?.nueva && r.ant?.[0]; if (ant) { r.nueva = 0; guardaLin(); }
+  UI.panel(`<h2>Ranked</h2>${UI.dejoRk()}${ant ? `<div class="aviso oro"><h3>Empezó la temporada ${r.T}</h3><p>La ${ant.T} la terminaste en ${Rk.rango(ant.p).n}, con ${ant.p} puntos.</p></div>` : ''}<div class="rkyo">${Rk.escudo(p, 92)}<div><h3>${q.n}</h3>${Rk.barra(p)}<p class="info" id="pue">${n ? `${r.g} ${r.g === 1 ? 'ganado' : 'ganados'} y ${r.l} ${r.l === 1 ? 'perdido' : 'perdidos'}${r.r > 1 ? ` · ${r.r} seguidos` : ''}` : 'Todavía no has jugado esta temporada.'}</p></div></div>${web ? '<button class="gran" id="azar">Buscar rival</button>' : '<a class="gran" id="web" href="https://analoghm.store/batazo/#linea" target="_blank" rel="noopener">Jugar en analoghm.store</a>'}${p < Rk.TOPE ? '<button class="seg" id="maq">Contra la máquina<small>Da menos puntos y llega hasta Plata</small></button>' : ''}${web ? '<button class="seg" id="tab">Ver la tabla</button>' : '<p class="nota">En la página juegas contra gente de verdad y sales en la tabla. Aquí puedes probar contra la máquina.</p>'}<p class="nota">Temporada ${Rk.temp()} · ${Rk.cierre()}.</p><button class="lin" id="como">Cómo se suben puntos</button><button class="lin" id="vuelve">Volver</button>`, 'abajo');
+  const con = f => () => { Son.abrir(); Son.clic(); miPerfil() ? f() : verPerfil(f); }; $('#vuelve').onclick = () => { Son.clic(); verLinea(); }; $('#como').onclick = () => { Son.clic(); comoRk(); }; if ($('#maq')) $('#maq').onclick = con(() => entraMesa({ tipo: 'maquina', dueno: true, sec: '', modo: 'ranked' })); if (!web) return; $('#azar').onclick = con(() => buscaRival('ranked')); $('#tab').onclick = () => { Son.clic(); verTabla(); };
+  if (r?.sucia) Rk.manda(); try { const t = await Rk.tabla(); if (UI.vista === 'ranked' && t.mi && $('#pue')) $('#pue').innerHTML = `Vas en el puesto <b>${t.mi}</b> de ${t.n} · ${$('#pue').innerHTML}`; } catch {}
+}
+function comoRk() { UI.vista = 'comork'; UI.panel(`<h2>Cómo se suben puntos</h2><ul class="pasos rkl"><li>Es un partido en línea de tres entradas. Si ganas subes, si pierdes bajas.</li><li>Ganarle a uno que va por encima de ti da más puntos. Perder con uno que va por debajo cuesta más.</li><li>Cada 100 puntos subes una división. Cuando llegas a Plata o a Oro, de ahí no bajas en toda la temporada.</li><li>El que se va en medio del partido lo pierde.</li><li>Con la misma persona cuentan tres partidos por día.</li><li>La temporada dura un mes. Al empezar la otra arrancas con la mitad de tus puntos.</li></ul><div class="rkgo">${RANGOS.map((x, i) => `<div>${Rk.escudo(i * 300 + 200, 44)}<b>${x[0]}</b><small>${i * 300}</small></div>`).join('')}</div><p class="nota">En la tabla sale el nombre de tu pelotero, tu equipo, tus puntos y tus ganados y perdidos.</p><button class="gran" id="ok">Entendido</button>`, 'abajo'); $('#ok').onclick = () => { Son.clic(); verRanked(); }; }
+async function verTabla(ya) {
+  UI.vista = 'tabla'; const cab = `<h2>Tabla del ranked</h2><p class="nota">Temporada ${Rk.temp()} · ${Rk.cierre()}</p>`, pie = '<button class="lin" id="vuelve">Volver</button>', ata = () => { $('#vuelve').onclick = () => { Son.clic(); verRanked(); }; };
+  UI.panel(`${cab}<p class="info">Buscando los puntos de todos…</p><div class="busca"><i></i></div>${pie}`, 'abajo'); ata(); let t; try { t = await Rk.tabla(ya); } catch { if (UI.vista !== 'tabla') return; UI.panel(`${cab}<p class="info">No pudimos llegar a la tabla. Revisa tu internet y prueba otra vez.</p><button class="gran" id="ok">Probar otra vez</button>${pie}`, 'abajo'); ata(); $('#ok').onclick = () => { Son.clic(); verTabla(true); }; return; } if (UI.vista !== 'tabla') return;
+  const fila = (x, i) => `<li class="${x.yo ? 'yo' : ''}${i < 3 ? ' top' : ''}"><b class="n">${i + 1}</b>${Rk.escudo(x.p, 30)}<span class="q"><b>${esc(x.n)}</b><small><i style="${colEq(EQ[x.q])}"></i>${EQ[x.q].ap} · ${x.g}-${x.l}</small></span><strong>${x.p.toLocaleString('es-DO')}</strong></li>`;
+  UI.panel(`${cab}${t.n ? `<ol class="rkt">${t.L.slice(0, 50).map(fila).join('')}${t.mi > 50 ? `<li class="cor">···</li>${fila(t.L[t.mi - 1], t.mi - 1)}` : ''}</ol>${t.mi ? '' : '<p class="nota">Juega tu primer partido por puntos y sales aquí.</p>'}` : '<p class="info">Nadie ha jugado todavía esta temporada. El primero que gane se pone arriba.</p>'}${pie}`, 'abajo'); ata();
+}

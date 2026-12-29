@@ -68,7 +68,8 @@ const Fildeo = { listo: false };
       B.forEach((b, k) => { const c = loc[b], s = prev[k] && prev[k].dot(c) < 0 ? -1 : 1; prev[k] = c.clone(); if (s < 0) prev[k].set(-c.x, -c.y, -c.z, -c.w); const e = prev[k]; q.set([e.x, e.y, e.z, e.w].map(x => Math.round(x * 32767)), (i * K + k) * 4); });
       p.set(P.pel.map(x => Math.round(x * 4000)), i * 3);
     }
-    Pel.clips.c[nombre] = { q, p, b: null, n, f: FPS, d: n / FPS }; Pel.clips.ev[nombre + '.toca'] = evento ?? 0;
+    let b = null; if (claves[0].bh) { b = new Int16Array(n * 6); for (let i = 0; i < n; i++) { const P = mezcla(claves, Math.min(dur, i / FPS)), d = v(...P.bd).normalize(); b.set([P.bh[0] - d.x * .07, P.bh[1] - d.y * .07, P.bh[2] - d.z * .07].map(x => Math.round(x * 8000)).concat([d.x, d.y, d.z].map(x => Math.round(x * 32000))), i * 6); } } // el bate, si lo lleva: bh, por dónde lo agarra; bd, para dónde apunta
+    Pel.clips.c[nombre] = { q, p, b, n, f: FPS, d: n / FPS }; Pel.clips.ev[nombre + '.toca'] = evento ?? 0;
   }
 
   /* ---------- Las posturas ---------- */
@@ -78,13 +79,14 @@ const Fildeo = { listo: false };
     pL: [.17, .106, .06], pR: [-.17, .106, -.04], gL: 8, gR: -12, rL: .15, rR: .15, tL: 0, tR: 0 };
   const c = (t, o, de = PIE) => ({ ...de, ...o, t });
   const claves = (...L) => { let ant = PIE; return L.map(([t, o]) => (ant = c(t, o, ant))); };
+  Fildeo.graba = graba; Fildeo.claves = claves; // los gestos se arman igual
   // las manos al pecho con la bola, subiendo
   const PECHO = { pel: [0, -.10, 0], cab_: 8, esp: 8, mX: 6, lado: 0, rol: 0, tor: 0,
     mL: [.05, 1.22, .27], fL: [-.55, .5, .65], nL: [-.8, -.1, -.5], cL: [.8, -.6, -.2], mR: [-.05, 1.23, .25], fR: [.55, .4, .7], nR: [.8, -.2, .3], cR: [-.8, -.6, -.2] };
 
   /* ---------- Para usarlos en la jugada ---------- */
   // dónde cae el guante de cada movimiento cuando la coge: [a la izquierda, al frente]
-  const GUANTE = { rola: [.06, .62], rolaG: [.68, .48], rolaR: [-.56, .46], linea: [.13, .62], elevado: [.11, .30] };
+  const GUANTE = { trepa: [.12, .50], rola: [.06, .62], rolaG: [.68, .48], rolaR: [-.56, .46], linea: [.13, .62], elevado: [.11, .30] };
   // cuál según la altura de la bola y para dónde venías: lado es cuánto te moviste hacia el guante (+) o al otro lado (-)
   Fildeo.escoge = (y, aire, lado) => aire && y > 1.3 ? 'elevado' : y > .55 ? 'linea' : lado > 1.3 ? 'rolaG' : lado < -1.3 ? 'rolaR' : 'rola';
   Fildeo.lado = (m, desde, hasta) => { const a = Math.atan2(-hasta.x, -hasta.z); return ((hasta.x - desde.x) * Math.cos(a) - (hasta.z - desde.z) * Math.sin(a)) * m.g.scale.x; };
@@ -179,6 +181,28 @@ const Fildeo = { listo: false };
       [.58, { ...PECHO, pel: [0, -.20, -.03], yaw: -12 }],
       [.85, { pel: [0, -.11, 0], yaw: -22, pL: [.22, .106, .22], pR: [-.24, .106, -.08] }],
     ), .30);
+    // brincar en la pared: planta el pie en ella, se impulsa y saca el guante por encima. De cara a la pared; el guante llega arriba en .52
+    const SUELO = { pL: [.16, .106, .02], pR: [-.18, .106, -.16] };
+    graba('trepa', claves(
+      [0, { pel: [0, -.12, -.10], cab_: 14, esp: 8, mX: -18, mL: [.30, .92, .34], mR: [-.30, 1.00, -.10], pL: [.13, .106, .22], pR: [-.13, .20, -.30], tR: 30, gL: 4, gR: -4 }],
+      [.13, { pel: [0, -.31, .02], cab_: 26, esp: 18, mX: -30, mL: [.36, .70, -.12], fL: [0, -.8, -.5], cL: [.6, .1, -.9], mR: [-.36, .74, -.16], fR: [0, -.8, -.5], cR: [-.6, .1, -.9], pL: [.13, .106, .16], pR: [-.14, .60, .30], tR: 0, rL: .1, rR: .1 }],
+      [.27, { pel: [0, .16, .06], cab_: 6, esp: 2, mX: -38, mL: [.30, 1.85, .30], fL: [0, .95, .3], nL: [0, -.3, 1], cL: [.9, -.2, -.1], mR: [-.30, 1.62, .34], fR: [0, .8, .6], nR: [0, -.5, .85], cR: [-.9, -.3, 0], pL: [.12, .30, -.02], tL: 40, pR: [-.13, .98, .40], tR: -14 }],
+      [.41, { pel: [.02, .62, .10], cab_: -4, esp: -4, lado: -4, mX: -34, mL: [.16, 2.78, .34], fL: [0, .98, .2], nL: [0, -.15, 1], mR: [-.32, 2.06, .40], pL: [.13, .76, -.16], tL: 46, pR: [-.13, 1.06, .40] }],
+      [.52, { pel: [.03, .84, .12], cab_: -5, esp: -5, lado: -7, mX: -30, mL: [.13, 3.18, .46], fL: [0, .93, .38], nL: [0, -.1, 1], mR: [-.34, 2.16, .40], pL: [.15, .92, -.22], tL: 50, pR: [-.12, 1.10, .38] }],
+      [.64, { pel: [.02, .76, .06], mL: [.14, 2.98, .38], fL: [0, .97, .22], mR: [-.36, 1.98, .34], pL: [.15, .80, -.20], pR: [-.14, .92, .22], tR: 20 }],
+      [.80, { pel: [0, .30, -.12], cab_: 6, esp: 4, lado: 0, mX: -22, mL: [.24, 2.16, .28], mR: [-.40, 1.42, .16], cR: [-.9, -.1, -.3], pL: [.18, .36, -.10], tL: 30, pR: [-.18, .40, -.10], tR: 30 }],
+      [.95, { ...SUELO, pel: [0, -.30, -.22], cab_: 26, esp: 18, mX: -6, mL: [.30, 1.30, .34], fL: [0, .8, .6], mR: [-.36, .92, .20], pL: [.22, .106, -.12], pR: [-.24, .106, -.28], tL: 0, tR: 6, rL: .35, rR: .35 }],
+      [1.20, { pel: [0, -.12, -.22], cab_: 10, esp: 8, mX: 4, mL: [.22, 1.28, .30], mR: [-.24, 1.05, .22] }],
+      [1.45, { pel: [0, -.09, -.22] }],
+    ), .52);
+    // ya en el suelo, de frente al terreno, enseña la bola en el guante bien arriba
+    graba('ensena', claves(
+      [0, { pel: [0, -.10, 0], mL: [.24, 1.26, .30], mR: [-.24, 1.02, .22], pL: [.17, .106, .10], pR: [-.18, .106, -.10] }],
+      [.22, { pel: [0, -.05, 0], cab_: -2, esp: -3, mX: -6, mL: [.30, 1.98, .14], fL: [.1, .99, 0], nL: [0, 0, 1], cL: [.9, .1, -.2], mR: [-.30, .98, .18], fR: [0, -.2, 1], nR: [1, 0, 0] }],
+      [.55, { pel: [0, -.03, 0], mL: [.31, 2.10, .10] }],
+      [.95, { pel: [0, -.05, 0], mL: [.29, 2.05, .13], mR: [-.18, 1.30, .34], fR: [.1, .9, .4], nR: [.7, 0, .7] }],
+      [1.30, { mL: [.30, 2.10, .10], mR: [-.30, 1.02, .20], fR: [0, -.2, 1], nR: [1, 0, 0] }],
+    ), .22);
     return true;
   };
 }

@@ -12,6 +12,7 @@ const Tele = {};
   });
   const pone = (p0, p1, m0, m1, f, u, ya) => { a.lerpVectors(p0, p1, u); b.lerpVectors(m0, m1, u); Cam.corte(a, b, f); enfoca(a.distanceTo(b)); void ya; };
 
+  Tele.toma = toma; Tele.pone = pone;
   /* ---------- Rótulo, cortinilla y sello ---------- */
   Tele.rotulo = (e, num, nombre, sub, datos = []) => { const r = $('#rotulo'); if (!e) { r.hidden = true; return; } r.style.cssText = colEq(e); r.innerHTML = `<b class="n">${esc(String(num))}</b><div class="t"><strong>${esc(nombre)}</strong><span>${esc(sub)}</span></div>${datos.length ? `<div class="d">${datos.map(([v, t]) => `<div><b>${esc(String(v))}</b>${t}</div>`).join('')}</div>` : ''}`; r.hidden = true; void r.offsetWidth; r.hidden = false; };
   Tele.cortina = (e = colorMio()) => { const c = $('#cortina'); c.style.cssText = colEq(e); c.innerHTML = '<i></i><i></i><i></i>'; c.className = ''; void c.offsetWidth; c.className = 've'; Son.toca?.('abanico', .35); return espera(290); };
@@ -34,7 +35,7 @@ const Tele = {};
       const al = alto(); pit.g.rotation.y = 0; pit.anim('vuelta1', { t: .10, mezcla: 0 }); let cae = false; await toma(2.5, ses, (t, u) => { if (!cae && pit.t > Pel.ev('vuelta1.cae')) { cae = true; Fx.polvo(pit.g.position, 8, .9); } pone(V(1.7, 1.30, -11.9), V(1.1, 1.42, -12.7), V(.05, 1.14, -18.1), V(-.05, 1.22, -18.1), al ? 27 : 24, u); Est.foco(V(0, 1, -18.2), 3); }); if (ses !== sesion) return;
     } else { pit.g.rotation.y = .35; pit.anim('celebra', { ciclo: true, t: .3, mezcla: 0 });
     await toma(1.5, ses, (t, u) => { pone(V(.7, 1.60, -14.9), V(.6, 1.62, -15.3), V(0, 1.42, -18.2), V(0, 1.44, -18.2), 25, u); Est.foco(V(0, 1, -18.3), 2.6); }); if (ses !== sesion) return; }
-    yo.mira = null; yo.anim('parado', { ciclo: true, mezcla: 0 }); yo.g.rotation.y = 2.5 * k; yo.gestoFijo = [0, 0]; await toma(1.5, ses, (t, u) => { pone(V(.55 * k, 1.58, -2.5), V(.35 * k, 1.60, -2.2), V(-.95 * k, 1.50, .6), V(-.95 * k, 1.52, .6), 24, u); Est.foco(V(-.95 * k, .9, .6), 2.4); }); yo.gestoFijo = null;
+    yo.gestoFijo = [0, 0]; await Momento.ponchado(ses); yo.gestoFijo = null;
   };
   // Tu pitcher: de frente mientras lees cómo va la entrada, al abrir el juego, cuando poncha, cuando sale el mánager y cuando se va
   const cara = V(0, 1.86, -18.4), pecho = V(0, 1.55, -18.4);

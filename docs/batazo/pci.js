@@ -18,6 +18,7 @@ const Pci = {
     this.D = D; const a = rnd(6.283), s = Math.abs(gauss()) * (.17 - Math.min(99, at.con) * .0009) * D.auto; this.o = [Math.cos(a) * s, Math.sin(a) * s - .015]; // cuando se mueve solo, el bateador con mejor contacto lo pone más cerca
     this.on = true; this.sw = this.b = null; this.n = 0; this.k = 1; this.q = null; this.kv = 0; this.c = this.col(0); this.r0 = F.radio(at, nv, 0); this.bor = bor; UI.poder = 0; if (this.f !== 'raton') this.centra(); if (Tecla.pc) document.activeElement?.blur?.(); $('#mundo').style.cursor = 'none'; this.pinta();
   },
+  esp: () => Mo.C.position.z < 0 ? -1 : 1, // con la cámara de televisión el plato se ve de frente, y la derecha es la izquierda
   centra() { this.tx = 0; this.ty = .85; const d = this.d; if (d) { d.x0 = d.x; d.y0 = d.y; d.px = 0; d.py = .85; } },
   topa() { this.tx = clamp(this.tx, -.52, .52); this.ty = clamp(this.ty, .2, 1.54); },
   // q: por dónde va a cruzar (X, Y), por dónde se ve venir (vx, vy) y cuánto del camino lleva (u, de 0 a 1)
@@ -26,10 +27,10 @@ const Pci = {
     if (s) { this.k += (SWING[s.w].r - this.k) * (1 - Math.exp(-dt * 34)); this.n += (1 - this.n) * (1 - Math.exp(-dt * 30)); if (!s.ok && q.u >= .97) this.b = { x: q.X, y: q.Y }; } // ya le tiraste: se queda donde lo dejaste y enseña por dónde pasó la bola
     else {
       const P = Control.palo, T = Tecla.on, kx = T.has('d') - T.has('a') || Control.cruz[0], ky = T.has('w') - T.has('s') || Control.cruz[1], h = this.ayuda(), M = this.vel();
-      if (this.f === 'palo') { this.tx = P[0] * M.palo; this.ty = .85 + P[1] * M.palo * 1.27; } else if (this.f === 'raton' && this.rat) { const p = puntoPlato(this.rat); this.tx = p.x; this.ty = p.y; }
-      if (!kx && !ky) this.kv = .4; else { this.kv += (1 - this.kv) * (1 - Math.exp(-dt * 20)); this.f = 'tecla'; const v = M.tecla * this.kv * dt / Math.hypot(kx, ky); this.tx += kx * v; this.ty += ky * v; } this.topa();
+      const K = this.esp(); if (this.f === 'palo') { this.tx = K * P[0] * M.palo; this.ty = .85 + P[1] * M.palo * 1.27; } else if (this.f === 'raton' && this.rat) { const p = puntoPlato(this.rat); this.tx = p.x; this.ty = p.y; }
+      if (!kx && !ky) this.kv = .4; else { this.kv += (1 - this.kv) * (1 - Math.exp(-dt * 20)); this.f = 'tecla'; const v = M.tecla * this.kv * dt / Math.hypot(kx, ky); this.tx += K * kx * v; this.ty += ky * v; } this.topa();
       let X = this.tx, Y = this.ty, v = this.f === 'raton' || this.f === 'dedo' ? 400 : M.pega;
-      if (h === 2) { const m = P[2] > .1 ? .16 : 0; X = q.u > 0 ? q.vx + this.o[0] + P[0] * m : 0; Y = q.u > 0 ? q.vy + this.o[1] + P[1] * m : .85; v = 7 + 4 * (Ajustes.vel || 2); }
+      if (h === 2) { const m = P[2] > .1 ? .16 : 0; X = q.u > 0 ? q.vx + this.o[0] + K * P[0] * m : 0; Y = q.u > 0 ? q.vy + this.o[1] + P[1] * m : .85; v = 7 + 4 * (Ajustes.vel || 2); }
       const e = 1 - Math.exp(-dt * v); this.x += (X - this.x) * e; this.y += (Y - this.y) * e;
     }
     this.r = this.r0 * lerp(1, this.bor, smooth((q.u - .1) / .6)); this.ve();
@@ -50,12 +51,12 @@ const Pci = {
   baja(e) {
     if (e.pointerType === 'mouse') { this.raton(e); this.tira(e.button === 2 ? 1 : e.button === 1 ? 2 : 0); return; }
     if (this.d) return; const C = V(0, .85, 0).project(Mo.C), D = V(1, .85, 0).project(Mo.C), g = this.vel().dedo / Math.max(40, Math.abs(D.x - C.x) * .5 * Mo.w); // el dedo va por donde quiera de la pantalla y el PCI copia el movimiento, un poco más largo
-    this.f = 'dedo'; const x = Giro.x(e), y = Giro.y(e); this.d = { id: e.pointerId, g, x, y, x0: x, y0: y, px: this.tx, py: this.ty, t: performance.now(), n: 0 };
+    this.f = 'dedo'; const x = Giro.x(e), y = Giro.y(e); this.d = { id: e.pointerId, g, gx: g * this.esp(), x, y, x0: x, y0: y, px: this.tx, py: this.ty, t: performance.now(), n: 0 };
   },
   raton(e) { this.f = 'raton'; this.rat = { clientX: e.clientX, clientY: e.clientY }; },
   mueve(e) {
     if (e.pointerType === 'mouse') { const r = this.rat; if (e.target === $('#mundo') && (!r || Math.hypot(e.clientX - r.clientX, e.clientY - r.clientY) > (this.f === 'raton' ? 0 : 6))) this.raton(e); return; }
-    const d = this.d; if (!d || d.id !== e.pointerId) return; const x = Giro.x(e), y = Giro.y(e); d.n += Math.hypot(x - d.x, y - d.y); d.x = x; d.y = y; if (this.sw) return; const X = this.tx = d.px + (d.x - d.x0) * d.g, Y = this.ty = d.py - (d.y - d.y0) * d.g; this.topa(); if (X !== this.tx) { d.x0 = d.x; d.px = this.tx; } if (Y !== this.ty) { d.y0 = d.y; d.py = this.ty; }
+    const d = this.d; if (!d || d.id !== e.pointerId) return; const x = Giro.x(e), y = Giro.y(e); d.n += Math.hypot(x - d.x, y - d.y); d.x = x; d.y = y; if (this.sw) return; const X = this.tx = d.px + (d.x - d.x0) * d.gx, Y = this.ty = d.py - (d.y - d.y0) * d.g; this.topa(); if (X !== this.tx) { d.x0 = d.x; d.px = this.tx; } if (Y !== this.ty) { d.y0 = d.y; d.py = this.ty; }
   },
   suelta(e) { const d = this.d; if (d?.id !== e.pointerId) return; this.d = null; if (this.on && !this.sw && d.n < 7 && performance.now() - d.t < 320 && ++this.toques > 1) { this.toques = 0; UI.nota('Desliza el dedo para llevar el PCI, y toca un swing con el otro'); clearTimeout(this.tn); this.tn = setTimeout(() => { if ($('#nota').textContent.startsWith('Desliza el dedo')) UI.nota(''); }, 3200); } }, toques: 0, // el que toca la bola como antes
 
@@ -73,11 +74,11 @@ const Pci = {
   },
 
   /* ---------- Las opciones de bateo, en la pausa y en Controles ---------- */
-  OP: [['bateo', 'Batear', [['pci', 'Con el PCI'], ['toque', 'Tocando la bola']], 'pci'], ['forma', 'Forma del PCI', [['bate', 'Bate'], ['arcos', 'Bate con arcos'], ['circulo', 'Círculo']], 'bate'], ['vel', 'Velocidad del PCI', [[1, 'Suave'], [2, 'Rápida'], [3, 'Muy rápida']], 2], ['pci', 'El PCI', [[0, 'Lo muevo yo solo'], [1, 'Con un poco de ayuda'], [2, 'Se mueve solo']], 1], ['aro', 'Aro que marca la bola', [[true, 'Sí'], [false, 'No']], true], ['cerca', 'Cámara al batear', [[true, 'De cerca'], [false, 'De lejos']], true], ['vibra', 'Vibración del control', [[true, 'Sí'], [false, 'No']], true]],
+  OP: [['bateo', 'Batear', [['pci', 'Con el PCI'], ['toque', 'Tocando la bola']], 'pci'], ['forma', 'Forma del PCI', [['bate', 'Bate'], ['arcos', 'Bate con arcos'], ['circulo', 'Círculo']], 'bate'], ['vel', 'Velocidad del PCI', [[1, 'Suave'], [2, 'Rápida'], [3, 'Muy rápida']], 2], ['pci', 'El PCI', [[0, 'Lo muevo yo solo'], [1, 'Con un poco de ayuda'], [2, 'Se mueve solo']], 1], ['aro', 'Aro que marca la bola', [[true, 'Sí'], [false, 'No']], true], ['cam', 'Cámara al batear', [['cerca', 'De cerca'], ['lejos', 'De lejos'], ['catcher', 'Del catcher'], ['hombro', 'Detrás del bateador'], ['alta', 'Desde arriba'], ['tv', 'De televisión']], 'cerca'], ['corre', 'Los corredores', [['coach', 'El coach y yo'], ['yo', 'Solo los mando yo']], 'coach'], ['vibra', 'Vibración del control', [[true, 'Sí'], [false, 'No']], true]],
   opciones: () => Pci.OP.filter(o => o[0] !== 'vibra' || Control.usa).map(([k, t, L, de]) => `<div class="op" data-gk="${k}"><span>${t}</span><div class="chips">${L.map(([v, n]) => `<button class="chip" data-g="${k}" data-gv="${v}" aria-pressed="${(Ajustes[k] ?? de) === v}">${n}</button>`).join('')}</div></div>`).join(''),
   atar(r) {
     const re = () => { r.querySelectorAll('[data-g]').forEach(b => { const o = Pci.OP.find(q => q[0] === b.dataset.g); b.setAttribute('aria-pressed', String(Ajustes[o[0]] ?? o[3]) === b.dataset.gv); }); const m = Ajustes.bateo !== 'toque'; r.querySelectorAll('[data-gk=pci],[data-gk=aro],[data-gk=forma],[data-gk=vel]').forEach(e => { e.style.opacity = m ? '' : '.45'; }); };
-    r.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const o = Pci.OP.find(q => q[0] === b.dataset.g), v = o[2].find(q => String(q[0]) === b.dataset.gv)[0]; Ajustes[o[0]] = v; pon('batazo-ajustes', Ajustes); Son.clic(); re(); Pci.pinta(); if (o[0] === 'vibra') Control.vibra(.6, .6, 200); if (o[0] === 'cerca' && modo === 'juego' && Fx.zona.visible && !(AL && !AL.mio)) camBate(); }); re();
+    r.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const o = Pci.OP.find(q => q[0] === b.dataset.g), v = o[2].find(q => String(q[0]) === b.dataset.gv)[0]; Ajustes[o[0]] = v; pon('batazo-ajustes', Ajustes); Son.clic(); re(); Pci.pinta(); if (o[0] === 'vibra') Control.vibra(.6, .6, 200); if (o[0] === 'cam' && modo === 'juego' && Fx.zona.visible && !(AL && !AL.mio)) camBate(true); }); re();
   },
 
   /* ---------- La primera vez: cómo se batea, según con qué estés jugando ---------- */

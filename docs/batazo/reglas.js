@@ -13,7 +13,7 @@ const PAIS = [
   { id: 'pr', n: 'Puerto Rico', ap: 'Puerto Rico', de: 'Campeón de Puerto Rico', co: 'Puerto Rico', ab: 'PUR', c: '#c4141d', c2: '#ffffff', ini: 'PR', est: 'quisqueya' },
   { id: 'mx', n: 'México', ap: 'México', de: 'Campeón de México', co: 'México', ab: 'MEX', c: '#0c5b3a', c2: '#ffffff', ini: 'M', est: 'quisqueya' },
 ];
-const equipo = i => i >= 20 ? CLAS[i - 20] : i >= 10 ? PAIS[i - 10] : liga()[i]; // el rival, en la liga donde estás
+const equipo = i => i >= 30 ? Estrellas.lado(1) : i >= 20 ? CLAS[i - 20] : i >= 10 ? PAIS[i - 10] : liga()[i]; // el rival, en la liga donde estás
 // Nivel de los lanzadores: sube con cada temporada
 const NV = [
   { n: 'Novato', T: 1.26, mph: 88, tipos: ['Recta', 'Cambio', 'Curva'] },
@@ -124,7 +124,7 @@ const P = {
   anota(m, c) { if (!c) return; if (this.mio(m)) m.yo += c; else m.el += c; Lomita.marca(m, c, this.mio(m)); const l = m.lin[m.alta ? 0 : 1]; l[m.ent - 1] = (l[m.ent - 1] || 0) + c; },
   boleto(m, q) { if (m.bases[1]) { if (m.bases[2]) { if (m.bases[3]) this.anota(m, 1); m.bases[3] = m.bases[2]; } m.bases[2] = m.bases[1]; } m.bases[1] = q; },
   cerrar(m) { m.fin = true; return 'fin'; },
-  aplica(m, j, quien = G.yo.nombre) { const nb = m.bases.slice(); const mv = [...j.movs].sort((a, b) => b[0] - a[0]); for (const [d] of mv) if (d) nb[d] = 0; if (j.doble) nb[1] = 0; for (const [d, a] of mv) if (a < 4) nb[a] = d ? m.bases[d] : quien; m.bases = nb; m.outs += j.outs; if (m.outs < 3 || j.tipo !== 'rodado') this.anota(m, j.carreras); },
+  aplica(m, j, quien = G.yo.nombre) { const nb = m.bases.slice(); const mv = [...j.movs].sort((a, b) => b[0] - a[0]); for (const [d] of mv) if (d) nb[d] = 0; if (j.viva) { for (const d of j.fuera) if (d) nb[d] = 0; } else if (j.doble) nb[1] = 0; for (const [d, a] of mv) if (a < 4) nb[a] = d ? m.bases[d] : quien; m.bases = nb; m.outs += j.outs; if (j.viva || m.outs < 3 || j.tipo !== 'rodado') this.anota(m, j.carreras); }, // viva: la jugada en que tú mandaste a los corredores ya trae las cuentas hechas
 };
 
 /* ---------- Torneo: serie regular, Round Robin, Serie Final y Serie del Caribe ---------- */
@@ -137,7 +137,7 @@ const T = {
   orden(t = G.tabla, ids) { return t.map((x, i) => ({ ...x, i: ids ? ids[i] : i })).sort((a, b) => b.g - a.g || (a.i === G.eq ? -1 : b.i === G.eq ? 1 : b.f - a.f)); },
   par() { if (G.fase === 'reg') return CAL[(G.j + G.temp - 1) % REG].find(p => p.includes(G.eq)); return RR4[G.j].map(p => p.map(k => G.rr.eqs[k])).find(p => p.includes(G.eq)); },
   hoy() { // el juego que toca
-    if (G.cm) return Clasico.hoy(); const f = G.fase; if (f === 'reg' || f === 'rr') { const [v, c] = this.par(), casa = c === G.eq, riv = casa ? v : c; return { fase: f, riv, casa, est: liga()[c].est, tarde: cat() < 2 || (cat() === 2 ? G.j % 2 === 0 : f === 'reg' && G.j % 5 === 4), inn: CT().inn, f: G.tabla[riv].f + (f === 'rr' ? .12 : 0), tit: f === 'reg' ? `Juego ${G.j + 1} de ${regs()}` : `Round Robin, juego ${G.j + 1} de ${RRJ}` }; }
+    if (G.cm) return Clasico.hoy(); if (G.ae) return Estrellas.hoy(); const f = G.fase; if (f === 'reg' || f === 'rr') { const [v, c] = this.par(), casa = c === G.eq, riv = casa ? v : c; return { fase: f, riv, casa, est: liga()[c].est, tarde: cat() < 2 || (cat() === 2 ? G.j % 2 === 0 : f === 'reg' && G.j % 5 === 4), inn: CT().inn, f: G.tabla[riv].f + (f === 'rr' ? .12 : 0), tit: f === 'reg' ? `Juego ${G.j + 1} de ${regs()}` : `Round Robin, juego ${G.j + 1} de ${RRJ}` }; }
     if (f === 'final' && cat() < 5) { const s = G.serie; return { fase: f, riv: s.riv, casa: s.casa, est: liga()[s.casa ? G.eq : s.riv].est, tarde: cat() < 3, inn: CT().inn, f: Math.max(.15, G.tabla[s.riv].f + .15), tit: `La final ${cat() ? 'de ' + CT().n.replace('La a', 'la a') : 'del barrio'}` }; }
     if (f === 'semi') { const s = G.serie, n = s.g + s.p, casa = n % 2 === 0 ? s.casa : !s.casa; return { fase: f, riv: s.riv, casa, est: liga()[casa ? G.eq : s.riv].est, tarde: false, f: Math.max(.2, G.tabla[s.riv].f + .15), tit: `Semifinal, juego ${n + 1}` }; }
     if (f === 'final') { const s = G.serie, n = s.g + s.p, casa = n % 2 === 0 ? s.casa : !s.casa; return { fase: f, riv: s.riv, casa, est: liga()[casa ? G.eq : s.riv].est, tarde: false, f: Math.max(.2, G.tabla[s.riv].f + .2), tit: `${cat() > 5 ? 'Serie Final de las Grandes Ligas' : 'Serie Final'}, juego ${n + 1}` }; }
@@ -146,7 +146,7 @@ const T = {
   otros(pares, t, ids) { for (const [a, b] of pares) { const A = ids ? ids.indexOf(a) : a, B = ids ? ids.indexOf(b) : b; if (a === G.eq || b === G.eq) continue; const w = Math.random() < .5 + (G.tabla[a].f - G.tabla[b].f) * .35; t[w ? A : B].g++; t[w ? B : A].p++; } },
   // Anota el resultado y dice qué pasó en el torneo
   cierra(m, gano) {
-    if (m.fase === 'cm') return Clasico.cierra(gano);
+    if (m.fase === 'cm') return Clasico.cierra(gano); if (m.fase === 'ae') return Estrellas.cierra(m, gano);
     if (m.fase === 'reg') { G.tabla[G.eq][gano ? 'g' : 'p']++; G.tabla[m.riv][gano ? 'p' : 'g']++; this.otros(CAL[(G.j + G.temp - 1) % REG], G.tabla); G.j++; if (G.j < regs()) return null; if (cat() >= 5) G.sreg = { ...G.stats }; const o = this.orden(), pos = o.findIndex(x => x.i === G.eq); /* los premios se deciden con esta foto */
       if (cat() < 5) { if (pos > 1) return this.fin({ fuera: 'reg', pos: pos + 1 }); G.fase = 'final'; G.serie = { riv: o[pos ? 0 : 1].i, g: 0, p: 0, casa: pos === 0 }; return { paso: 'final', pos: pos + 1 }; }
       if (pos > 3) return this.fin({ fuera: 'reg', pos: pos + 1 }); if (cat() > 5) { G.fase = 'semi'; G.serie = { riv: o[3 - pos].i, sig: o[pos === 0 || pos === 3 ? (Math.random() < .6 ? 1 : 2) : (Math.random() < .6 ? 0 : 3)].i, g: 0, p: 0, casa: pos < 2 }; return { paso: 'semi', pos: pos + 1 }; } G.fase = 'rr'; G.j = 0; G.rr = { eqs: o.slice(0, 4).map(x => x.i), t: [0, 1, 2, 3].map(() => ({ g: 0, p: 0, f: 0 })) }; return { paso: 'rr', pos: pos + 1 }; }

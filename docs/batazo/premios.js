@@ -14,6 +14,8 @@ const PREMIOS = {
   novato: { n: 'Novato del Año', p: 3, d: 'El mejor en su primera temporada en la liga' },
   sf: { n: 'MVP de la Serie Final', p: 3, d: 'El que decide la serie por el campeonato' },
   cm: { n: 'MVP del Clásico Mundial', p: 8, d: 'El mejor del torneo, con tu país campeón' },
+  ae: { n: 'MVP del Juego de las Estrellas', p: 8, d: 'El mejor de los mejores, en un solo juego' },
+  der: { n: 'Campeón del derbi', p: 9, d: 'El que más la botó en la noche del derbi' },
   te: { n: 'Todos Estrellas del Clásico', p: 3, d: 'De los mejores del torneo' },
 };
 
@@ -23,6 +25,8 @@ function trofeo(k) {
   const bola = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f7f4ea"/><path d="M${x - r * .55} ${y - r * .75}q${r * .5} ${r * .75} 0 ${r * 1.5}M${x + r * .55} ${y - r * .75}q${-r * .5} ${r * .75} 0 ${r * 1.5}" fill="none" stroke="#c4141d" stroke-width="1.4"/>`;
   const estrella = (x, y, r, c = a) => `<path d="M${Array.from({ length: 10 }, (_, i) => { const q = i * Math.PI / 5 - Math.PI / 2, m = i % 2 ? r * .45 : r; return `${(x + Math.cos(q) * m).toFixed(1)} ${(y + Math.sin(q) * m).toFixed(1)}`; }).join('L')}z" fill="${c}"/>`;
   const D = {
+    ae: estrella(24, 16, 16) + bola(24, 17, 6.5) + `<path d="M22 31h4v5h-4z" fill="${b}"/>`,
+    der: `<path d="M36 4c3 0 5 3 4 5L22 29l-4 4-3-3 4-4z" fill="${a}"/>` + bola(13, 12, 7) + estrella(37, 27, 5) + `<path d="M22 31h4v5h-4z" fill="${b}"/>`,
     mvp: estrella(24, 17, 15) + `<path d="M22 30h4v6h-4z" fill="${b}"/>`,
     lanz: bola(24, 16, 11) + `<path d="M22 27h4v9h-4z" fill="${b}"/>` + estrella(8, 14, 5) + estrella(40, 14, 5),
     bate: `<path d="M31 3c4-1 7 2 6 6L22 32l-5 5-4-4 5-5z" fill="${a}"/><path d="M11 31l8 8" stroke="${b}" stroke-width="3.5" stroke-linecap="round"/>`,
@@ -121,6 +125,7 @@ const Premios = {
   vitrina() {
     const V = {}; const suma = (k, c) => { const x = V[k] ||= { n: 0, gl: 0, ld: 0 }; x.n++; if (c > 5) x.gl++; else if (c === 5) x.ld++; };
     for (const h of G.historial) { const c = h.cat ?? 5; if (c < 5 || h.parte) continue; for (const k of h.pr || [h.mvp && 'mvp', h.oro && 'guante', h.cy && 'lanz'].filter(Boolean)) suma(k, c); }
+    for (const x of G.aes || []) { if (x.mvp) suma('ae', x.cat); if (x.der === 'gano') suma('der', x.cat); }
     for (const x of G.clasicos || []) { if (x.mvp) suma('cm'); if (x.te) suma('te'); } // los del Clásico no son de ninguna de las dos ligas
     return V;
   },
