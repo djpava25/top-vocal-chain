@@ -60,9 +60,9 @@ Movimientos: a partir de capturas de mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217.
 
 ------------------------------------------------------------
-Voces: sinteticas, generadas por computadora con Supertonic 3 (Supertone Inc.,
+Voces del narrador y del comentarista: audios aportados por Dj Pava Hm Music.
+Publico: sintetico, generado por computadora con Supertonic 3 (Supertone Inc.,
 modelo bajo la licencia BigScience Open RAIL-M) y sherpa-onnx (Apache 2.0).
-No son la voz de ninguna persona real ni imitan a ningun narrador.
 
 ------------------------------------------------------------
 Musica del menu: De Amanecia (Vestidito), de Kreizy K, Yoan Retro y Malcom Produce.
