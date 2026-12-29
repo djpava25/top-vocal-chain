@@ -17,7 +17,7 @@ const alineacion = p => Array.from({ length: 9 }, (_, i) => { if (!i) return { .
 /* ---------- Reglas del duelo ---------- */
 const enZona = z => Math.abs(z.x) <= ZONA.w + .04 && z.y >= ZONA.a - .04 && z.y <= ZONA.b + .04;
 const Re = {
-  nuevo: () => ({ k: 0, ent: 1, alta: true, outs: 0, bol: 0, str: 0, bases: [0, 0, 0, 0], ord: [0, 0], c: [0, 0], h: [0, 0], lin: [[0], []], st: [vacio(), vacio()], fin: null }),
+  nuevo: () => ({ k: 0, ent: 1, alta: true, outs: 0, bol: 0, str: 0, bases: [0, 0, 0, 0], ord: [0, 0], c: [0, 0], h: [0, 0], rv: [2, 2], lin: [[0], []], st: [vacio(), vacio()], fin: null }), // rv: las revisiones que le quedan a cada uno
   anota(D, b, n) { if (n) { D.c[b] += n; D.lin[b][D.ent - 1] = (D.lin[b][D.ent - 1] || 0) + n; } },
   pasa(D, r, quien) { // aplica un lanzamiento al partido
     const b = D.alta ? 0 : 1, s = D.st[b], B = D.bases; D.k++; let t = false;
@@ -35,17 +35,17 @@ const Re = {
   mitad(D) { // cambio de lado, extrainning con corredor en segunda y nocaut por diez
     const [v, c] = D.c, lejos = D.ent > 1 && Math.abs(v - c) > 9; D.outs = 0; D.bases = [0, 0, 0, 0];
     if (D.alta) { if (D.ent >= ENTR && c > v || lejos && c > v) { D.fin = { g: 1, nocaut: D.ent < ENTR }; return; } D.alta = false; D.lin[1][D.ent - 1] = 0; }
-    else { if (D.ent >= ENTR && v !== c || lejos) { D.fin = { g: v > c ? 0 : 1, nocaut: D.ent < ENTR }; return; } D.alta = true; D.ent++; D.lin[0][D.ent - 1] = 0; }
+    else { if (D.ent >= ENTR && v !== c || lejos) { D.fin = { g: v > c ? 0 : 1, nocaut: D.ent < ENTR }; return; } D.alta = true; D.ent++; D.lin[0][D.ent - 1] = 0; if (D.ent > ENTR) D.rv = D.rv.map(v => v || 1); }
     if (D.ent > ENTR) { const b = D.alta ? 0 : 1; D.bases[2] = Du.orden[b][(D.ord[b] + 8) % 9].nombre; }
   },
   limpia(D) { // estado que llega del otro teléfono: solo números y nombres dentro de lo posible
-    const L = (v, n, a, b) => Array.from({ length: n }, (_, i) => ent_(v?.[i], a, b)), e = ent_(D?.ent, 1, 60); return { k: ent_(D?.k, 0, 9999), ent: e, alta: !!D?.alta, outs: ent_(D?.outs, 0, 2), bol: ent_(D?.bol, 0, 3), str: ent_(D?.str, 0, 2), bases: [0, 1, 2, 3].map(i => i && D?.bases?.[i] ? String(D.bases[i]).slice(0, 18) : 0), ord: L(D?.ord, 2, 0, 8), c: L(D?.c, 2, 0, 999), h: L(D?.h, 2, 0, 999), lin: [0, 1].map(b => L(D?.lin?.[b], Math.min(e, ent_(D?.lin?.[b]?.length, 0, 60)), 0, 99)), st: [0, 1].map(b => Object.fromEntries(Object.keys(vacio()).map(k => [k, ent_(D?.st?.[b]?.[k], 0, 999)]))), fin: D?.fin ? { g: D.fin.g ? 1 : 0, nocaut: !!D.fin.nocaut } : null };
+    const L = (v, n, a, b) => Array.from({ length: n }, (_, i) => ent_(v?.[i], a, b)), e = ent_(D?.ent, 1, 60); return { k: ent_(D?.k, 0, 9999), ent: e, alta: !!D?.alta, outs: ent_(D?.outs, 0, 2), bol: ent_(D?.bol, 0, 3), str: ent_(D?.str, 0, 2), bases: [0, 1, 2, 3].map(i => i && D?.bases?.[i] ? String(D.bases[i]).slice(0, 18) : 0), ord: L(D?.ord, 2, 0, 8), c: L(D?.c, 2, 0, 999), h: L(D?.h, 2, 0, 999), rv: L(D?.rv || [2, 2], 2, 0, 2), lin: [0, 1].map(b => L(D?.lin?.[b], Math.min(e, ent_(D?.lin?.[b]?.length, 0, 60)), 0, 99)), st: [0, 1].map(b => Object.fromEntries(Object.keys(vacio()).map(k => [k, ent_(D?.st?.[b]?.[k], 0, 999)]))), fin: D?.fin ? { g: D.fin.g ? 1 : 0, nocaut: !!D.fin.nocaut } : null };
   },
 };
 // Lo que pasa con el lanzamiento z si el bateador hace el swing w, o nada
 function resuelve(D, z, w) {
   const b = D.alta ? 0 : 1, r = { k: D.k + 1, res: 'cantado', pod: cualSw(UI.poder) };
-  if (!w) r.res = enZona(z) ? 'cantado' : 'bola'; else { r.a = [w.a.x, w.a.y]; r.e = w.err; r.res = w.c ? 'contacto' : 'abanico'; if (w.c) { r.c = w.c; const tr = F.trayecto(w.c.vel, w.c.la, w.c.yaw, V(z.x, z.y, 0)); r.j = F.jugada(tr, DNV, DVEL, D.bases, D.outs); } }
+  if (!w) r.res = Abs.canta(z.x, z.y); else { r.a = [w.a.x, w.a.y]; r.e = w.err; r.res = w.c ? 'contacto' : 'abanico'; if (w.c) { r.c = w.c; const tr = F.trayecto(w.c.vel, w.c.la, w.c.yaw, V(z.x, z.y, 0)); r.j = F.jugada(tr, DNV, DVEL, D.bases, D.outs); } }
   r.D = Re.pasa(clon(D), r, Du.orden[b][D.ord[b]].nombre); return r;
 }
 const TR = ['bote', 'cruce', 'muro'], RJ = ['foul', 'hr', 'hit', 'elevado', 'rodado'];
@@ -67,6 +67,7 @@ const Du = {
   // mensajes de la jugada: se guardan hasta que hagan falta
   buzon(t, d) {
     if (!this.D || !d || !(d.k > this.D.k)) return; if (t === 'va') { if (this.tirando !== d.k) return; this.vaK = d.k; } if (t === 'res' && this.vaK !== d.k) return this.salta(d.D);
+    if (t === 'lanza' && this.oye.some(o => o.t === 'pide')) { this.bz.push([t, d]); return cicloDuelo(); } // el otro recargó en plena revisión: ese lanzamiento se repite
     const i = this.oye.findIndex(o => o.t === t && o.k === d.k); if (i >= 0) return this.oye.splice(i, 1)[0].r(d); this.bz.push([t, d]); if (this.bz.length > 12) this.bz.shift();
   },
   oir(t, k) { if (t !== 'res') { this.esp = performance.now(); return this.oir_(t, k).then(d => { this.esp = 0; return d; }); } return this.oir_(t, k); },
@@ -81,20 +82,20 @@ const Du = {
     catch (e) { console.warn('red', e); if (this.mesa !== M) return false; this.mesa = null; aviso('No hay conexión', 'No pudimos llegar a los servidores del juego en línea. Revisa tu internet y prueba otra vez.'); return false; }
   },
   cierra() { const S = this.S; this.S = null; this.mesa = null; S?.cierra(); }, vivo() { return !!this.S?.dentro; },
-  saluda() { const M = this.mesa; if (!this.S || !M) return; this.S.manda('hola', { v: 1, yo: aspecto(miPerfil()), rec: [lin().g, lin().p] }); if (this.on || M.vuelve) this.S.manda('estado', { D: this.D, on: this.on }); else this.S.manda('mesa', { eq: M.eq, listo: M.listo }); },
+  saluda() { const M = this.mesa; if (!this.S || !M) return; this.S.manda('hola', { v: 2, yo: aspecto(miPerfil()), rec: [lin().g, lin().p] }); if (this.on || M.vuelve) this.S.manda('estado', { D: this.D, on: this.on }); else this.S.manda('mesa', { eq: M.eq, listo: M.listo }); },
   entro(era) { const M = this.mesa; if (!M) return; M.entro = performance.now(); this.saluda(); if (this.on && era && !this.miTurno()) cicloDuelo(); }, // si recargó, el que lanza escoge de nuevo
   salio() { const M = this.mesa; if (!M) return; if (this.on) { if (!this.D.fin) this.acaba(this.soy, 'salio'); else { M.otro = null; pintaFin(); } return; } M.otro = null; M.listo = false; if (M.tipo === 'azar') { aviso(`${this.rival} se fue`, 'Tu rival salió de la sala antes de empezar.', 'Buscar otro', () => buscaRival()); this.cierra(); } else verMesa(); },
   miTurno() { return (this.D.alta ? 0 : 1) === this.soy; },
   llego(t, d) {
     const M = this.mesa;
-    if (t === 'hola') { if (d?.v !== 1) { this.cierra(); return aviso('Versiones distintas', 'Tu rival tiene otra versión del juego. Recarguen los dos la página y vuelvan a entrar.'); } const yo_ = aspecto(d.yo), o = M.otro; M.otro = { eq: null, listo: false, ...o, yo: yo_, rec: [ent_(d.rec?.[0], 0, 9999), ent_(d.rec?.[1], 0, 9999)] }; this.rival = corto(yo_.nombre); if (!this.on && !M.vuelve) { if (!o) { Son.toca('aplauso', .7, { bus: 'gente' }); if (this.real) Son.di('rival'); } verMesa(); } }
+    if (t === 'hola') { if (d?.v !== 2) { this.cierra(); return aviso('Versiones distintas', 'Tu rival tiene otra versión del juego. Recarguen los dos la página y vuelvan a entrar.'); } const yo_ = aspecto(d.yo), o = M.otro; M.otro = { eq: null, listo: false, ...o, yo: yo_, rec: [ent_(d.rec?.[0], 0, 9999), ent_(d.rec?.[1], 0, 9999)] }; this.rival = corto(yo_.nombre); if (!this.on && !M.vuelve) { if (!o) { Son.toca('aplauso', .7, { bus: 'gente' }); if (this.real) Son.di('rival'); } verMesa(); } }
     else if (t === 'mesa' && M.otro && !this.on) { M.otro.eq = Number.isInteger(d?.eq) ? ent_(d.eq, 0, 5) : null; M.otro.listo = !!d?.listo && M.otro.eq !== null; if (M.eq !== null && M.eq === M.otro.eq && !M.dueno) { M.eq = null; M.listo = false; M.choque = true; this.S.manda('mesa', { eq: null, listo: false }); } verMesa(); this.arranca(); }
     else if (t === 'empieza' && !M.dueno && M.otro && d?.eqs) { const eqs = [ent_(d.eqs[0], 0, 5), ent_(d.eqs[1], 0, 5)], casa = d.casa ? 1 : 0; this.empieza(eqs, casa); }
     else if (t === 'estado') { const D = d?.D && Re.limpia(d.D); if (M.vuelve) { if (!d?.on) { this.cierra(); this.olvida(); return aviso('El partido terminó', `${this.rival} ya no está jugando este partido.`); } M.vuelve = false; if (D && D.k > this.D.k) this.D = D; this.monta(true); } else if (this.on && D && D.k > this.D.k) this.salta(D); }
     else if (t === 'rinde' && this.on && !this.D.fin) this.acaba(this.soy, 'rinde');
     else if (t === 'frase' && FRASES[d]) dice(`${this.rival}: ${FRASES[d]}`);
     else if (t === 'otra') { M.otra = true; if (M.quiero) this.revancha(); else pintaFin(); }
-    else if (t === 'lanza' || t === 'va' || t === 'res') this.buzon(t, d);
+    else if (t === 'lanza' || t === 'va' || t === 'res' || t === 'pide') this.buzon(t, d);
   },
   arranca() { const M = this.mesa, o = M?.otro; if (!M?.dueno || this.on || !M.listo || !o?.listo || M.eq === o.eq) return; const casa = this.nj % 2 ? 0 : 1, eqs = casa ? [o.eq, M.eq] : [M.eq, o.eq]; this.S.manda('empieza', { eqs, casa }); this.empieza(eqs, casa); }, // casa: 1 si el dueño de la sala juega en casa
   empieza(eqs, casa) { const M = this.mesa; this.soy = M.dueno ? casa : 1 - casa; const p = [null, null]; p[this.soy] = { yo: aspecto(miPerfil()), eq: eqs[this.soy] }; p[1 - this.soy] = { yo: M.otro.yo, eq: eqs[1 - this.soy] }; this.P = p; this.D = Re.nuevo(); this.nj++; M.quiero = M.otra = false; lin().eq = p[this.soy].eq; guardaLin(); olvidaSala(); this.monta(false); },
@@ -117,17 +118,17 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 /* ---------- Un rival de la computadora que habla el mismo idioma que la sala ---------- */
 function maquina(al) {
-  let vivo = true; const di = (t, d, ms = 30) => setTimeout(() => vivo && al.msg(t, d), ms), g = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283 * Math.random());
-  const lanza = (D, ms) => { const tipos = Object.keys(LANZA), tipo = Math.random() < .42 ? 'Recta' : tipos[rnd(5) | 0], dentro = Math.random() < (D.bol > 2 ? .78 : .6), a = rnd(6.283); const x = dentro ? rnd(-.27, .27) : Math.cos(a) * rnd(.36, .5), y = dentro ? rnd(.52, 1.18) : .85 + Math.sin(a) * rnd(.46, .6); di('lanza', { ...sueltaDe(tipo, x, y, g() * .055), k: D.k + 1 }, ms); };
-  const S = { rtt: 60, dentro: true, jugando: false, get ultimo() { return performance.now(); }, cierra() { vivo = false; }, manda(t, d) {
-    if (t === 'hola') di('hola', { v: 1, yo: { nombre: 'La Máquina', num: 99, cara: 7, barba: 3, bate: 1, cadena: 1, medias: 1, cv: 2 }, rec: [0, 0] });
+  let vivo = true, z_ = null; const di = (t, d, ms = 30) => setTimeout(() => vivo && al.msg(t, d), ms), g = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283 * Math.random());
+  const lanza = (D, ms) => { const tipos = Object.keys(LANZA), tipo = Math.random() < .42 ? 'Recta' : tipos[rnd(5) | 0], dentro = Math.random() < (D.bol > 2 ? .78 : .6), a = rnd(6.283); const x = dentro ? rnd(-.27, .27) : Math.cos(a) * rnd(.36, .5), y = dentro ? rnd(.52, 1.18) : .85 + Math.sin(a) * rnd(.46, .6); z_ = { ...sueltaDe(tipo, x, y, g() * .055), k: D.k + 1 }; di('lanza', z_, ms); };
+  const S = { rtt: 60, dentro: true, jugando: false, get ultimo() { return performance.now(); }, cierra() { vivo = false; }, tira: D => lanza(D, 900), manda(t, d) {
+    if (t === 'hola') di('hola', { v: 2, yo: { nombre: 'La Máquina', num: 99, cara: 7, barba: 3, bate: 1, cadena: 1, medias: 1, cv: 2 }, rec: [0, 0] });
     if (t === 'mesa' && d.eq !== null) { const M = Du.mesa; if (!M.maq || M.maq === d.eq + 1) { const L = [0, 1, 2, 3, 4, 5].filter(i => i !== d.eq); M.maq = L[rnd(5) | 0] + 1; } di('mesa', { eq: M.maq - 1, listo: true }); }
     if (t === 'otra' || t === 'fin') return; const D = Du.D;
-    if (t === 'empieza') setTimeout(() => { if (vivo && Du.on && Du.miTurno()) lanza(Du.D, 0); }, 2500);
-    if (t === 'res' && !d.D.fin && (d.D.alta ? 0 : 1) === Du.soy) lanza(d.D, 1500);
+    const pide = (z, r, st) => { const v = Abs.mide(z.x, z.y), l = st ? D.alta ? 0 : 1 : D.alta ? 1 : 0; if (r.res === (st ? 'cantado' : 'bola') && Math.abs(v) <= Abs.CERCA && D.rv[l]) di('pide', { k: r.k, si: Abs.rivalPide(v, r.res, st ? D.str > 1 : D.bol > 2, D.rv[l]) ? 1 : 0 }, 1500 + rnd(700)); };
+    if (t === 'res' && z_) pide(z_, d, false);
     if (t === 'lanza') { // batea: a veces se va de boca y a veces la deja pasar
       di('va', { k: d.k }); const z = d, dentro = enZona(z), lej = Math.hypot(z.x, z.y - .85), tira = Math.random() < (dentro ? .86 : clamp(.42 - (lej - .35) * 1.3, .04, .4)) + (D.str > 1 && dentro ? .1 : 0); let w = null; if (tira) { const err = g() * .06 + (LANZA[z.tipo] < 85 && Math.random() < .3 ? -.05 : 0), a = V(z.x + g() * .1, z.y + g() * .1 - .03, 0), c = F.contacto(a.x - z.x, a.y - z.y, err, DAT, DNV, false, borde(z.x, z.y)); if (c && Du.orden[D.alta ? 0 : 1][D.ord[D.alta ? 0 : 1]].zurdo) c.yaw *= -1; w = { a, c, err }; }
-      const p = UI.poder; UI.poder = false; const r = resuelve(D, z, w); UI.poder = p; di('res', envuelve(r), 60); if (!r.D.fin && (r.D.alta ? 0 : 1) === Du.soy) lanza(r.D, 2600);
+      const p = UI.poder; UI.poder = false; const r = resuelve(D, z, w); UI.poder = p; di('res', envuelve(r), 60); pide(z, r, true);
     }
   } }; return S;
 }
@@ -140,11 +141,11 @@ function sueltaDe(tipo, x, y, err) {
 }
 const limpiaZ = z => ({ k: ent_(z.k, 0, 9999), tipo: LANZA[z.tipo] ? z.tipo : 'Recta', x: num_(z.x, -.95, .95), y: num_(z.y, .1, 1.95), T: num_(z.T, .9, 1.5), mph: ent_(z.mph, 60, 110), q: num_(z.q, 0, 1) });
 /* ---------- Un lanzamiento visto desde cada lado ---------- */
-const marcaDuelo = (D = Du.D) => { const E = Du.P.map(p => EQ[p.eq]), b = D.alta ? 0 : 1, q = Du.orden[b][D.ord[b]], s = D.st[b]; UI.marcador([[E[0], D.c[0]], [E[1], D.c[1]]], D, D.bol, D.str); pizarraJuego({ E, R: D.c, lin: D.lin, hits: D.h, outs: D.outs, c: E[b].c, quien: `#${q.num} ${q.nombre}`, txt: `${E[b].ap.toUpperCase()}: ${s.h} DE ${s.vb}${s.hr ? ` · ${s.hr} HR` : ''}` }, D.bol, D.str); };
+const marcaDuelo = (D = Du.D) => { const E = Du.P.map(p => EQ[p.eq]), b = D.alta ? 0 : 1, q = Du.orden[b][D.ord[b]], s = D.st[b]; UI.marcador([[E[0], D.c[0]], [E[1], D.c[1]]], D, D.bol, D.str); Abs.marca(D.rv); pizarraJuego({ E, R: D.c, lin: D.lin, hits: D.h, outs: D.outs, c: E[b].c, quien: `#${q.num} ${q.nombre}`, txt: `${E[b].ap.toUpperCase()}: ${s.h} DE ${s.vb}${s.hr ? ` · ${s.hr} HR` : ''}` }, D.bol, D.str); };
 async function bateoEnLinea(ses) {
-  const D = Du.D, k = D.k + 1; const ti = setTimeout(() => ses === sesion && UI.nota(`${Du.rival} escoge su lanzamiento`), 1500), z = limpiaZ(await Du.oir('lanza', k)); clearTimeout(ti); if (ses !== sesion) return; UI.nota('');
+  const D = Du.D, k = D.k + 1; const ti = setTimeout(() => ses === sesion && UI.nota(`${Du.rival} escoge su lanzamiento`), 1500); Du.S?.tira?.(D); const z = limpiaZ(await Du.oir('lanza', k)); clearTimeout(ti); if (ses !== sesion) return; UI.nota('');
   Du.S.manda('va', { k }); let R = null; const manda = w => { if (!R) { R = resuelve(D, z, w); Du.S.manda('res', envuelve(R)); } };
-  await lanzamiento(DNV, false, { dado: z, at: DAT, k: [D.bol, D.str], alSwing: manda, alPasar: () => manda(null) }); if (ses !== sesion) return; await cuenta(ses, R, z, true);
+  await lanzamiento(DNV, false, { dado: z, at: DAT, k: [D.bol, D.str], alSwing: manda, alPasar: () => { manda(null); if (Juego.prox) Juego.prox.canto = R.res; } }); if (ses !== sesion) return; await cuenta(ses, R, z, true);
 }
 async function lanzoEnLinea(ses) {
   const D = Du.D, k = D.k + 1; camLanza(false); const z = await elegir(ses); if (ses !== sesion) return; z.k = k; Du.tirando = k; Du.S.manda('lanza', z);
@@ -153,7 +154,7 @@ async function lanzoEnLinea(ses) {
 }
 // Canta el resultado en los dos teléfonos. mia: soy el que batea
 async function cuenta(ses, R, z, mia) {
-  const D = R.D, D0 = Du.D, turno = D.ord[D0.alta ? 0 : 1] !== D0.ord[D0.alta ? 0 : 1], ya = () => { Du.D = D; Du.guarda(); }, W = F.ventana(DAT, DNV, R.pod) * borde(z.x, z.y), lee_ = R.e === undefined ? '' : Math.abs(R.e) < W * .28 ? 'Tiempo perfecto' : R.e < 0 ? 'Temprano' : 'Tarde', bien = v => v ? Son.grito(.7) : Son.uy(); UI.pitch(`${z.tipo} a ${z.mph} mph`);
+  await Abs.linea(ses, R, z, mia); if (ses !== sesion) return; const D = R.D, D0 = Du.D, turno = D.ord[D0.alta ? 0 : 1] !== D0.ord[D0.alta ? 0 : 1], ya = () => { Du.D = D; Du.guarda(); }, W = F.ventana(DAT, DNV, R.pod) * borde(z.x, z.y), lee_ = R.e === undefined ? '' : Math.abs(R.e) < W * .28 ? 'Tiempo perfecto' : R.e < 0 ? 'Temprano' : 'Tarde', bien = v => v ? Son.grito(.7) : Son.uy(); UI.pitch(`${z.tipo} a ${z.mph} mph`);
   if (R.res === 'contacto') {
     const c = R.c, j = R.j, tr = j.tr, pies = Math.round(tr.dist * 3.28); $('#lanza').hidden = true; UI.pitch(`${mia ? lee_ + ' · ' : ''}${Math.round(c.vel * 2.237)} mph · ${Math.round(c.la)}°`); if (c.q > .6) Son.grito(.4);
     const antes = D0.alta ? D0.c : [D0.c[1], D0.c[0]]; if (j.tipo === 'foul') { UI.canto('Foul', ''); Cab.lance('foul', D0.bol, D.str, D0.str); }
@@ -164,7 +165,7 @@ async function cuenta(ses, R, z, mia) {
     await animarJugada(j, DVEL); if (ses !== sesion) return; ya(); Du.repone = true; if (D.ent === D0.ent && D.alta === D0.alta || D.fin) marcaDuelo({ ...D, ord: D0.ord }); if (j.tipo === 'hr') { UI.pitch(''); await Tele.perreo(j, ses, j.per); if (ses !== sesion) return; await celebrarHR(j); if (ses !== sesion) return; } return;
   }
   const bola = R.res === 'bola', K = !bola && turno, BB = bola && turno;
-  if (BB) { UI.canto('Base por bolas', mia ? '¡Buen ojo!' : ''); Cab.boleto(D.c[0] + D.c[1] > D0.c[0] + D0.c[1]); } else if (bola) { UI.canto('Bola', ''); Cab.lance('bola', D.bol, D.str); } else { UI.canto(K ? '¡Ponchado!' : 'Strike', R.res === 'abanico' ? Math.abs(R.e) <= W ? mia ? Pci.lejos() : 'Abanicó' : lee_ : 'Sin tirarle'); if (K) Cab.ponche(mia ? 'ponche' : R.res === 'cantado' ? 'mirando' : 'ponchaste'); else Cab.lance(R.res, D.bol, D.str); }
+  if (BB) { UI.canto('Base por bolas', mia ? '¡Buen ojo!' : ''); R.cambio || Cab.boleto(D.c[0] + D.c[1] > D0.c[0] + D0.c[1]); } else if (bola) { if (!R.dicho) { UI.canto('Bola', ''); Cab.lance('bola', D.bol, D.str); } } else if (K || !R.dicho) { UI.canto(K ? '¡Ponchado!' : 'Strike', R.res === 'abanico' ? Math.abs(R.e) <= W ? mia ? Pci.lejos() : 'Abanicó' : lee_ : 'Sin tirarle'); if (K && R.cambio) void 0; else if (K) Cab.ponche(mia ? 'ponche' : R.res === 'cantado' ? 'mirando' : 'ponchaste'); else Cab.lance(R.res, D.bol, D.str); }
   if (K) { yo.anim('parado', { ciclo: true, mezcla: .5 }); bien(!mia); } const D1 = turno ? { ...D0, bol: Math.min(3, D0.bol), str: K ? 2 : D0.str, outs: Math.min(3, D0.outs + (K ? 1 : 0)) } : D; marcaDuelo(D1); ya(); if (turno) Du.repone = true; await espera(turno ? 1700 : 900);
 }
 /* ---------- El partido entero ---------- */

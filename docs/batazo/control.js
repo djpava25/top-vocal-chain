@@ -62,6 +62,7 @@ const Control = {
     if (nuevo) { Son.abrir(); if (!oido) { oido = true; setTimeout(() => { if (Son.ctx && Son.ctx.state !== 'running') dice('Dale un clic a la pantalla para que suene'); }, 1800); } }
     const c = capa(); if (c) return menu(c, dt, cx || cy ? [cx, cy, 1] : P, D[1], dormia); if (foco) { foco.classList.remove('foco'); foco = null; } clave = '';
     if (E[9] === 1 && !$('#hud').hidden && $('#sal').offsetParent !== null) return $('#sal').click(); if (E[8] === 1 && !$('#fra').hidden && !$('#hud').hidden) return $('#fra').click();
+    if (E[6] === 1 && Abs.puede) return Abs.pideYa(); if (Abs.v && !Abs.v.bateo && [0, 1, 2, 3, 4, 5, 7].some(i => E[i] === 1) && reloj - Abs.v.t0 > .7) return Abs.v.fin(false);
     if (Juego.rob) return roba(); if (Juego.def) return fildea(); corre = false; if (Juego.lz) return lanza_(dt); if (Pci.on) return batea_(algo && !cx && !cy); if (E[3] === 1 && Shuffle.puede) return Shuffle.pide();
     if (toque && [0, 1, 2, 3].some(i => E[i] === 1)) toque({}); // correr las 60 yardas o saltar una escena
   };
