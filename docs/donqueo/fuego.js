@@ -6,7 +6,7 @@ const Fuego = { DUR: 60 };
   Fuego.marcaFiguras = c => Pa.eq.forEach(E => { E.pl.forEach(d => { d.fig = d.yo && c.rol === 'estrella' ? 1 : 0; }); figuras(E.pl).forEach(d => { d.fig = 1; }); });
 
   /* ---------- El calor: sube con las canastas, más si van seguidas, y se enfría con los fallos y con el tiempo ---------- */
-  const sube = (j, v) => { if (j.fu) { j.fu.t = Math.min(DUR, j.fu.t + v * 34); return; } j.cal = clamp((j.cal || 0) + v * (j.d.fig ? 1.15 : 1) * clamp(Math.sqrt(120 / (Pa.c.cuarto || 120)), .8, 1.3)); /* en juegos cortos se calienta más rápido */ if (j.cal > .45 && window.Son) Son.calienta?.(); if (j.cal >= 1) prende(j); };
+  const sube = (j, v) => { v *= Pa.Q(j, 'calor'); if (j.fu) { j.fu.t = Math.min(DUR, j.fu.t + v * 34); return; } j.cal = clamp((j.cal || 0) + v * (j.d.fig ? 1.15 : 1) * clamp(Math.sqrt(120 / (Pa.c.cuarto || 120)), .8, 1.3)); /* en juegos cortos se calienta más rápido */ if (j.cal > .45 && window.Son) Son.calienta?.(); if (j.cal >= 1) prende(j); };
   const baja = (j, v) => { if (j.fu) j.fu.t -= v * 42; else j.cal = Math.max(0, (j.cal || 0) - v); };
   const falla = j => { j.rac = 0; baja(j, .10); };
   const prende = Fuego.prende = j => { j.cal = 1; j.fu = { t: DUR, k: 0, s: rnd(9), n: 0 }; const a = { ...j.d.at }; for (const k in a) a[k] = Math.min(99, a[k] + (/tri|med|ban|don/.test(k) ? 14 : 8)); j.at = a; j.en = 1; Pa.ev('fuego', { j }); };

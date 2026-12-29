@@ -97,7 +97,7 @@ const Rompe = window.Rompe = {};
     return true;
   };
   // ¿se cae? Depende del drible del que la trae y de las manos y piernas del que lo cuida; repetirlo seguido lo tiene avisado
-  Rompe.prob = (j, o) => { const N = Pa.N; j.rompes = (j.rompes || []).filter(x => x > Pa.reloj - 60); const p = (.66 + .28 * N(j.at.dri) - .20 * N(o.at.rob) - .08 * N(o.at.vel)) * (j.eq === Pa.mio ? [1.12, 1, .84][Pa.dif] : 1) - .12 * j.rompes.length; return clamp(p, .25, .93); };
+  Rompe.prob = (j, o) => { const N = Pa.N; j.rompes = (j.rompes || []).filter(x => x > Pa.reloj - 60); const p = (.66 + .28 * N(j.at.dri) - .20 * N(o.at.rob) - .08 * N(o.at.vel)) * Pa.Q(j, 'tobi') - .12 * j.rompes.length; return clamp(p, .25, .93); };
   const decide = (j, o) => {
     if (dist(o, j) > 2.5) return; const p = Rompe.prob(j, o); j.rompes.push(Pa.reloj);
     const g = j.gn, dx = g.rx * g.s, dz = g.rz * g.s; // para dónde se va
