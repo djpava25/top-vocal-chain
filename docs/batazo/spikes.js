@@ -1,14 +1,14 @@
 // Spikes hechos en 3D (suela, lengua, cordones y clavos). El 8 es el de todo el mundo, con el color de su equipo, y el 0 son los negros lisos de antes.
 // Del 1 al 7 son los premios de la temporada 1 del ranked: uno para cada uno de los siete primeros, y no se vuelven a dar.
 const Zap = {
-  L: { 1: ['Rayo', 'Bajitos y rápidos'], 2: ['Malecón', 'Suela de espuma con olas'], 3: ['Quisqueya', 'La bandera hecha piel'], 4: ['Costura', 'Pelota y guante'], 5: ['Galaxia', 'Sin cordones, con zíper'], 6: ['Candela', 'De bota, con correa'], 7: ['Oro', 'Cadena y suela dorada'], 8: ['De mi equipo', 'Con el color de tu equipo'], 0: ['Negros', 'Lisos, los de siempre'] },
-  P: [5, 7, 6, 3, 1, 2, 4], TP: 1, // lo que se gana cada puesto, del primero al séptimo, y en cuál temporada
+  L: { 1: ['Rayo', 'Bajitos y rápidos'], 2: ['Malecón', 'Suela de espuma con olas'], 3: ['Quisqueya', 'La bandera hecha piel'], 4: ['Costura', 'Pelota y guante'], 5: ['Galaxia', 'Sin cordones, con zíper'], 6: ['Candela', 'De bota, con correa'], 7: ['Oro', 'Cadena y suela dorada'], 8: ['De mi equipo', 'Con el color de tu equipo'], 9: ['Viral', 'Con luces, para creadores verificados'], 0: ['Negros', 'Lisos, los de siempre'] },
+  LUZ: [.0084, .5004, .8657], P: [5, 7, 6, 3, 1, 2, 4], TP: 1, // lo que se gana cada puesto, del primero al séptimo, y en cuál temporada
   due: {}, fe: 0, todos: 0, listo: false, // de quién es cada uno (sale de datos/premios.json, que solo lo escribe la página cuando cierra la temporada) y hasta cuál temporada se entregó
   premio: n => n >= 1 && n <= 7, puesto: n => Zap.P.indexOf(n) + 1, nombre: n => (Zap.L[n] || Zap.L[8])[0],
   llave() { const r = lin().rk; if (!r?.s) return '-'; if (this.ll?.s !== r.s) { let k = r.k; try { if (typeof Red !== 'undefined' && Red.firmante) k = Red.firmante(r.s).k; } catch {} this.ll = { s: r.s, k }; } return this.ll.k; }, // la del ranked: es la que dice si el premio es tuyo
-  mio: n => !Zap.premio(n) || !!Zap.todos || !!Zap.due[n] && Zap.due[n].k === Zap.llave(),
-  num: y => (y?.zap === undefined || y.zap === null ? 8 : clamp(Math.floor(Number(y.zap) || 0), 0, 8)),
-  de(y) { if (y?.zx) return y.zx; const n = this.num(y); return this.mio(n) ? n : 8; }, // zx: ya se comprobó que son suyos
+  mio: n => n === 9 ? !!Cr.yo() : !Zap.premio(n) || !!Zap.todos || !!Zap.due[n] && Zap.due[n].k === Zap.llave(),
+  num: y => (y?.zap === undefined || y.zap === null ? 8 : clamp(Math.floor(Number(y.zap) || 0), 0, 9)),
+  de(y) { if (y?.zx) return y.zx; const n = this.num(y); return (n === 9 ? Cr.de(y) : this.mio(n)) ? n : 8; }, // zx: ya se comprobó que son suyos
   copia: y => (y?.zap === undefined || y.zap === null ? {} : { zap: Zap.num(y) }), // lo que se guarda
   foto: n => `--x:${(n ? n - 1 : 8) / 8 * 100}%`,
 
@@ -60,7 +60,7 @@ const Zap = {
   };
   // el cuerpo de siempre sin sus zapatos, y con estos cosidos: una sola malla, así no cuesta más pintarlo. Nombre: cuerpo#3mzh (diseño, m con medias altas, z zurdo, h de cerca)
   Zap.une = nom => {
-    const [base, r] = nom.split('#'), n = +r[0], h = r.includes('h') && HD[n]?.ok, G = Pel.geo(base), Z = G.attributes.aZ.array, I = G.index.array, q = [], v0 = G.attributes.position.count; const O = K[r] ||= h ? pies(h.m, h.b, { medias: r.includes('m'), zurdo: r.includes('z') }) : pies(P.m[n - 1], P.b, { medias: r.includes('m'), zurdo: r.includes('z') });
+    const [base, r] = nom.split('#'), n = +r[0], h = r.includes('h') && HD[n]?.ok, G = Pel.geo(base), Z = G.attributes.aZ.array, I = G.index.array, q = [], v0 = G.attributes.position.count; const O = K[r] ||= h ? pies(h.m, h.b, { medias: r.includes('m'), zurdo: r.includes('z') }) : pies(P.m[(n === 9 ? 8 : n) - 1], P.b, { medias: r.includes('m'), zurdo: r.includes('z') });
     const za = i => Z[i * 2] === 4 || Z[i * 2] === 5; for (let i = 0; i < I.length; i += 3) if (!(za(I[i]) && za(I[i + 1]) && za(I[i + 2]))) q.push(I[i], I[i + 1], I[i + 2]);
     const g = new THREE.BufferGeometry(), une = (a, b, T_) => { const x = new T_(a.length + b.length); x.set(a); x.set(b, a.length); return x; }, A = G.attributes, ix = new Uint16Array(q.length + O.i.length); ix.set(q); for (let i = 0; i < O.i.length; i++) ix[q.length + i] = O.i[i] + v0;
     g.setAttribute('position', new THREE.BufferAttribute(une(A.position.array, O.p, Float32Array), 3)); g.setAttribute('normal', new THREE.BufferAttribute(une(A.normal.array, O.n, Int8Array), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(une(A.uv.array, O.u, Float32Array), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(une(A.skinIndex.array, O.j, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(une(A.skinWeight.array, O.w, Uint8Array), 4, true)); g.setAttribute('aZ', new THREE.BufferAttribute(une(A.aZ.array, O.z, Uint8Array), 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = G.boundingSphere.clone(); return g;

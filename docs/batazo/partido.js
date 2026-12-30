@@ -13,7 +13,7 @@ function uniforme(e, local, i) { // i: en el Juego de las Estrellas, cuál de lo
 }
 const conTexto = o => { o.texto = Pel.texto(o); return o; };
 function heroe(y, e, local) {
-  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), m = Pel.crear(conTexto({ ...uniforme(e, local, e?.ae && y !== G?.yo ? y.num | 0 : -1), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, bt: y.bt || 0, guantillas: 1, ...Prot.de(y, e), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#1b1c20', zap: Zap.de(y) }));
+  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), m = Pel.crear(conTexto({ ...uniforme(e, local, e?.ae && y !== G?.yo ? y.num | 0 : -1), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, bt: y.bt || 0, guantillas: 1, ...Prot.de(y, e), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#1b1c20', zap: Zap.de(y), ...Cr.viste(y) }));
   m.g.scale.x = y.zurdo ? -1 : 1; m.zurdo = !!y.zurdo; return m;
 }
 function hacerYo(y = G?.yo || lin().yo, e = G ? G.cm ? RD_CLASICO : miEq() : PAIS[0], local = true) { // sin equipo todavía, viste de Dominicana; el pitcher posa con su guante
@@ -177,7 +177,7 @@ function lanzamiento(nv, facil, op = {}) {
         if (!esq && !sw && t > tP - (op.pega > 1 ? .10 : .25)) { esq = paso1 = true; op.pega > 1 ? (Gesto.hace(yo, 'pelotazo', { mezcla: .07 }), yo.puno = [.4, 1], yo.mira = null, yo.gestoFijo = [.35, 0]) : yo.anim('esquiva', { mezcla: .08 }); ritmo = .42; } if (esq && ritmo < 1 && t > tP + .10) { ritmo = 1; if (op.pega < 2) Son.uy(); }
         if (op.pega > 1 && u > 1 && !sono && !sw) { sono = true; b.visible = false; Fx.estela(false); Fx.chispas(b.position, 8, ['#fff', '#d8c9a8'], 2.4, 2); Son.toca('flojo', .9, { vel: .62 }); try { navigator.vibrate?.(60); } catch {} }
       }
-      if (sw?.c && t >= sw.tC) { const q_ = sw.c.q; Son.batazo(q_); try { navigator.vibrate?.(q_ > .8 ? 40 : 18); } catch {} if (!op.remoto) Control.vibra(.25 + q_ * .75, .3 + q_ * .5, 90 + q_ * 190); Fx.chispas(b.position, 10 + q_ * 26 | 0, ['#fff', '#ffd23f', '#ff8a3a'], 5, 4); Cam.golpe = .05 + q_ * .09; if (q_ > .9) ritmo = .22, setTimeout(() => { ritmo = 1; }, 150); Receptor.suelta(); return sale({ res: 'contacto', c: sw.c, err: sw.err, obj: b.position.clone().setZ(0) }); }
+      if (sw?.c && t >= sw.tC) { const q_ = sw.c.q; Son.batazo(q_); try { navigator.vibrate?.(q_ > .8 ? 40 : 18); } catch {} if (!op.remoto) Control.vibra(.25 + q_ * .75, .3 + q_ * .5, 90 + q_ * 190); Cr.prende(yo); Fx.chispas(b.position, 10 + q_ * 26 | 0, ['#fff', '#ffd23f', '#ff8a3a'], 5, 4); Cam.golpe = .05 + q_ * .09; if (q_ > .9) ritmo = .22, setTimeout(() => { ritmo = 1; }, 150); Receptor.suelta(); return sale({ res: 'contacto', c: sw.c, err: sw.err, obj: b.position.clone().setZ(0) }); }
       const s = Math.min(u, 1.12); b.position.set(lerp(P0.x, x - br.x, s) + br.x * s * s, lerp(P0.y, y - br.y, s) + br.y * s * s + 4 * s * (1 - s) * .30 * T_, lerp(P0.z, 0, s)); b.rotation.x -= dt * 26; b.scale.setScalar(lerp(1.75, 1.25, clamp(s))); Fx.estela(true, b.position, '#ffffff', .42, .026, .16);
       const va = t < tId + .05 && !sw && !op.remoto && (Ajustes.aro !== false || !Pci.on) ? Dif.aro(DZ, u) : 0; if (va > .02) { const f = Math.max(0, 1 - u * u) * ojo, r = .085 + clamp((tId - t) / (tId - tS)) * .5; Fx.verAro(true, x - br.x * f, y - br.y * f, r, (.45 + .55 * clamp(u * 1.4)) * va, Pci.on ? Pci.aro(t > tId - .10) : t > tId - .10 ? '#ffffff' : '#ffd21a'); } else Fx.verAro(false);
       if (u > 1.08 && !sono) { sono = true; Son.mascota(); op.alMascota?.(); b.visible = false; Fx.estela(false); Juego.prox0 = [x, y]; if (!sw && !esq && !(!op.remoto && Shuffle.pasa(x, y, Juego.prox?.canto === 'cantado'))) idleBate(); }
@@ -261,7 +261,7 @@ function animarJugada(j, velC, derbi) {
   });
 }
 function limpiaBolas() { $('#lec').className = ''; Fx.estela(false); Fx.verAro(false); Fx.verMira(false); Pci.sal(true); Fx.bola.visible = false; Fx.zona.visible = false; }
-function reponer(bases) { modo = 'juego'; ritmo = 1; Tele.limpia(); Momento.limpia(); $('#hud').classList.remove('baila'); limpiaBolas(); quitar(amigos); posDefensa(true); ponBate(); yo.sale = null; hacerCorredores(bases); Fx.zona.visible = true; camTurno(true); paso = () => {}; }
+function reponer(bases) { modo = 'juego'; ritmo = 1; Fx.corazones(false); Tele.limpia(); Momento.limpia(); $('#hud').classList.remove('baila'); limpiaBolas(); quitar(amigos); posDefensa(true); ponBate(); yo.sale = null; hacerCorredores(bases); Fx.zona.visible = true; camTurno(true); paso = () => {}; }
 
 /* ---------- Presentación del estadio, estilo televisión ---------- */
 function vuelo(h, seg = 7.5) {
