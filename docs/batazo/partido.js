@@ -99,7 +99,7 @@ const _p = V(), _q = V();
 function correr(m, s, hasta, dt, v, clip) { ruta(s, hasta, _p); const f = _q.copy(_p).sub(m.g.position); if (m.sale) { const k = m.sale.k = Math.min(1, m.sale.k + dt * 1.15); _p.addScaledVector(m.sale.o, 1 - smooth(k)); f.copy(_p).sub(m.g.position); } if (f.lengthSq() > 1e-7) girar(m, Math.atan2(f.x, f.z), dt, 11); m.g.position.copy(_p); clip ? m.anim(clip, { ciclo: true, vel: v / Pel.vel('trote') * .92, mezcla: .3 }) : marcha(m, v); }
 
 /* ---------- Planos de cámara ---------- */
-function camMenu(ya) { const alto = Mo.w / Mo.h < 1; Cam.vista = alto ? .20 : 0; const tapa = !alto && UI.vista === 'portada'; if (Cam.vx < 0 && !tapa) ya = true; Cam.vx = alto ? 0 : tapa ? -clamp(.21 + (660 - Mo.w) / 1400, .21, .29) : Math.min(.27, 227 / Mo.w); // en pantallas anchas el panel va a la derecha, y en la portada el pelotero
+function camMenu(ya) { const alto = Mo.w / Mo.h < 1, tab = alto && Mo.w >= 760 && UI.vista !== 'portada'; Cam.vista = alto && !tab ? .20 : 0; const tapa = !alto && UI.vista === 'portada'; if (Cam.vx < 0 && !tapa) ya = true; Cam.vx = tab ? .29 : alto ? 0 : tapa ? -clamp(.21 + (660 - Mo.w) / 1400, .21, .29) : Math.min(.27, 227 / Mo.w); // en pantallas anchas el panel va a la derecha, y en la portada el pelotero
   if (tapa) { ya = true; Cam.corte(V(.42, 1.36, -1.3), V(0, 1.34, -4.2), 27); Est.foco(V(0, .9, -4.2), 3); return; }
   const p = V(.25, 1.42, -.35), m = V(0, 1.12, -5); ya ? Cam.corte(p, m, 25) : Cam.va_(p, m, 25, 3); Est.foco(V(0, 0, -5), 7); }
 // Las otras cámaras para batear. p: dónde está, m: a dónde mira, f: el lente con la pantalla acostada, en un teléfono acostado y parada. La x va para el lado del bateador

@@ -27,7 +27,7 @@ const Son = {
     const c = this.ctx, v = []; let k = this.va[de] || 0, t = 0, fin = false, rel = 0; const X = .012;
     const sigue = async () => {
       const falta = t - c.currentTime - 5; if (falta > .1) { rel = setTimeout(sigue, Math.min(falta, 2) * 1000); return; } const id = `${de}/${k}`; let b; try { b = await this.traer(id); } catch { if (!fin) rel = setTimeout(sigue, 3000); return; } delete this.buf[id]; if (fin) return;
-      const a = Math.max(t, c.currentTime + .07), s = c.createBufferSource(), g = c.createGain(), p = g.gain; p.value = 0; p.setValueAtTime(0, a - X); p.linearRampToValueAtTime(1, a - .002); p.setValueAtTime(1, a + T.d - X); p.linearRampToValueAtTime(0, a + T.d - .002); s.buffer = b; s.connect(g).connect(u); s.start(a - X, T.i - X, T.d + X); v.push(s); if (v.length > 2) v.shift(); t = a + T.d; k = (k + 1) % T.n; this.va[de] = k; rel = setTimeout(sigue, 40);
+      const a = Math.max(t, c.currentTime + .07), s = c.createBufferSource(), g = c.createGain(), p = g.gain; p.value = 0; p.setValueAtTime(0, a - X); p.linearRampToValueAtTime(1, a - .002); p.setValueAtTime(1, a + T.d - X); p.linearRampToValueAtTime(0, a + T.d - .002); s.buffer = b; s.connect(g).connect(u); s.start(a - X, T.i - X, T.d + X); if (de === 'menu') this.pulso0 = a - k * T.d; v.push(s); if (v.length > 2) v.shift(); t = a + T.d; k = (k + 1) % T.n; this.va[de] = k; rel = setTimeout(sigue, 40);
     };
     sigue(); return { stop: q => { fin = true; clearTimeout(rel); for (const s of v) try { s.stop(q); } catch {} } };
   },

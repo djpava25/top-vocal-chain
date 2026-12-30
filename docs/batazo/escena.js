@@ -91,6 +91,7 @@ const Fx = {};
   };
   Fx.chispas = (p, n = 26, c = ['#fff', '#ffd23f'], v = 5, brillo = 3) => { for (let i = 0; i < n; i++) echa(chis, p, esf(v * rnd(.3, 1)), HDR(c[i % c.length], brillo), rnd(.15, .45), rnd(.03, .07), -7, 1.5); };
   Fx.polvo = (p, n = 12, k = 1, c = '#a07a58') => { for (let i = 0; i < n; i++) { const e = esf(1); echa(polvo, V(p.x + e.x * .2, Math.max(.08, p.y), p.z + e.z * .2), V(e.x * 1.3 * k, rnd(.4, 1.6) * k, e.z * 1.3 * k), HDR(c, rnd(.55, .9) * Est.E * .75), rnd(.5, 1.3), rnd(.18, .42) * k, -1.6, 2.2, 2.6, .5); } };
+  Fx.vapor = p => echa(polvo, p, V(rnd(-.10, .10), rnd(.42, .75), rnd(-.10, .10)), HDR('#cdd6e0', .42 * Est.E), rnd(1.0, 1.7), rnd(.12, .2), .15, .8, 2.6, .36); // el humito de la olla
   Fx.cohete = (p, c) => { const n = 130, K = c.map(x => HDR(x, 5)); for (let i = 0; i < n; i++) { const e = esf(rnd(17, 24)); echa(chis, p, e, K[i % K.length], rnd(1.1, 2.0), rnd(.5, .9), -4, 1.15); } };
   Fx.fuegos = (n = 6, cols) => { for (let i = 0; i < n; i++) setTimeout(() => { Fx.cohete(polar(rnd(-.55, .55), 150, rnd(38, 66)), cols[i % cols.length]); Son.toca('cohete', .5); }, i * 360 + rnd(120)); };
   const M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), va = V(), vb = V();
