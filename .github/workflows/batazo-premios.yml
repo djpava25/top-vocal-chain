@@ -1,0 +1,42 @@
+name: Batazo - premios del ranked
+# Cuando cierra la temporada (medianoche del 31 de enero, hora de RD) anota en la página a los 7 primeros.
+# Corre varias veces por si algo falla; después de entregar, no vuelve a cambiar nada.
+on:
+  schedule:
+    - cron: '6,16,26,41,56 4 1 2 *'
+    - cron: '11 5-23 1 2 *'
+    - cron: '11 4,16 2-4 2 *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/batazo/**']
+permissions:
+  contents: write
+  pages: write
+concurrency: batazo-premios
+jobs:
+  premios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Mirar cómo va la tabla (no cambia nada)
+        if: github.event_name == 'push'
+        run: node .github/batazo/premios.mjs docs/batazo --mira
+      - name: Entregar los premios
+        if: github.event_name != 'push'
+        env: { BATAZO_ACTA: '.github/batazo/temporada-%.json' }
+        run: node .github/batazo/premios.mjs docs/batazo
+      - name: Subirlos a la página
+        if: github.event_name != 'push'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git add docs/batazo/datos/premios.json .github/batazo
+          if git diff --cached --quiet; then echo "Nada nuevo"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Batazo: ganadores de la temporada del ranked"
+          for i in 1 2 3 4; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || true

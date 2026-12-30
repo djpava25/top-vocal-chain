@@ -13,11 +13,11 @@ function uniforme(e, local, i) { // i: en el Juego de las Estrellas, cuál de lo
 }
 const conTexto = o => { o.texto = Pel.texto(o); return o; };
 function heroe(y, e, local) {
-  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), m = Pel.crear(conTexto({ ...uniforme(e, local, e?.ae && y !== G?.yo ? y.num | 0 : -1), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, bt: y.bt || 0, guantillas: 1, ...Prot.de(y, e), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#1b1c20' }));
+  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), m = Pel.crear(conTexto({ ...uniforme(e, local, e?.ae && y !== G?.yo ? y.num | 0 : -1), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, madera: BATES[y.bate || 0], bate: 1, bt: y.bt || 0, guantillas: 1, ...Prot.de(y, e), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zurdo: y.zurdo ? 1 : 0, zapato: '#1b1c20', zap: Zap.de(y) }));
   m.g.scale.x = y.zurdo ? -1 : 1; m.zurdo = !!y.zurdo; return m;
 }
 function hacerYo(y = G?.yo || lin().yo, e = G ? G.cm ? RD_CLASICO : miEq() : PAIS[0], local = true) { // sin equipo todavía, viste de Dominicana; el pitcher posa con su guante
-  if (yo) yo.quitar(); yo = modo !== 'juego' && y && !batea(y) ? defensor(y, e, local) : heroe(y || { cara: 1, num: 27, bate: 0, medias: 1, cadena: 1, nombre: '' }, e, local); Mo.S.add(yo.g); yo.puno = [1, 1]; modo === 'menu' ? ponMenu() : ponBate(); return yo;
+  Zap.deja?.(); if (yo) yo.quitar(); yo = modo !== 'juego' && y && !batea(y) ? defensor(y, e, local) : heroe(y || { cara: 1, num: 27, bate: 0, medias: 1, cadena: 1, nombre: '' }, e, local); Mo.S.add(yo.g); yo.puno = [1, 1]; modo === 'menu' ? ponMenu() : ponBate(); return yo;
 }
 const lado = () => (yo?.zurdo ? -1 : 1);
 function recogerBate() { if (bateSuelto) { Mo.S.remove(bateSuelto.m); bateSuelto = null; } if (yo) yo.lleva = true; }

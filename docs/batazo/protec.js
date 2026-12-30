@@ -39,14 +39,14 @@ const Prot = {
     concha(O, { ...h, ang: 1.30, t0: .004, t1: .148, gros: .013, nt: 11, na: 15, abre: v => .80 + .24 * Math.sin(PI * clamp(v * 1.15)) - .10 * v, forma: (x, v) => .72 + .28 * Math.exp(-(((x - .5) / .22) ** 2)) + .16 * Math.exp(-(((v - .22) / .16) ** 2)) });
     for (const t of [.040, .116]) concha(O, { ...h, ang: PI, t0: t - .011, t1: t + .011, alza: .0050, gros: .0018, nt: 3, na: 29, zona: 29, filo: .3, st: .014, sa: .22 });
   };
-  const espinillera = (O, medias) => {
+  const espinillera = (O, medias, zp) => {
     const M = { mallas: medias ? ['cuerpo', 'medias'] : ['cuerpo'], zonas: medias ? [17] : [2], tope: .13, st: .034, sa: .42 }, h = { de: 'piernaL', a: 'pieL', mira: [.34, 0, 1], ...M };
     concha(O, { ...h, zona: 31, ang: 1.12, t0: medias ? .108 : .085, t1: .366, alza: medias ? .005 : .010, gros: .014, nt: 15, na: 13, abre: v => 1.02 - .30 * v + .10 * Math.sin(PI * v), forma: (x, v) => .70 + .30 * Math.exp(-(((x - .5) / .20) ** 2)) });
     for (const t of [.150, .300]) concha(O, { ...h, ang: PI, t0: t - .014, t1: t + .014, alza: medias ? .004 : .010, gros: .002, nt: 3, na: 25, zona: 29, filo: .3 });
-    concha(O, { zona: 31, de: 'pieL', a: 'puntaL', mira: [.10, 1, .35], ang: .86, t0: .030, t1: .118, alza: .007, gros: .009, nt: 7, na: 11, mallas: ['cuerpo'], zonas: [4], tope: .12, st: .026, sa: .40 }); // la lengua que tapa el empeine
+    concha(O, { zona: 31, de: 'pieL', a: 'puntaL', mira: [.10, 1, .35], ang: .86, t0: .030, t1: .118, alza: .007, gros: .009, nt: 7, na: 11, mallas: [zp ? 'cuerpo#' + zp : 'cuerpo'], zonas: [zp ? 32 : 4], tope: .12, st: .026, sa: .40 }); // la lengua que tapa el empeine
   };
   const munequera = (O, s) => concha(O, { de: 'ant' + s, a: 'mano' + s, mira: [s === 'L' ? .73 : -.73, .68, 0], ang: PI, t0: .176, t1: .236, alza: .0048, gros: .0035, nt: 5, na: 25, zona: 28, st: .03, sa: .5, filo: .22 });
-  Prot.geo = o => { const k = [o.cod, o.esq, o.mun, o.esq && o.medias].map(x => x ? 1 : 0).join(''); if (K[k]) return K[k]; const O = junta(); if (o.cod) codera(O); if (o.esq) espinillera(O, o.medias); if (o.mun) { munequera(O, 'L'); munequera(O, 'R'); } return K[k] = cierra(O); };
+  Prot.geo = o => { const k = [o.cod, o.esq, o.mun, o.esq && o.medias].map(x => x ? 1 : 0).join('') + (o.esq && o.zp || ''); if (K[k]) return K[k]; const O = junta(); if (o.cod) codera(O); if (o.esq) espinillera(O, o.medias, o.zp); if (o.mun) { munequera(O, 'L'); munequera(O, 'R'); } return K[k] = cierra(O); };
   Prot.suelta = () => K.s ||= (() => { const g = Prot.geo({ cod: 1 }).clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()); g.translate(-c.x, -c.y, -c.z); g.boundingSphere = new THREE.Sphere(V(), .3); return g; })(); // la codera en el suelo
   // dos caras y su canto: para lo que se ve por los dos lados
   const lamina = (O, f, c, fuera, dentro, hueso, zona) => { const j = Pel.BI[hueso]; for (const [q, s] of [[fuera, 0], [dentro, 1]]) { const base = O.p.length / 3; for (let i = 0; i < f; i++) for (let k = 0; k < c; k++) { const p = q(k / (c - 1), i / (f - 1)); O.p.push(p.x, p.y, p.z); O.u.push(k / (c - 1), i / (f - 1)); O.z.push(zona, s ? 150 : 255); O.j.push(j, 0, 0, 0); O.w.push(1, 0, 0, 0); } const n = O.i.length; cose(O, f, c, base); if (s) for (let a = n; a < O.i.length; a += 3) { const t = O.i[a]; O.i[a] = O.i[a + 1]; O.i[a + 1] = t; } } };
