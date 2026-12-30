@@ -28,7 +28,7 @@ const Copia = {
 
 /* ---------- Lo que llega de la nube se revisa antes de usarlo ---------- */
 const limpia = (o, n = 0) => { if (o === null || typeof o === 'boolean') return o; if (typeof o === 'number') return Number.isFinite(o) ? o : 0; if (typeof o === 'string') return o.replace(/[<>"`]/g, '').slice(0, 400); if (n > 9 || typeof o !== 'object') return null; if (Array.isArray(o)) return o.slice(0, 500).map(x => limpia(x, n + 1)); const r = {}; for (const k of Object.keys(o).slice(0, 200)) if (/^[\wñ-]{1,30}$/.test(k) && !/^(__proto__|constructor|prototype)$/.test(k)) r[k] = limpia(o[k], n + 1); return r; };
-const vale = g => !!g && g.v === 2 && !!g.yo?.at && Number.isInteger(g.eq) && g.eq >= 0 && g.eq < 6 && (g.cat === undefined || !!CATS[g.cat]), entera = g => vale(g) && typeof g.yo.nombre === 'string' && !!g.carrera && !!g.stats && Array.isArray(g.tabla);
+const vale = g => !!g && g.v === 2 && !!g.yo?.at && Number.isInteger(g.eq) && g.eq >= 0 && (g.cat === undefined ? g.eq < 6 : !!CATS[g.cat] && g.eq < LIGAS[g.cat].length), entera = g => vale(g) && typeof g.yo.nombre === 'string' && !!g.carrera && !!g.stats && Array.isArray(g.tabla);
 const empaca = async o => { const z = new TextEncoder().encode(JSON.stringify(o)); return window.CompressionStream ? new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()) : z; };
 
 /* ---------- La cuenta: un usuario y una clave. Se guarda cifrada y nadie más la puede leer ---------- */

@@ -49,8 +49,8 @@ const Dif = {
   temp: () => G?.dt ?? Dif.i(), // la de esta temporada
   puntos: (n, D) => n > 0 ? Math.max(1, Math.round(n * D.pts)) : 0,
   // La línea del rival por los premios: a él también le lanzan más duro
-  rival(l) {
-    const q = DIF[this.temp()].pr; if (q.m === 1) return l; const o = { ...l }; if (o.avg !== undefined) o.avg = Math.max(.2, o.avg + q.avg); if (o.efe !== undefined) o.efe = Math.max(.3, o.efe + q.efe); for (const k of ['hr', 'ci', 'br']) if (o[k]) o[k] = Math.max(1, Math.round(o[k] * q.m)); for (const k of ['k', 'gan']) if (o[k]) o[k] = Math.max(1, Math.round(o[k] * q.l)); return o;
+  rival(l, f = 1) { // f: en una temporada de 162 la diferencia entre niveles se nota menos
+    const p = DIF[this.temp()].pr, q = { avg: p.avg * f, efe: p.efe * f, m: 1 - (1 - p.m) * f, l: 1 - (1 - p.l) * f }; if (p.m === 1) return l; const o = { ...l }; if (o.avg !== undefined) o.avg = Math.max(.2, o.avg + q.avg); if (o.efe !== undefined) o.efe = Math.max(.3, o.efe + q.efe); for (const k of ['hr', 'ci', 'br']) if (o[k]) o[k] = Math.max(1, Math.round(o[k] * q.m)); for (const k of ['k', 'gan']) if (o[k]) o[k] = Math.max(1, Math.round(o[k] * q.l)); return o;
   },
   valen: D => D.pts === 1 ? 'Puntos normales' : D.pts === 2 ? 'El doble de puntos' : `${D.pts > 1 ? '+' : '−'}${Math.round(Math.abs(D.pts - 1) * 100)}% de puntos`,
 };

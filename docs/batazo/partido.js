@@ -9,7 +9,8 @@ function uniforme(e, local, i) { // i: en el Juego de las Estrellas, cuál de lo
   const blanco = '#f2f1ec', gris = '#e9e8e3', os = e.osc, rd = e.id === 'rd';
   if (e.bar) return { camisa: e.c, pantalon: '#cbc6b8', ribete: e.c, franja: 0, letra: e.c2, borde: '#0000', gorra: e.c, visera: os ? '#131313' : e.c, casco: os ? '#131313' : e.c, ini: e.ini, gLetra: e.c2, gBorde: '#0000', pecho: e.co, blo: 1 }; // en el barrio no hay uniforme: camiseta del equipo y el pantalón de siempre
   if (rd) return { camisa: local ? blanco : e.c, pantalon: blanco, ribete: local ? e.c2 : e.c2, letra: local ? e.c : '#fff', borde: e.c2, gorra: e.c, visera: e.c2, casco: e.c, ini: e.ini, gLetra: '#fff', gBorde: e.c, pecho: e.co };
-  return { camisa: local ? blanco : e.c, pantalon: local ? blanco : gris, ribete: local ? e.c : (os ? '#111' : '#fff'), letra: local ? (os ? '#111' : e.c) : (os ? '#111' : '#fff'), borde: local ? (os ? e.c : '#fff') : (os ? '#fff' : '#0007'), gorra: os ? '#131313' : e.c, visera: e.c, casco: os ? '#131313' : e.c, ini: e.ini, gLetra: os ? e.c : e.c2, gBorde: os ? '#131313' : '#0000', pecho: e.co, blo: e.blo };
+  const s = e.l2 ? e.c2 : '', ne = e.go || '#111', go = e.go || '#131313'; // l2: su segundo color va en las letras y en la visera; go: la gorra de los que son de color claro
+  return { camisa: local ? blanco : e.c, pantalon: local ? blanco : gris, ribete: local ? e.c : (os ? ne : s || '#fff'), letra: local ? (os ? ne : e.c) : (os ? ne : s || '#fff'), borde: local ? (os ? e.c : s || '#fff') : (os ? '#fff' : '#0007'), gorra: os ? go : e.c, visera: s || e.c, casco: os ? go : e.c, ini: e.ini, gLetra: os ? e.c : e.c2, gBorde: os ? go : '#0000', pecho: e.pe || e.co, blo: e.blo };
 }
 const conTexto = o => { o.texto = Pel.texto(o); return o; };
 function heroe(y, e, local) {

@@ -8,7 +8,7 @@ const POS = {
 const NB = ['', 'primera', 'segunda', 'tercera', 'home'];
 
 const Defensa = {
-  i: () => POS[G?.yo?.pos]?.i ?? -1,
+  i: () => May.des() ? -1 : POS[G?.yo?.pos]?.i ?? -1,
   nueva: () => !G.yo.defn || (Control.usa ? !Ajustes.tdefp : Tecla.pc && !Ajustes.tdef), // la primera vez, o la primera vez con el teclado o con el control, se explica
   gua: () => G.yo.at.gua ?? 40, bra: () => G.yo.at.bra ?? 40,
   // cuánto corres detrás de la bola y qué tan duro tiras (metros por segundo)

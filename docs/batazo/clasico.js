@@ -28,7 +28,7 @@ const Clasico = {
   // El juego que toca
   hoy() {
     const c = G.cm, g = c.fase === 'g', i = g ? c.A[c.j] : c.riv, casa = g ? c.j !== 1 : c.fase === 'f';
-    return { fase: 'cm', riv: 20 + i, casa, est: 'grande', tarde: g && c.j === 0, inn: 9, f: CLAS[i].f + (g ? 0 : .12), tit: g ? `Clásico Mundial · grupo, juego ${c.j + 1} de 3` : c.fase === 's' ? 'Clásico Mundial · semifinal' : 'Final del Clásico Mundial' };
+    return { fase: 'cm', riv: 120 + i, casa, est: 'grande', tarde: g && c.j === 0, inn: 9, f: CLAS[i].f + (g ? 0 : .12), tit: g ? `Clásico Mundial · grupo, juego ${c.j + 1} de 3` : c.fase === 's' ? 'Clásico Mundial · semifinal' : 'Final del Clásico Mundial' };
   },
   gana: (a, b) => Math.random() < .5 + (CLAS[a].f - CLAS[b].f) * .5 ? a : b,
   // Anota el resultado y dice qué pasó

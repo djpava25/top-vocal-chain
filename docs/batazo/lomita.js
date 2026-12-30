@@ -1,5 +1,5 @@
 // El pitcher: lanzas tú las entradas que importan, contra bateadores con nombre, manías y memoria. Lo demás del juego corre solo, según tus números.
-const esP = (y = G?.yo) => y?.pos === 'P', batea = (y = G?.yo) => !esP(y) || !!y?.dos, segun = (bate, brazo, y = G?.yo) => esP(y) ? brazo : bate;
+const esP = (y = G?.yo) => y?.pos === 'P' && !(y === G?.yo && May.des()), batea = (y = G?.yo) => !esP(y) || !!y?.dos, segun = (bate, brazo, y = G?.yo) => esP(y) ? brazo : bate;
 const ATP = ['rec', 'ctl', 'mov', 'agu'], ATB = ['pod', 'con', 'vel', 'ojo', 'gua', 'bra'], misAt = (y = G.yo) => esP(y) ? [...ATP, ...(y.dos ? ATB.slice(0, 4) : [])] : ATB;
 const mediaP = a => Math.round(ATP.reduce((s, k) => s + (a[k] ?? 34), 0) / 4), nivelY = y => { if (!esP(y)) return nivelAt(y.at); const p = mediaP(y.at), b = nivelAt(y.at); return y.dos ? Math.round(Math.max(p, b) * .6 + Math.min(p, b) * .4) : p; };
 const CAMBIAT = { pod: 'rec', con: 'ctl', ojo: 'mov', vel: 'agu', gua: 'ctl', bra: 'rec' }; // en las escenas: lo que mejora un bateador, dicho para un pitcher

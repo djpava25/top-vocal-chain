@@ -52,13 +52,17 @@ const Premios = {
   // Los rivales no se guardan: con la misma carrera, liga y temporada salen siempre iguales
   azar(k, c = cat(), t = G.temp) { let h = 7; for (const x of String(G.id || G.yo.nombre)) h = (Math.imul(h, 31) + x.charCodeAt(0)) | 0; return azar(h >>> 0, c, t, k); },
   rival(k, c = cat(), t = G.temp) {
-    const i = this.CLAVES.indexOf(k), L = c > 5 ? APUS : APELL, mio = G.yo.nombre.trim().split(/\s+/).pop().toLowerCase(), otros = LIGAS[c].map((e, j) => j).filter(j => j !== G.eq); let n = Math.floor(this.azar(i * 9 + 1, c, t) * L.length); if (L[n].toLowerCase() === mio) n = (n + 1) % L.length;
-    return { n: L[n], e: LIGAS[c][otros[Math.floor(this.azar(i * 9 + 2, c, t) * otros.length)]].ab };
+    const i = this.CLAVES.indexOf(k), mio = G.yo.nombre.trim().split(/\s+/).pop().toLowerCase(), otros = LIGAS[c].map((e, j) => j).filter(j => j !== G.eq), eq_ = LIGAS[c][otros[Math.floor(this.azar(i * 9 + 2, c, t) * otros.length)]], L = c === 6 ? May.nombres(eq_) : c > 5 ? APUS : APELL; let n = Math.floor(this.azar(i * 9 + 1, c, t) * L.length); if (L[n].toLowerCase() === mio) n = (n + 1) % L.length;
+    return { n: L[n], e: eq_.ab };
   },
   // La línea con que el rival termina la temporada regular. j: cuántos juegos van (para la carrera a mitad de temporada)
-  linea(k, c = cat(), t = G.temp, j = CATS[c].reg) { return Dif.rival(this.linea_(k, c, t, j)); },
+  linea(k, c = cat(), t = G.temp, j = regs(c)) { return Dif.rival(this.linea_(k, c, t, j), this.larga(c) ? .45 : 1); },
   linea_(k, c, t, j) {
-    const i = this.CLAVES.indexOf(k), u = q => this.azar(i * 9 + 3 + q, c, t), gl = c > 5 ? 1 : 0, f = Math.min(1, j / CATS[c].reg), tot = v => Math.round(v * f), tasa = (v, q, a) => v + (u(q) - .5) * a * (1 - f), ent = (v, n) => v + Math.floor(u(n) * 1e3 % 1 * 2);
+    const i = this.CLAVES.indexOf(k), u = q => this.azar(i * 9 + 3 + q, c, t), gl = c > 5 ? 1 : 0, f = Math.min(1, j / regs(c)), tot = v => Math.round(v * f), tasa = (v, q, a) => v + (u(q) - .5) * a * (1 - f), ent = (v, n) => v + Math.floor(u(n) * 1e3 % 1 * 2);
+    if (this.larga(c)) { // los números de una temporada de 162
+      const n = (a, b, q = 0) => tot(a + Math.floor(u(q) * b)), av = (a, b) => tasa(a + u(0) * b, 6, .05), ef = (a, b) => Math.max(.5, tasa(a + u(0) * b, 6, .9)), pz = esP() && !batea();
+      return { cam: { avg: av(.322, .036) }, hr: { hr: n(43, 17) }, ci: { ci: n(114, 32) }, br: { br: n(40, 30) }, efe: { efe: ef(2.05, .8) }, k: { k: n(222, 72) }, gan: { gan: n(16, 7) }, mvp: { avg: av(.303, .036), hr: n(36, 17, 1), ci: n(102, 32, 2), br: n(6, 28, 3) }, bate: { avg: av(.29, .042), hr: n(26, 15, 1), ci: n(88, 28, 2) }, novato: pz ? { efe: ef(2.9, .8), k: n(150, 50, 1), gan: n(10, 5, 2) } : { avg: av(.268, .036), hr: n(18, 14, 1), ci: n(68, 26, 2) }, lanz: { efe: ef(2.2, .7), k: n(215, 60, 1), gan: n(15, 6, 2) } }[k];
+    }
     if (k === 'cam') return { avg: tasa(.355 - gl * .01 + u(0) * .06, 6, .14) };
     if (k === 'hr') return { hr: tot(3 + gl + Math.floor(u(0) * 3)) };
     if (k === 'ci') return { ci: tot(9 + gl + Math.floor(u(0) * 5)) };
@@ -76,13 +80,13 @@ const Premios = {
   pesoL: l => (l.k || 0) + (l.gan || 0) * 6 + Math.max(0, 4 - l.efe) * 8,
   // Tu temporada regular. Si la carrera venía de antes y ya iba en la postemporada, se lleva a la misma cantidad de juegos
   mios(c = cat()) {
-    let s = G.sreg; if (!s) { const f = Math.min(1, CATS[c].reg / Math.max(1, G.stats.jj || 0)); s = f < 1 ? Object.fromEntries(Object.entries(G.stats).map(([k, v]) => [k, Math.round(v * f)])) : G.stats; }
+    let s = G.sreg; if (!s) { const f = Math.min(1, regs(c) / Math.max(1, G.stats.jj || 0)); s = f < 1 ? Object.fromEntries(Object.entries(G.stats).map(([k, v]) => [k, Math.round(v * f)])) : G.stats; }
     return { s, avg: s.vb ? s.h / s.vb : 0, hr: s.hr || 0, ci: s.ci || 0, br: s.br || 0, k: s.lk || 0, gan: s.lg || 0, efe: s.lo ? s.lc * 27 / s.lo : 99 };
   },
-  bastaBate: (s, c) => s.vb >= CATS[c].reg * 2.5,
-  bastaLanza: (s, c) => (s.lo || 0) >= CATS[c].reg * 4.5,
+  larga: c => c === 6 && regs(6) > 40,
+  turnos: c => Premios.larga(c) ? 450 : Math.ceil(regs(c) * 2.5), outs: c => Premios.larga(c) ? 435 : regs(c) * 4.5, // lo mínimo para el promedio y para la efectividad
   novato: c => !G.historial.some(h => (h.cat ?? 5) === c && !h.parte),
-  guanteDe: s => (s.dj || 0) >= 10 && (s.de || 0) <= 1 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .36 : .24),
+  guanteDe: s => Premios.larga(cat()) ? (s.dj || 0) >= 180 && (s.de || 0) <= 13 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .29 : .22) : (s.dj || 0) >= 10 && (s.de || 0) <= 1 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .36 : .24),
   // Los premios que te tocan a ti según cómo juegas
   miLista(c = cat()) {
     const b = batea(), p = esP(); return this.CLAVES.filter(k => k === 'sf' ? false : k === 'novato' ? this.novato(c) : k === 'guante' ? Defensa.i() > 0 : ['lanz', 'efe', 'k', 'gan'].includes(k) ? p : k === 'mvp' ? true : b);
@@ -90,15 +94,15 @@ const Premios = {
   txt(k, l) { const p = v => v.toFixed(3).replace(/^0/, ''), L = x => `${p(x.avg)}, ${x.hr} HR, ${x.ci} CI`, P = x => `${x.efe >= 99 ? '—' : x.efe.toFixed(2)} EFE, ${x.k} K, ${x.gan} G`; return k === 'cam' ? p(l.avg) : k === 'hr' ? `${l.hr} HR` : k === 'ci' ? `${l.ci} CI` : k === 'br' ? `${l.br} BR` : k === 'efe' ? (l.efe >= 99 ? '—' : `${l.efe.toFixed(2)} EFE`) : k === 'k' ? `${l.k} K` : k === 'gan' ? `${l.gan} G` : k === 'lanz' || l.avg === undefined ? P(l) : L(l); },
   como: k => !batea() && (k === 'mvp' || k === 'novato') ? 'lanz' : k, // tu línea de pitcher, si no bateas
   // ¿Te lo estás ganando? extra: lo que suma haber llegado lejos (solo para el MVP)
-  gana(k, me, c, t = G.temp, j = CATS[c].reg, extra = 0) {
-    const l = this.linea(k, c, t, j), s = me.s, f = Math.min(1, j / CATS[c].reg), vb = s.vb >= CATS[c].reg * 2.5 * f, ip = (s.lo || 0) >= CATS[c].reg * 4.5 * f && !!s.lo;
+  gana(k, me, c, t = G.temp, j = regs(c), extra = 0) {
+    const l = this.linea(k, c, t, j), s = me.s, f = Math.min(1, j / regs(c)), vb = s.vb >= this.turnos(c) * f, ip = (s.lo || 0) >= this.outs(c) * f && !!s.lo;
     if (k === 'cam') return vb && me.avg >= l.avg;
     if (['hr', 'ci', 'br', 'k', 'gan'].includes(k)) return me[k] > 0 && me[k] >= l[k];
     if (k === 'efe') return ip && me.efe <= l.efe;
     if (k === 'guante') return this.guanteDe(s);
     if (k === 'bate') return vb && this.peso(me) >= this.peso(l);
     if (k === 'lanz') return ip && this.pesoL(me) >= this.pesoL(l);
-    if (k === 'mvp') return batea() && vb && me.avg >= .3 + DIF[Dif.temp()].pr.avg && this.peso(me) + extra >= this.peso(l) || esP() && ip && this.pesoL(me) + extra >= this.pesoL(this.linea('lanz', c, t, j)) + 14;
+    if (k === 'mvp') return batea() && vb && me.avg >= (this.larga(c) ? .285 + DIF[Dif.temp()].pr.avg * .45 : .3 + DIF[Dif.temp()].pr.avg) && this.peso(me) + extra >= this.peso(l) || esP() && ip && this.pesoL(me) + extra >= this.pesoL(this.linea('lanz', c, t, j)) + (this.larga(c) ? 40 : 14);
     if (k === 'novato') return l.avg === undefined ? ip && this.pesoL(me) >= this.pesoL(l) : vb && this.peso(me) >= this.peso(l);
     return false;
   },
@@ -110,9 +114,9 @@ const Premios = {
   enSerie() { const a = G.sfin; if (!a) return ''; const d = k => (G.stats[k] || 0) - (a[k] || 0), p = batea() ? `${d('h')} de ${d('vb')}, ${d('hr')} HR, ${d('ci')} CI` : '', q = esP() && d('lo') ? `${entradas({ lo: d('lo') })} entradas, ${d('lk')} K` : ''; return [p, q].filter(Boolean).join(' · ') + ' en la serie'; },
   // Se cierra la temporada (r: cómo terminó el torneo). Devuelve lo que ganaste y deja la gala lista
   temporada(c, r) {
-    const me = this.mios(c), t = G.temp, L = [], won = {}, extra = r.campeon ? 8 : r.fuera === 'reg' ? 0 : 4;
+    const me = this.mios(c), t = G.temp, L = [], won = {}, extra = (r.campeon ? 8 : r.fuera === 'reg' ? 0 : 4) * (this.larga(c) ? 6 : 1);
     for (const k of this.miLista(c)) {
-      const si = this.gana(k, me, c, t, CATS[c].reg, k === 'mvp' ? extra : 0); if (si) won[k] = 1;
+      const si = this.gana(k, me, c, t, regs(c), k === 'mvp' ? extra : 0); if (si) won[k] = 1;
       const rv = this.rival(k, c, t), lk = k === 'mvp' && !batea() ? 'lanz' : k, n = (v, a, b) => `${v || 0} ${v === 1 ? a : b}`;
       L.push({ k, yo: si ? 1 : 0, q: rv.n, e: rv.e, ...(k === 'guante' ? {} : { rv: this.txt(lk, this.linea(lk, c, t)) }), mv: k === 'guante' ? `${n(me.s.dj, 'jugada', 'jugadas')}, ${n(me.s.de, 'error', 'errores')}, ${n(me.s.dg, 'grande', 'grandes')}` : this.txt(this.como(k), me) });
     }
@@ -144,9 +148,9 @@ const VistaPremios = {
     $('#ok').onclick = () => { Son.clic(); delete G.gala; guardar(); Fx.limpia(); this.tema(); hacerYo(); this.casa(); };
   },
   carreraPremios() { // en la pestaña Torneo: quién va adelante y cómo vas tú
-    const c = cat(); if (c < 5) return ''; const listo = !!G.sreg, j = listo ? CATS[c].reg : G.fase === 'reg' ? G.j : CATS[c].reg, me = Premios.mios(c), L = Premios.miLista(c);
-    const filas = L.map(k => { const lk = k === 'mvp' && !batea() ? 'lanz' : k, va = j > 0 && Premios.gana(k, me, c, G.temp, j, 0), rv = k === 'guante' || !j ? null : Premios.rival(k, c); return `<li class="${va ? 'mio' : ''}">${trofeo(k)}<div><span>${PREMIOS[k].n}</span>${k === 'guante' ? `<small>${PREMIOS[k].d}. Llevas ${G.stats.dj || 0} jugadas, ${G.stats.de || 0} errores y ${G.stats.dg || 0} grandes</small>` : rv ? `<b>${va ? '¡Vas adelante!' : `${esc(rv.n)} · ${rv.e} ${Premios.txt(lk, Premios.linea(lk, c, G.temp, j))}`}</b><small>Tú: ${Premios.txt(Premios.como(k), me)}</small>` : `<small>${PREMIOS[k].d}</small>`}</div></li>`; }).join('');
-    return `<h3>La carrera por los premios</h3><p class="nota">Se deciden con la temporada regular y se entregan cuando se acaba el torneo.${batea() ? ` Para el promedio y el Bate de Plata necesitas ${Math.ceil(CATS[c].reg * 2.5)} turnos.` : ''}${esP() ? ` Para efectividad necesitas ${CATS[c].reg * 1.5} entradas.` : ''}</p><ul class="premios chica">${filas}</ul>`;
+    const c = cat(); if (c < 5) return ''; const listo = !!G.sreg, j = listo ? regs(c) : G.fase === 'reg' ? G.j : regs(c), me = Premios.mios(c), L = Premios.miLista(c);
+    const filas = L.map(k => { const lk = k === 'mvp' && !batea() ? 'lanz' : k, va = j > 0 && Premios.gana(k, me, c, G.temp, j, 0), rv = k === 'guante' || !j ? null : Premios.rival(k, c); return `<li class="${va ? 'mio' : ''}">${trofeo(k)}<div><span>${PREMIOS[k].n}</span>${k === 'guante' ? `<small>${Premios.larga(c) ? 'Muchas jugadas, pocos errores y varias jugadas grandes' : PREMIOS[k].d}. Llevas ${G.stats.dj || 0} jugadas, ${G.stats.de || 0} errores y ${G.stats.dg || 0} grandes</small>` : rv ? `<b>${va ? '¡Vas adelante!' : `${esc(rv.n)} · ${rv.e} ${Premios.txt(lk, Premios.linea(lk, c, G.temp, j))}`}</b><small>Tú: ${Premios.txt(Premios.como(k), me)}</small>` : `<small>${PREMIOS[k].d}</small>`}</div></li>`; }).join('');
+    return `<h3>La carrera por los premios</h3><p class="nota">Se deciden con la temporada regular y se entregan cuando se acaba el torneo.${batea() ? ` Para el promedio y el Bate de Plata necesitas ${Premios.turnos(c)} turnos.` : ''}${esP() ? ` Para efectividad necesitas ${Math.round(Premios.outs(c) / 3)} entradas.` : ''}</p><ul class="premios chica">${filas}</ul>`;
   },
   misPremios() { // la vitrina, en la pestaña Pelotero
     const V_ = Premios.vitrina(), ks = Object.keys(PREMIOS).filter(k => V_[k]); if (!ks.length) return cat() >= 5 || G.top >= 5 ? '<h3>Tu vitrina</h3><p class="nota">Todavía está vacía. Los premios de la pelota dominicana y de las Grandes Ligas se guardan aquí.</p>' : '';
