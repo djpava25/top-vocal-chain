@@ -11,6 +11,9 @@ if (process.env.BATAZO_NUBE) globalThis.BATAZO_NUBE = process.env.BATAZO_NUBE.sp
 const duelo = lee('duelo.js'), linea = ini => { const l = duelo.split('\n').find(x => x.startsWith(ini)); if (!l) throw Error('duelo.js cambió: no encuentro ' + ini); return l; }, zap = lee('spikes.js').match(/P: (\[[\d, ]+\]), TP: (\d+)/);
 if (!zap) throw Error('spikes.js cambió: no encuentro los premios');
 vm.runInThisContext(`const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));\n${linea('const clon = ')}\n${linea('const FEAS = ')}\n${linea('const decente = ')}`);
+// La lista de equipos (dominicanos y venezolanos): la tabla la usa para saber de cuál es cada quien
+const trozo = (f, ini) => { const s = lee(f), a = s.indexOf(ini), b = s.indexOf(f === 'reglas.js' ? '\n];' : '\n);', a); if (a < 0 || b < 0) throw Error(f + ' cambió: no encuentro ' + ini); return s.slice(a, b + 3); };
+vm.runInThisContext(trozo('reglas.js', 'const EQ = [') + '\n' + trozo('venezuela.js', 'EQ.push('));
 vm.runInThisContext(lee('red.js') + ';globalThis.Red = Red;'); vm.runInThisContext(lee('ranked.js') + ';globalThis.Rk = Rk;');
 
 const P = JSON.parse(zap[1]), TP = +zap[2], F_ = `${D}/datos/premios.json`, H = JSON.parse(fs.readFileSync(F_, 'utf8')), T = (H.T | 0) + 1, fecha = t => new Date(t - 144e5).toISOString().slice(0, 16).replace('T', ' ');

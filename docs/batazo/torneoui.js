@@ -174,7 +174,7 @@
         if (Du.mesa !== M || Du.on) return clearInterval(M.tk); const T = M.tor, t = this.ahora();
         if (!M.otro) { juntos = 0; const q = this.ESPERA - (t - T.desde), e = $('#tespera'); if (q > 0) { if (e) e.textContent = `Si no llega en ${Math.floor(q / 6e4)}:${String(Math.floor(q / 1000) % 60).padStart(2, '0')}, pasas tú.`; } else if (!T.paso && Red.conexiones() >= 2) { T.paso = 1; this.reporta(T, this.k(), 'nollego'); clearInterval(M.tk); Du.cierra(); UI.vista = 'aviso'; aviso(`${T.rn} no llegó`, 'Pasas tú. Se confirma en 3 minutos, y ahí sale tu próximo rival en las llaves.', 'Ver las llaves', () => this.verLlaves()); } return; }
         if (!T.ok) { if (Date.now() - (T.vio || Date.now()) > 12e3) { T.vio = 0; Du.conecta(M); M.otro = null; verMesa(); } return; } // alguien que no es tu rival se metió en la sala
-        juntos ||= Date.now(); if (!M.listo && Date.now() - juntos > 4e4) { if (M.eq === null || M.eq === M.otro.eq) M.eq = [0, 1, 2, 3, 4, 5].filter(i => i !== M.otro.eq)[rnd(5) | 0]; M.listo = true; Du.dime(); verMesa(); Du.arranca(); }
+        juntos ||= Date.now(); if (!M.listo && Date.now() - juntos > 4e4) { if (M.eq === null || M.eq === M.otro.eq) { const L = EQ.map((e, i) => i).filter(i => i > 5 === M.otro.eq > 5 && i !== M.otro.eq); M.eq = L[rnd(L.length) | 0]; } M.listo = true; Du.dime(); verMesa(); Du.arranca(); }
       }, 500);
     },
     salaTexto: sec => `batazo/torneo/sala/${sec}`,
