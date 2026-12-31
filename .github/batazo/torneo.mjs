@@ -20,7 +20,7 @@ const pausa = () => new Promise(r => setTimeout(r, process.env.BATAZO_NUBE ? 200
 // Las fichas de una edición: se le pregunta varias veces a los relevos y se junta todo, con la firma comprobada
 async function fichas(ed, veces = 4) {
   const M = new Map(); let bien = 0;
-  for (let i = 0; i < veces; i++) { try { for (const x of await Red.fichas('tor' + ed, 6)) { const f = Tor.ficha(x.d, ed); if (f && !(M.get(x.k)?.t >= x.t) && await Red.legitima(x.e)) M.set(x.k, { ...f, t: x.t }); } bien++; } catch (e) { console.log('lectura fallida', e.message); } if (i < veces - 1) await pausa(); }
+  for (let i = 0; i < veces; i++) { try { for (const x of await Red.fichas('tor' + ed, 6, 3e4, true)) { const f = Tor.ficha(x.d, ed); if (f && !(M.get(x.k)?.t >= x.t) && await Red.legitima(x.e)) M.set(x.k, { ...f, t: x.t }); } bien++; } catch (e) { console.log('lectura fallida', e.message); } if (i < veces - 1) await pausa(); }
   if (!bien) throw Error('sin conexión');
   return M;
 }

@@ -18,8 +18,9 @@
       if (ok) pon('batazo-torneo-doc', this.d); return this.d;
     },
     async fichas(ed, ya) {
-      if (DEMO) return this.demoF(); if (this.Fed !== ed) { this.F = new Map(); this.Fed = ed; this.tf = 0; } if (!web() || !ya && this.tf && performance.now() - this.tf < 12e3) return this.F; this.tf = performance.now();
-      try { await Red.abrir(); for (const x of await Red.fichas('tor' + ed, 6)) { const f = this.ficha(x.d, ed); if (f && !(this.F.get(x.k)?.t > x.t) && await Red.legitima(x.e)) this.F.set(x.k, { ...f, t: x.t }); } this.red = 1; } catch (e) { console.warn('torneo', e); this.red = 0; this.tf = 0; }
+      if (DEMO) return this.demoF(); if (this.Fed !== ed) { this.F = new Map(); this.Fed = ed; this.tf = 0; this.tt = 0; } if (!web() || !ya && this.tf && performance.now() - this.tf < 12e3) return this.F; this.tf = performance.now();
+      const todo = !(this.d?.ed >= ed) && !(this.tt && performance.now() - this.tt < 6e4); // antes del sorteo se cuentan todos, como mucho una vez por minuto
+      try { await Red.abrir(); for (const x of await Red.fichas('tor' + ed, 6, 9e3, todo)) { const f = this.ficha(x.d, ed); if (f && !(this.F.get(x.k)?.t >= x.t) && await Red.legitima(x.e)) this.F.set(x.k, { ...f, t: x.t }); } if (todo) this.tt = performance.now(); this.red = 1; } catch (e) { console.warn('torneo', e); this.red = 0; this.tf = 0; }
       this.mia_(ed); return this.F;
     },
     mia_(ed) { // lo tuyo de este teléfono manda sobre lo que devuelvan los relevos
