@@ -123,7 +123,7 @@ const Momento = {
     if (cat() && !(e.bar)) await Momento.fila(ses, e, r, m.casa); if (ses !== sesion) return; if (toca && cat()) { G.uent = G.ent; guardar(); hacerYo(G.yo, e, m.casa); await Momento.entrevista(ses, m, e, m.casa); if (ses !== sesion) return; G.yo.pts += 1; guardar(); m.entrev = 1; }
   };
   Momento.antes = async (m, ses) => { // antes de la primera bola: a veces los niños, y en los juegos grandes la salida
-    if (Ajustes.tele === false || !cat()) return; if (m.fase === 'ae') return Estrellas.presenta(ses, m); const g = ['final', 'semi', 'caribe', 'cm', 'ae'].includes(m.fase), n = G.carrera.jj | 0; if (g || m.casa && G.uq !== G.eq + '/' + cat() || m.casa && n % 5 === 2) { G.uq = G.eq + '/' + cat(); await Momento.salida(ses, m); } else if (m.casa && n % 4 === 1 && nivelY(G.yo) > 44) await Momento.firmas(ses);
+    if (Ajustes.tele === false || !cat()) return; if (m.fase === 'ae') return Estrellas.presenta(ses, m); const g = ['final', 'semi', 'caribe', 'cm', 'ae', 'comodin'].includes(m.fase), n = G.carrera.jj | 0; if (g || m.casa && G.uq !== G.eq + '/' + cat() || m.casa && n % 5 === 2) { G.uq = G.eq + '/' + cat(); await Momento.salida(ses, m); } else if (m.casa && n % 4 === 1 && nivelY(G.yo) > 44) await Momento.firmas(ses);
   };
 
   /* ---------- Entrenando: cada atributo se trabaja distinto ---------- */

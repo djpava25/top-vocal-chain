@@ -68,7 +68,7 @@ const May = {
   cierra(m, gano) {
     if (m.fase === 'reg') { G.tabla[G.eq][gano ? 'g' : 'p']++; G.tabla[m.riv][gano ? 'p' : 'g']++; this.dia(G.eq, m.riv); this.apunta(gano); G.j++; const des = this.puro() ? this.descansa(4) : null; if (G.j < G.nj) return des ? { des } : null; return { ...this.finReg(), ...(des ? { des } : {}) }; }
     const s = G.serie, des = []; s[gano ? 'g' : 'p']++; if (this.puro()) while (des.length < 2 && s.g < s.n && s.p < s.n) { const w = Math.random() < this.prob(G.eq, s.riv); s[w ? 'g' : 'p']++; des.push(w ? 1 : 0); }
-    const x = des.length ? { des } : {}; if (s.g < s.n && s.p < s.n) return des.length ? x : null; if (s.p >= s.n) return { ...T.fin({ fuera: s.r > 3 ? 'final' : 'semi', ronda: s.r }), ...x }; return { ...this.avanza(), ...x };
+    const x = { ...(des.length ? { des } : {}), ...(s.r > 3 ? { fs: [s.g, s.p] } : {}) }; if (s.g < s.n && s.p < s.n) return des.length ? x : null; if (s.p >= s.n) return { ...T.fin({ fuera: s.r > 3 ? 'final' : 'semi', ronda: s.r }), ...x }; return { ...this.avanza(), ...x };
   },
   finReg() { // se acabaron los 162: quién entra
     G.sreg = { ...G.stats }; const C = [this.cuadro(0), this.cuadro(1)], li = LIGAS[6][G.eq].li, k = C[li].indexOf(G.eq), l = this.lugar(), x = { pos: l.pos, jd: l.jd, com: l.com, div: this.div(LIGAS[6][G.eq]), g: G.tabla[G.eq].g, p: G.tabla[G.eq].p }; if (k < 0) return T.fin({ fuera: 'reg', ...x });
@@ -156,7 +156,7 @@ const VistaMay = {
     while (hechos < n && !Sim.para) {
       const x = u = Sim.uno(); hechos += x.n; din += x.paga.t; g += x.gano ? 1 : 0; p += x.gano ? 0 : 1; R.push(x.gano ? 'g' : 'p'); for (const q of x.r?.des || []) { R.push(q ? 'g' : 'p'); q ? g++ : p++; } const c = cuenta(x.m.linea); if (!mejor || c > mejor.c) mejor = { c, l: { ...x.m.linea }, r: x.antes.r, gano: x.gano }; if (n > 2) { pinta(x); await espera(V0); if (ses !== sesion) { guardar(); return; } } if (G.paso || x.r?.cierre || x.r?.paso || Estrellas.toca()) break;
     }
-    guardar(); if (ses !== sesion) return; if (n < 3 || u.r?.cierre || u.r?.paso) { if (n < 3) mejor = null; this.finSim({ hechos, g, p, din, u, mejor, de, med0, antes, e, dice_, corto: n < 3, post, viejo }); return; } this.finSim({ hechos, g, p, din, u, mejor, de, med0, antes, e, dice_ });
+    guardar(); if (ses !== sesion) return; const fg = Campeones.toca(u.m, u.r, u.antes); if (fg && Baile.quiere()) { if (!await Campeones.desdeMenu(fg, u, ses)) return; } if (n < 3 || u.r?.cierre || u.r?.paso) { if (n < 3) mejor = null; this.finSim({ hechos, g, p, din, u, mejor, de, med0, antes, e, dice_, corto: n < 3, post, viejo }); return; } this.finSim({ hechos, g, p, din, u, mejor, de, med0, antes, e, dice_ });
   },
   finSim(o) { // lo que pasó en esos juegos
     const { u, e } = o, r = u.r, C = r?.cierre, s = C ? C.s : G.stats, d = Object.fromEntries(Object.keys(vacio()).map(k => [k, (s[k] || 0) - (o.de[k] || 0)])), lin = [d.vb || !d.lo ? `${avg(d)}, ${d.hr} HR, ${d.ci} CI${d.br ? `, ${d.br} BR` : ''}` : '', d.lo ? `${record_(d)}, ${efe(d)} EFE, ${d.lk} K` : ''].filter(Boolean).join(' · '), l = C || r?.paso ? null : May.lugar(); this.vista = 'finsim'; const gano = o.g >= o.p; pizarraMenu();

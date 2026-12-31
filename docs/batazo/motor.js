@@ -33,7 +33,7 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
 
 /* ---------- Render y acabado: HDR, resplandor, tono de película ---------- */
 {
-  let R, rt, br = [], tri, esc2, cam2, mFin, mBri, mBlu, mLej, lj = [], w = 1, h = 1;
+  let R, rt, br = [], tri, esc2, cam2, mFin, mBri, mBlu, mLej, mGot, seco = null, lj = [], w = 1, h = 1;
   const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
   Mo.iniciar = canvas => {
     R = Mo.R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -60,6 +60,7 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
         c=aces(c); c=mix(c,c*c*(3.-2.*c),.12); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(c*som,c*luz,smoothstep(.0,.75,l)); c=mix(vec3(l),c,des);
         c=pow(clamp(c,0.,1.),vec3(1./2.2)); c+=(az(u*vec2(913.,711.)+fract(time)*7.)-.5)*.018; gl_FragColor=vec4(c,1.);}`,
       { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, ex: { value: 1 }, bl: { value: .5 }, vi: { value: .30 }, time: Mo.tiempo, des: { value: .92 }, ca: { value: 0 }, som: { value: new THREE.Vector3(.96, 1, 1.05) }, luz: { value: new THREE.Vector3(1.03, 1, .96) }, px: { value: new THREE.Vector2() }, z: { value: null }, le: { value: null }, nit: { value: .55 }, lente: { value: new THREE.Vector4() }, rm: { value: new THREE.Vector2(.0165, .0165) }, pl: { value: new THREE.Vector2(.25, 1400) } });
+    mGot = sh('uniform sampler2D t,g;void main(){vec4 k=texture2D(g,u);vec2 o=(k.rg-.5)*.34;vec3 c=texture2D(t,u).rgb,q=texture2D(t,clamp(u+o,.002,.998)).rgb;q=q*(.78+.44*k.b)+smoothstep(.80,1.,k.b)*.5;gl_FragColor=vec4(mix(c,q,smoothstep(.12,.55,k.a)),1.);}', { t: { value: null }, g: { value: null } });
     Mo.lente = mFin.uniforms.lente.value; // x: distancia enfocada, y: margen nítido, z: fuerza (0 = todo nítido)
     Mo.grafica(Mo.quiero());
   };
@@ -87,8 +88,11 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
     mBri.uniforms.t.value = rt.texture; mBri.uniforms.p.value.set(1 / rt.width, 1 / rt.height); pasa(mBri, br[0][0]);
     for (let i = 0; i < 3; i++) { const [A, B] = br[i]; if (i) { mBlu.uniforms.t.value = br[i - 1][0].texture; mBlu.uniforms.d.value.set(.5 / A.width, 0); pasa(mBlu, A); } for (let k = 0; k < (i ? 2 : 1); k++) { mBlu.uniforms.t.value = A.texture; mBlu.uniforms.d.value.set((1 + k) / A.width, 0); pasa(mBlu, B); mBlu.uniforms.t.value = B.texture; mBlu.uniforms.d.value.set(0, (1 + k) / A.height); pasa(mBlu, A); } }
     const u = mFin.uniforms, L = u.lente.value; if (L.z > 0 && rt.depthTexture && NIVELES[Mo.nivel][4]) { const [A, B] = lj, q = mLej.uniforms; q.t.value = rt.texture; q.z.value = rt.depthTexture; q.lente.value.copy(L); q.px.value.set(.75 / rt.width, .75 / rt.height); pasa(mLej, A); for (let k = 0; k < 3; k++) { mBlu.uniforms.t.value = A.texture; mBlu.uniforms.d.value.set((.8 + k * 1.1) / A.width, 0); pasa(mBlu, B); mBlu.uniforms.t.value = B.texture; mBlu.uniforms.d.value.set(0, (.8 + k * 1.1) / A.height); pasa(mBlu, A); } u.le.value = A.texture; u.z.value = rt.depthTexture; u.rm.value.set(.0165 * rt.height / rt.width, .0165); } else L.z = 0;
-    u.px.value.set(1 / rt.width, 1 / rt.height); u.nit.value = Mo.calidad > 1 ? NIVELES[Mo.nivel][5] : 0; u.t.value = rt.texture; u.b0.value = br[0][0].texture; u.b1.value = br[1][0].texture; u.b2.value = br[2][0].texture; pasa(mFin, null);
+    u.px.value.set(1 / rt.width, 1 / rt.height); u.nit.value = Mo.calidad > 1 ? NIVELES[Mo.nivel][5] : 0; u.t.value = rt.texture; u.b0.value = br[0][0].texture; u.b1.value = br[1][0].texture; u.b2.value = br[2][0].texture;
+    if (!Mo.gotas) { if (seco) { seco.dispose(); seco = null; } return pasa(mFin, null); }
+    const [W, H] = [Math.max(2, Math.round(w * Mo.pr)), Math.max(2, Math.round(h * Mo.pr))]; if (!seco || seco.width !== W || seco.height !== H) { seco?.dispose(); seco = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }); } pasa(mFin, seco); mGot.uniforms.t.value = seco.texture; mGot.uniforms.g.value = Mo.gotas; pasa(mGot, null);
   };
+  Mo.gotas = null; // la textura de las gotas que hay en el lente: rg, para dónde dobla lo que se ve; b, el brillo; a, dónde hay gota
   // Deja listos de una vez los gráficos de todo lo que hay en el terreno, aunque esté escondido (y de lo que va a salir después, en `mas`):
   // si no, cada uno se preparaba la primera vez que salía, justo en el lanzamiento o en el batazo, y el juego daba un tirón
   Mo.prepara = (mas = []) => {
@@ -96,6 +100,7 @@ const lienzo = (w, h, f, srgb = true) => { const c = document.createElement('can
     Mo.S.traverse(o => { if (o.isLight) return; if (!o.visible) { vis.push(o); o.visible = true; } if (o.frustumCulled) { cul.push(o); o.frustumCulled = false; } });
     try {
       R.setRenderTarget(rt); R.clear(); R.render(Mo.S, Mo.C);
+      if (mas.gotas && lj.length) { mGot.uniforms.t.value = mGot.uniforms.g.value = rt.texture; pasa(mGot, lj[0]); }
       if (lj.length && rt.depthTexture) { const q = mLej.uniforms; q.t.value = rt.texture; q.z.value = rt.depthTexture; q.lente.value.set(10, 5, .5, 0); q.px.value.set(.75 / rt.width, .75 / rt.height); pasa(mLej, lj[0]); }
     } catch (e) { console.warn('preparar', e); }
     R.setRenderTarget(null); vis.forEach(o => { o.visible = false; }); cul.forEach(o => { o.frustumCulled = true; }); nuevos.forEach(o => Mo.S.remove(o)); calma = 30; veo = [];

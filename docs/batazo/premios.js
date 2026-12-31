@@ -52,7 +52,7 @@ const Premios = {
   // Los rivales no se guardan: con la misma carrera, liga y temporada salen siempre iguales
   azar(k, c = cat(), t = G.temp) { let h = 7; for (const x of String(G.id || G.yo.nombre)) h = (Math.imul(h, 31) + x.charCodeAt(0)) | 0; return azar(h >>> 0, c, t, k); },
   rival(k, c = cat(), t = G.temp) {
-    const i = this.CLAVES.indexOf(k), mio = G.yo.nombre.trim().split(/\s+/).pop().toLowerCase(), otros = LIGAS[c].map((e, j) => j).filter(j => j !== G.eq), eq_ = LIGAS[c][otros[Math.floor(this.azar(i * 9 + 2, c, t) * otros.length)]], L = c === 6 ? May.nombres(eq_) : c > 5 ? APUS : APELL; let n = Math.floor(this.azar(i * 9 + 1, c, t) * L.length); if (L[n].toLowerCase() === mio) n = (n + 1) % L.length;
+    const i = this.CLAVES.indexOf(k), mio = G.yo.nombre.trim().split(/\s+/).pop().toLowerCase(), otros = LIGAS[c].map((e, j) => j).filter(j => j !== G.eq && (c !== 5 || cat() !== 5 || Ve.mismo(j))), eq_ = LIGAS[c][otros[Math.floor(this.azar(i * 9 + 2, c, t) * otros.length)]], L = c === 6 ? May.nombres(eq_) : c > 5 ? APUS : eq_.ve ? APEVE : APELL; let n = Math.floor(this.azar(i * 9 + 1, c, t) * L.length); if (L[n].toLowerCase() === mio) n = (n + 1) % L.length;
     return { n: L[n], e: eq_.ab };
   },
   // La línea con que el rival termina la temporada regular. j: cuántos juegos van (para la carrera a mitad de temporada)
@@ -127,9 +127,9 @@ const Premios = {
   },
   // Los premios que guardas, de todas las temporadas y del Clásico
   vitrina() {
-    const V = {}; const suma = (k, c) => { const x = V[k] ||= { n: 0, gl: 0, ld: 0 }; x.n++; if (c > 5) x.gl++; else if (c === 5) x.ld++; };
-    for (const h of G.historial) { const c = h.cat ?? 5; if (c < 5 || h.parte) continue; for (const k of h.pr || [h.mvp && 'mvp', h.oro && 'guante', h.cy && 'lanz'].filter(Boolean)) suma(k, c); }
-    for (const x of G.aes || []) { if (x.mvp) suma('ae', x.cat); if (x.der === 'gano') suma('der', x.cat); }
+    const V = {}; const suma = (k, c, ve) => { const x = V[k] ||= { n: 0, gl: 0, ld: 0, vz: 0 }; x.n++; if (c > 5) x.gl++; else if (c === 5) x[ve ? 'vz' : 'ld']++; };
+    for (const h of G.historial) { const c = h.cat ?? 5; if (c < 5 || h.parte) continue; for (const k of h.pr || [h.mvp && 'mvp', h.oro && 'guante', h.cy && 'lanz'].filter(Boolean)) suma(k, c, h.eqn === undefined && h.eq > 5); }
+    for (const x of G.aes || []) { if (x.mvp) suma('ae', x.cat, x.ve); if (x.der === 'gano') suma('der', x.cat, x.ve); }
     for (const x of G.clasicos || []) { if (x.mvp) suma('cm'); if (x.te) suma('te'); } // los del Clásico no son de ninguna de las dos ligas
     return V;
   },
@@ -153,7 +153,7 @@ const VistaPremios = {
     return `<h3>La carrera por los premios</h3><p class="nota">Se deciden con la temporada regular y se entregan cuando se acaba el torneo.${batea() ? ` Para el promedio y el Bate de Plata necesitas ${Premios.turnos(c)} turnos.` : ''}${esP() ? ` Para efectividad necesitas ${Math.round(Premios.outs(c) / 3)} entradas.` : ''}</p><ul class="premios chica">${filas}</ul>`;
   },
   misPremios() { // la vitrina, en la pestaña Pelotero
-    const V_ = Premios.vitrina(), ks = Object.keys(PREMIOS).filter(k => V_[k]); if (!ks.length) return cat() >= 5 || G.top >= 5 ? '<h3>Tu vitrina</h3><p class="nota">Todavía está vacía. Los premios de la pelota dominicana y de las Grandes Ligas se guardan aquí.</p>' : '';
-    return `<h3>Tu vitrina</h3><div class="vitrina">${ks.map(k => `<div>${trofeo(k)}<b>×${V_[k].n}</b><span>${PREMIOS[k].n}</span><small>${[V_[k].gl ? `${V_[k].gl} en GL` : '', V_[k].ld ? `${V_[k].ld} en LIDOM` : ''].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>`;
+    const V_ = Premios.vitrina(), ks = Object.keys(PREMIOS).filter(k => V_[k]); if (!ks.length) return cat() >= 5 || G.top >= 5 ? '<h3>Tu vitrina</h3><p class="nota">Todavía está vacía. Los premios de la LIDOM, de Venezuela y de las Grandes Ligas se guardan aquí.</p>' : '';
+    return `<h3>Tu vitrina</h3><div class="vitrina">${ks.map(k => `<div>${trofeo(k)}<b>×${V_[k].n}</b><span>${PREMIOS[k].n}</span><small>${[V_[k].gl ? `${V_[k].gl} en GL` : '', V_[k].ld ? `${V_[k].ld} en LIDOM` : '', V_[k].vz ? `${V_[k].vz} en Venezuela` : ''].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>`;
   },
 };
