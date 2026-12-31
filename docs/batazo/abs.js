@@ -50,7 +50,7 @@ const Abs = {
   // Devuelve null si no hay nada que hablar. Si no: res, lo que quedó de verdad; rev, si se revisó; cambio, si se cambió. op.pone(b, s) pinta la cuenta y op.vuelve() deja todo listo para seguir
   async canto(m, ses, r, bol, str, op) {
     const d = this.mide(r.x, r.y), A = this.de(m), st = r.res === 'cantado', mia = st === op.bateo, q = mia ? 'y' : 'r', fin = st ? str > 1 : bol > 2; if (Math.abs(d) > this.CERCA || !A[q] || !mia && !this.rivalPide(d, r.res, fin, A[q]) || mia && !Ajustes.nabs && d >= 0 === st) return null;
-    this.anuncia(st, fin, bol, str, op); let si = true;
+    this.anuncia(st, fin, bol, str, { ...op, p: r }); let si = true;
     if (!mia) await espera(rnd(700, 1100)); else if (!Ajustes.nabs) { await espera(500); if (ses !== sesion) return null; si = await this.explica(op.bateo); } else si = await this.ventana(ses, { bateo: op.bateo, pista: this.pista(d, r.res, op.bateo), seg: fin ? this.SEG + .5 : this.SEG });
     if (ses !== sesion) return null; if (!si) return { res: r.res }; const antes = this.par(m), ok = d >= 0 !== st, quien = st ? 'bat' : mia || Math.random() < .35 ? 'pit' : 'rec', me = colorG(), ri = equipo(m.riv); if (!ok) A[q]--; if (mia) { A.n = (A.n | 0) + 1; if (ok) A.g = (A.g | 0) + 1; }
     await this.revisa(ses, { x: r.x, y: r.y, d, st, ok, fin, bol, str, quien, eq: mia ? me : ri, E: m.casa ? [ri, me] : [me, ri], antes, L: this.par(m), i: (mia ? m.casa : !m.casa) ? 1 : 0, gana: ok === mia, local: ok === (mia ? m.casa : !m.casa) }); if (ses !== sesion) return null; op.vuelve();
@@ -59,7 +59,7 @@ const Abs = {
   brazo(ses) { // lanzando tú, al árbitro se le ve cantar el strike: se para y saca el puño
     const q = () => amp?.g.visible && amp.act === 'ampaya'; if (!q()) return; luego(110, ses, () => { if (!q()) return; amp.anim('sacado', { mezcla: .2 }); amp.vel = 1.1; luego(1250, ses, () => { if (amp?.act === 'sacado') amp.anim('ampaya', { ciclo: true, mezcla: .35 }); }); });
   },
-  anuncia(st, fin, bol, str, op) { UI.canto(st ? fin ? 'Strike tres' : 'Strike' : fin ? 'Bola cuatro' : 'Bola', st ? 'Sin tirarle' : ''); if (fin) Son.habla(st ? 'strike' : 'bola'); else Cab.lance(st ? 'cantado' : 'bola', bol + !st, str + st); if (!fin) op.pone(bol + !st, str + st); },
+  anuncia(st, fin, bol, str, op) { UI.canto(st ? fin ? 'Strike tres' : 'Strike' : fin ? 'Bola cuatro' : 'Bola', st ? 'Sin tirarle' : ''); if (fin) Son.habla(Son.toma(st ? 'strike' : 'bola', st ? [0, 7][rnd(2) | 0] : [0, 3][rnd(2) | 0]) || (st ? 'strike' : 'bola')); else Cab.lance(st ? 'cantado' : 'bola', bol + !st, str + st, str, op.p); if (!fin) op.pone(bol + !st, str + st); },
   explica(bateo) { // la primera vez, sin apuro
     Ajustes.nabs = 1; pon('batazo-ajustes', Ajustes); return UI.charla(cat() ? 'El mánager' : 'El coach', bateo ? 'Esa pasó por la raya, y el árbitro también se equivoca. Si crees que era bola, tócate el casco.' : 'Esa pasó por la raya, y el árbitro también se equivoca. Si crees que era strike, tócate la gorra.', `Sale la repetición y se ve si la bola tocó la zona. Cada equipo tiene <b>dos revisiones</b>: si tienes razón, no la gastas. Las que quedan son las rayitas doradas del marcador.`, [[bateo ? 'Tocarme el casco' : 'Tocarme la gorra', true], ['Dejarlo así', false]]);
   },

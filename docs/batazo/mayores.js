@@ -97,7 +97,7 @@ const May = {
     const s = n.serie, c = n.pos?.c, bien = Array.isArray(c) && c.length === 2 && c.every(L => Array.isArray(L) && L.length === 6 && L.every(i => Number.isInteger(i) && i >= 0 && i < 30)); if (n.fase === 'reg' || !bien || !s || !RONDA[s.r] || !Number.isInteger(s.riv) || s.riv < 0 || s.riv > 29 || s.riv === g.eq) { g.j = N(n.j, 0, this.N - 1); return true; }
     const V_ = v => Object.fromEntries([1, 2, 3].filter(r => Array.isArray(v?.[r])).map(r => [r, v[r].slice(0, 2).map(E)])), k = RONDA[s.r].g; Object.assign(g, { j: this.N, fase: s.r > 3 ? 'final' : 'semi', pos: { c: c.map(L => L.map(E)), v: [V_(n.pos.v?.[0]), V_(n.pos.v?.[1])], s: (Array.isArray(n.pos.s) ? n.pos.s : []).slice(0, 14).map(x => [N(x?.[0], 0, 2), N(x?.[1], 1, 4), E(x?.[2]), E(x?.[3]), N(x?.[4], 0, 3)]) }, serie: { r: N(s.r, 1, 4), riv: E(s.riv), g: N(s.g, 0, k - 1), p: N(s.p, 0, k - 1), n: k, casa: !!s.casa } }); return true;
   },
-  voces(m = G?.partido) { return ['v_may', G?.eq, m && m.riv < 30 ? m.riv : -1].map(v => v === 'v_may' ? v : v > 5 ? 'v_g' + v : '').filter(Boolean); }, // los nombres de los dos equipos que juegan
+  voces(m = G?.partido) { return ['w_may', G?.eq, m && m.riv < 30 ? m.riv : -1].map(v => v === 'w_may' ? v : v > 5 ? 'w_g' + v : '').filter(Boolean); }, // los nombres de los dos equipos que juegan
 };
 
 /* ---------- Simular: el mismo juego, con las mismas reglas, resuelto con tus números ---------- */

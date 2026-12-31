@@ -42,7 +42,7 @@ const Ve = {
   pais: (g = G) => PAIS[Ve.on(g) ? 1 : 0], rivales: () => Ve.on() ? [110, 112, 113] : [111, 112, 113], sede: () => Ve.on() ? 'monumental' : 'quisqueya', // la Serie del Caribe
   parque: est => !!PARQUES[est]?.ve,
   voces(eq, modo) { // los paquetes de voz que hacen falta: los nombres de los equipos que juegan y lo propio de la liga
-    const m = G?.partido, D = typeof Du !== 'undefined' && Du.on && Du.P ? Du.P.map(p => EQ[p?.eq]) : [eq, G && miEq(), m && equipo(m.riv)], L = [...new Set(D.filter(e => e?.ve).map(e => 'v_v' + e.id))]; return L.length || Ve.on() ? [...(modo === 'menu' && !G?.oferta ? [] : L), 'v_ve'] : [];
+    const m = G?.partido, D = typeof Du !== 'undefined' && Du.on && Du.P ? Du.P.map(p => EQ[p?.eq]) : [eq, G && miEq(), m && equipo(m.riv)], L = [...new Set(D.filter(e => e?.ve).map(e => 'w_v' + e.id))]; return L.length || Ve.on() ? [...(modo === 'menu' && !G?.oferta ? [] : L), 'w_ve'] : [];
   },
   nombre: e => EQ.some(x => x !== e && x.ap === e?.ap) ? e.n : e.ap, // hay Tigres, Leones y Águilas en los dos países
   /* ---------- La temporada ---------- */
