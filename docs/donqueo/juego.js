@@ -1,7 +1,9 @@
 // Pantallas, marcador, avisos y el hilo de un partido: presentación, juego, descansos y final.
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MEM = {}, lee = k => { let s = null; try { s = localStorage.getItem('donqueo-' + k); } catch {} try { s ??= MEM[k]; return s ? JSON.parse(s) : null; } catch { return null; } }, pon = (k, v) => { const s = v === null ? null : JSON.stringify(v); if (s === null) delete MEM[k]; else MEM[k] = s; try { s === null ? localStorage.removeItem('donqueo-' + k) : localStorage.setItem('donqueo-' + k, s); } catch {} if (typeof Copia !== 'undefined') Copia.pon(k, s); }; // si el navegador no deja guardar, por lo menos dura mientras está abierto
-const Ajustes = Object.assign({ son: true, voz: true, repes: true, cam: 'tv', min: 2, dif: 1, vol: 6, tmAuto: true }, lee('ajustes')); const guardaAj = () => pon('ajustes', Ajustes);
+const Ajustes = Object.assign({ son: true, voz: true, repes: true, cam: 'tv', min: 2.5, dif: 1, vol: 6, tmAuto: true }, lee('ajustes')); const guardaAj = () => pon('ajustes', Ajustes);
+// los juegos pasaron a durar 10 minutos: a quien tenía lo que venía puesto se le cambia una sola vez (arranque.js la vuelve a llamar al recuperar lo guardado)
+const aDiez = () => { if (lee('ajustes')?.diez) return; if (Ajustes.min === 2) Ajustes.min = 2.5; if (Ajustes.minV === 3) Ajustes.minV = 2.5; Ajustes.diez = 1; }; aDiez();
 const espera = ms => new Promise(r => setTimeout(r, ms)), cuadroVisto = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 const lumi = c => { const n = parseInt(c.slice(1), 16), f = v => { v /= 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
 const elEq = id => EQ[id] || Pa_barrio[id], est_ = e => `--eq:${e.c1};--eq2:${e.c2};--tx:${lumi(e.c1) > .36 ? '#141012' : '#ffffff'}`, cap = s => s[0].toUpperCase() + s.slice(1);

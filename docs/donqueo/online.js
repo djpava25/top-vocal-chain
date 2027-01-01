@@ -5,6 +5,8 @@
 const Online = window.Online = {};
 {
   const A = UI.acc, JOR = 3, SEG_CUARTO = 60, DIFICULTAD = 1, DIA = 864e5, DR = 144e5; // Santo Domingo va 4 horas detrás de UTC todo el año
+  // cuánto dura un reto va en su código, así los dos juegan lo mismo: 6 letras, juegos de 4 minutos; con una b al final, de 8; con una c, de 10
+  const LARGO = { b: 120, c: 150 }, segDe = id => (id.startsWith('reto-') && LARGO[id.slice(11)]) || SEG_CUARTO, minDe = id => segDe(id) * 4 / 60;
   // lo que se gana no es dinero: va a la vitrina
   const PREMIO = { 1: ['Trofeo de campeón', '#ffcf3a'], 2: ['Medalla de plata', '#d5dbe3'], 3: ['Medalla de bronce', '#d08a52'], invicto: ['Medalla de invicto', '#ff5a1f'], reto: ['Trofeo del reto', '#ffcf3a'] };
   // AnalogHM y Dj Pava Music son del dueño del juego. Tumbao, Guayacán y Frío Frío son marcas inventadas
@@ -126,7 +128,7 @@ const Online = window.Online = {};
     const e = est(); if (!e.n) return apodo(); entra(); const id = semana(), S = info(id), s = e.salas[id], dias = Math.ceil((S.fin - ahora() * 1000) / DIA);
     const retos = Object.keys(e.salas).filter(k => k.startsWith('reto-')).sort((a, b) => (e.salas[b].ts || 0) - (e.salas[a].ts || 0)).slice(0, 4);
     Menu.fondo(juegos(id)[0][0]);
-    panel(`${UI.cab('En línea', 'portada')}${sinRed()}${banda(S.marca, S.titulo, `La copa de la semana · ${dias <= 1 ? 'cierra hoy a medianoche' : 'cierra el domingo a medianoche'} (hora de RD)`)}<p class="sub">Tres juegos contra la máquina, iguales para todos. Gana la copa el que más juegos gane; si empatan, decide la diferencia de puntos.</p><ul class="logros">${[['1.º de la semana', 1], ['2.º de la semana', 2], ['3.º de la semana', 3], ['Ganar los tres', 'invicto']].map(([t, p]) => `<li><span>${t}</span><b>${copaSVG(PREMIO[p][1], 20)}${PREMIO[p][0].replace(' de campeón', '').replace(' de invicto', '')}</b></li>`).join('')}</ul><button class="gran" data-a="onSala" data-v="${id}">${hechos(s) >= JOR ? 'Ver la tabla' : 'Jugar la copa'}<small>${hechos(s)} de ${JOR} juegos</small></button><button class="seg" data-a="onNuevo">Retar a un amigo<small>Te doy un código</small></button><button class="seg" data-a="onCodigo">Tengo un código<small>Entra a su reto</small></button>${retos.length ? `<h3>Tus retos</h3>${retos.map(k => `<button class="seg" data-a="onSala" data-v="${k}">${esc(info(k).titulo)}<small>${hechos(e.salas[k])} de ${JOR} juegos</small></button>`).join('')}` : ''}<h3>Tu vitrina</h3>${e.vitrina.length ? `<ul class="logros">${e.vitrina.slice(0, 8).map(v => `<li><span>${copaSVG(PREMIO[v.p][1])}${PREMIO[v.p][0]}</span><b>${esc(info(v.id).titulo)}</b></li>`).join('')}</ul>` : '<p class="sub">Todavía está vacía.</p>'}<p class="sub">Juegas como <b>${esc(e.n)}</b>.</p><button class="lin" data-a="onApodo">Cambiar apodo</button>${patrocinan()}`, S.marca, 'online');
+    panel(`${UI.cab('En línea', 'portada')}${sinRed()}${banda(S.marca, S.titulo, `La copa de la semana · ${dias <= 1 ? 'cierra hoy a medianoche' : 'cierra el domingo a medianoche'} (hora de RD)`)}<p class="sub">Tres juegos de ${minDe(id)} minutos contra la máquina, iguales para todos. Gana la copa el que más juegos gane; si empatan, decide la diferencia de puntos.</p><ul class="logros">${[['1.º de la semana', 1], ['2.º de la semana', 2], ['3.º de la semana', 3], ['Ganar los tres', 'invicto']].map(([t, p]) => `<li><span>${t}</span><b>${copaSVG(PREMIO[p][1], 20)}${PREMIO[p][0].replace(' de campeón', '').replace(' de invicto', '')}</b></li>`).join('')}</ul><button class="gran" data-a="onSala" data-v="${id}">${hechos(s) >= JOR ? 'Ver la tabla' : 'Jugar la copa'}<small>${hechos(s)} de ${JOR} juegos</small></button><button class="seg" data-a="onNuevo">Retar a un amigo<small>Te doy un código</small></button><button class="seg" data-a="onCodigo">Tengo un código<small>Entra a su reto</small></button>${retos.length ? `<h3>Tus retos</h3>${retos.map(k => `<button class="seg" data-a="onSala" data-v="${k}">${esc(info(k).titulo)}<small>${hechos(e.salas[k])} de ${JOR} juegos · ${minDe(k)} min</small></button>`).join('')}` : ''}<h3>Tu vitrina</h3>${e.vitrina.length ? `<ul class="logros">${e.vitrina.slice(0, 8).map(v => `<li><span>${copaSVG(PREMIO[v.p][1])}${PREMIO[v.p][0]}</span><b>${esc(info(v.id).titulo)}</b></li>`).join('')}</ul>` : '<p class="sub">Todavía está vacía.</p>'}<p class="sub">Juegas como <b>${esc(e.n)}</b>.</p><button class="lin" data-a="onApodo">Cambiar apodo</button>${patrocinan()}`, S.marca, 'online');
   };
 
   const forma = (titulo, texto, campo, boton, alDar) => {
@@ -144,7 +146,7 @@ const Online = window.Online = {};
   };
   const codigo = () => {
     entra(); Menu.fondo();
-    forma('Entrar a un reto', 'Escribe el código de 6 letras o números que te mandaron.', '<label>Código<input id="co" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>', 'Entrar', v => { const c = v.trim().toLowerCase(); if (!/^[a-z0-9]{6}$/.test(c)) return 'Son 6 letras o números.'; abre('reto-' + c); });
+    forma('Entrar a un reto', 'Escribe el código de 6 o 7 letras o números que te mandaron.', '<label>Código<input id="co" maxlength="7" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>', 'Entrar', v => { const c = v.trim().toLowerCase(); if (!/^[a-z0-9]{6}[bc]?$/.test(c)) return 'Son 6 o 7 letras o números.'; abre('reto-' + c); });
   };
 
   const fila = (id, i, q) => { const [a, b] = juegos(id)[i].map(elEq); return `<li><span>${i + 1}. ${Esc.html(a, 'mini')}${esc(a.n)} vs. ${esc(b.n)}</span><b>${q ? `${q[0] > q[1] ? 'Ganaste' : 'Perdiste'} ${q[0]}-${q[1]}` : '–'}</b></li>`; };
@@ -154,7 +156,7 @@ const Online = window.Online = {};
     if (pest === 'juegos') {
       c = `<ul class="logros">${s.r.map((q, i) => fila(id, i, q)).join('')}</ul>`;
       if (cerrada(S)) c += '<p class="cuento">Esta copa ya cerró.</p>';
-      else if (prox >= 0) { const [a, b] = J[prox].map(elEq); c += `${UI.vs(a, b, `<span>Tú</span><b>${esc(a.n)}</b>`, `<span>Rival</span><b>${esc(b.n)}</b>`)}${s.ya[prox] ? '<p class="sub">Este juego se quedó a medias. Si se vuelve a cortar, cuenta como perdido.</p>' : ''}<button class="gran" data-a="onJuega">Jugar el juego ${prox + 1}<small>${SEG_CUARTO / 60} min por cuarto</small></button>`; }
+      else if (prox >= 0) { const [a, b] = J[prox].map(elEq); c += `${UI.vs(a, b, `<span>Tú</span><b>${esc(a.n)}</b>`, `<span>Rival</span><b>${esc(b.n)}</b>`)}${s.ya[prox] ? '<p class="sub">Este juego se quedó a medias. Si se vuelve a cortar, cuenta como perdido.</p>' : ''}<button class="gran" data-a="onJuega">Jugar el juego ${prox + 1}<small>Juego de ${minDe(id)} min</small></button>`; }
       else c += `<p class="cuento">Ya jugaste los tres${yo >= 0 && L.length > 1 ? `: vas ${yo + 1}.º de ${L.length}` : ''}.</p><button class="gran" data-a="onTab" data-v="tabla">Ver la tabla</button>`;
     } else {
       c = v.va ? '<p class="sub">Buscando a los demás…</p>' : v.mal ? '<p class="cuento">No pude conectar. Revisa el internet y dale a Actualizar.</p>' : '';
@@ -162,7 +164,7 @@ const Online = window.Online = {};
       if (CON()) c += '<button class="seg centro" data-a="onActualiza">Actualizar</button>';
     }
     const premio = S.copa ? `Al cerrar la semana, el campeón se lleva el trofeo de ${S.marca.n} y el 2.º y el 3.º una medalla: aparecen en tu vitrina cuando vuelvas a entrar.` : `Se lleva el trofeo de ${S.marca.n} el que quede arriba cuando dos o más hayan jugado los tres.`;
-    panel(`${UI.cab(S.copa ? 'La copa' : 'Reto', 'onInicio')}${sinRed()}${banda(S.marca, S.titulo, `Patrocina ${S.marca.n} · ${S.marca.que}`)}${!S.copa && CON() ? '<button class="seg" data-a="onInvita">Mandar el reto<small>A un amigo</small></button>' : ''}<div class="tabs"><button data-a="onTab" data-v="juegos" aria-pressed="${pest === 'juegos'}">Mis juegos</button><button data-a="onTab" data-v="tabla" aria-pressed="${pest === 'tabla'}">Tabla</button></div>${c}<p class="sub chico">${premio}</p>`, S.marca, 'sala');
+    panel(`${UI.cab(S.copa ? 'La copa' : 'Reto', 'onInicio')}${sinRed()}${banda(S.marca, S.titulo, `Juegos de ${minDe(id)} min · patrocina ${S.marca.n} · ${S.marca.que}`)}${!S.copa && CON() ? '<button class="seg" data-a="onInvita">Mandar el reto<small>A un amigo</small></button>' : ''}<div class="tabs"><button data-a="onTab" data-v="juegos" aria-pressed="${pest === 'juegos'}">Mis juegos</button><button data-a="onTab" data-v="tabla" aria-pressed="${pest === 'tabla'}">Tabla</button></div>${c}<p class="sub chico">${premio}</p>`, S.marca, 'sala');
     $('#panel').scrollTop = y;
   };
   const carga = async id => {
@@ -183,7 +185,7 @@ const Online = window.Online = {};
     s.ya[i]++; guarda();
     const anota = pts => { if (s.r[i]) return; s.r[i] = [pts[0], pts[1]]; guarda(); if (S.copa && s.r.every(q => q && q[0] > q[1])) premia(id, 'invicto'); delete VISTO[id]?.va; sube(id).then(() => carga(id)).catch(() => {}); };
     const vuelve = () => { abre(id); if (window.Son) Son.menu?.(); };
-    Jue.jugar({ eq: juegos(id)[i], mio: 0, cuarto: SEG_CUARTO, dif: DIFICULTAD, modo: 'equipo', online: id, patro: carteles(S.marca), titulo: S.titulo, sub: `Juego ${i + 1} de ${JOR}`, alFinTxt: 'Ver cómo vas', salirTxt: 'Salir y perder este juego',
+    Jue.jugar({ eq: juegos(id)[i], mio: 0, cuarto: segDe(id), dif: DIFICULTAD, modo: 'equipo', online: id, patro: carteles(S.marca), titulo: S.titulo, sub: `Juego ${i + 1} de ${JOR}`, alFinTxt: 'Ver cómo vas', salirTxt: 'Salir y perder este juego',
       alAcabar: r => anota(r.pts), // se apunta al sonar la chicharra, aunque cierren antes de tocar el botón
       alFin: r => { anota(r.pts); UI.cortina(() => { Jue.quita(); vuelve(); }); },
       alSalir: () => { anota([0, 20]); vuelve(); } });
@@ -197,15 +199,16 @@ const Online = window.Online = {};
   A.onActualiza = () => { delete VISTO[actual]?.va; carga(actual); };
   A.onJuega = () => juega(actual);
   A.onCodigo = () => codigo();
-  A.onNuevo = () => { const c = 'abcdefghjkmnpqrstuvwxyz23456789', n = crypto.getRandomValues(new Uint8Array(6)); abre('reto-' + Array.from(n, x => c[x % c.length]).join('')); };
+  A.onNuevo = () => { entra(); Menu.fondo(); panel(`${UI.cab('Retar a un amigo', 'onInicio')}<p>¿Cuánto dura cada juego del reto? Tu amigo juega lo mismo que tú.</p><button class="gran" data-a="onCrea" data-v="c">10 minutos<small>Cuartos de 2:30</small></button><button class="seg" data-a="onCrea" data-v="b">8 minutos<small>Cuartos de 2</small></button><button class="seg" data-a="onCrea" data-v="">4 minutos<small>Cuartos de 1, como la copa</small></button>`, null, 'online'); };
+  A.onCrea = b => { const c = 'abcdefghjkmnpqrstuvwxyz23456789', n = crypto.getRandomValues(new Uint8Array(6)); abre('reto-' + Array.from(n, x => c[x % c.length]).join('') + b.dataset.v); };
   A.onInvita = async b => {
-    const S = info(actual), url = `${location.origin}${location.pathname}?reto=${S.cod.toLowerCase()}`, text = `Te reto en Donqueo. El código es ${S.cod}`;
+    const S = info(actual), url = `${location.origin}${location.pathname}?reto=${S.cod.toLowerCase()}`, text = `Te reto en Donqueo, juegos de ${minDe(actual)} minutos. El código es ${S.cod}`;
     try { if (navigator.share) { await navigator.share({ title: 'Donqueo', text, url }); return; } } catch (x) { if (x?.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(`${text}\n${url}`); b.textContent = 'Copiado. Pégaselo a tu amigo'; } catch { b.textContent = `Mándale el código ${S.cod}`; }
   };
   Online.juegos = juegos; Online.info = info; Online.arma = arma; Online.semana = semana; Online.MARCAS = MARCAS;
 
   // llegó por el enlace de un reto: se guarda el código y se abre cuando el juego esté listo
-  const llego = (location.search + location.hash).match(/[?&#]reto=([a-z0-9]{6})(?![a-z0-9])/i)?.[1]?.toLowerCase();
+  const llego = (location.search + location.hash).match(/[?&#]reto=([a-z0-9]{6}[bc]?)(?![a-z0-9])/i)?.[1]?.toLowerCase();
   if (llego) { quiere = 'reto-' + llego; try { history.replaceState(null, '', location.pathname); } catch {} const t = setInterval(() => { if (!window.LISTO) return; clearInterval(t); if (UI.modo === 'menu' && UI.vista === 'portada') A.online(); }, 250); }
 }
