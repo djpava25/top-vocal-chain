@@ -54,7 +54,7 @@ const Clasico = {
     const x = { ed: c.ed, fin: como, s: { ...s }, ...(mejor ? { mvp: true } : {}), ...(bueno ? { te: true } : {}) }; (G.clasicos ||= []).push(x); delete G.cm;
     const pts = (como === 'campeon' ? 10 : 0) + (mejor ? PREMIOS.cm.p : 0) + (bueno ? PREMIOS.te.p : 0); G.yo.pts += pts;
     const mv = [s.vb || !s.lo ? `${avg(s)}, ${s.hr} HR, ${s.ci} CI` : '', s.lo ? `${efe(s)} EFE, ${s.lk} K` : ''].filter(Boolean).join(' · ');
-    const gana = como === 'campeon' ? null : CLAS[c.riv ?? c.B[rnd(c.B.length) | 0]], suyo = gana ? { q: gana.nombres[rnd(20) | 0], e: gana.ab } : { q: APELL[rnd(APELL.length) | 0], e: 'DOM' }; // el MVP sale del equipo que te ganó
+    if (mejor) Entrega.pide('cm', { mio: mv }); const gana = como === 'campeon' ? null : CLAS[c.riv ?? c.B[rnd(c.B.length) | 0]], suyo = gana ? { q: gana.nombres[rnd(20) | 0], e: gana.ab } : { q: APELL[rnd(APELL.length) | 0], e: 'DOM' }; // el MVP sale del equipo que te ganó
     G.gala = { cm: 1, titulo: FIN_CLASICO[como], L: [{ k: 'cm', yo: mejor ? 1 : 0, mv, ...(mejor ? {} : suyo) }, { k: 'te', yo: bueno ? 1 : 0, mv, ...(bueno ? {} : { q: 'Esta vez no entraste' }) }].sort((a, b) => b.yo - a.yo), pts };
     return { cm: como };
   },

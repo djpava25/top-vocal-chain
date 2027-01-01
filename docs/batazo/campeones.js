@@ -388,5 +388,8 @@ const Campeones = { on: false };
   // k: qué se dice. Las que empiezan una escena cortan a la anterior; las otras esperan su turno
   const VOCES = { cero: ['cg_sale'], dos: ['c_cg_prensa'], tres: ['cg_trofeo'], cuatro: ['cg_arriba', 'c_campeon'], cinco: ['cg_camerino'], seis: ['c_cg_moja'], ocho: ['campeones'] }, OTROS = { cero: ['cg_otros'], siete: ['c_cg_otros'] }, Voz = (k, op) => { const L = (op.mio ? VOCES : OTROS)[k]; if (L) Son.habla(L, { dura: 6, corta: k !== 'dos' && k !== 'tres' }); };
 
+  // lo que usa también la entrega del MVP (mvp.js): las tomas, la cámara, lo que se lleva en las manos y la prensa
+  Campeones.escena = { plano, cam, sigue, conCopa, hace, pon, reportero, traje, va: () => S, // la escena que está montada
+    abre: o => { if (S) bota(); Campeones.on = true; return S = { cosas: [], pr: [], salta: false, dispara: 0, grada: 0, voz: () => {}, vig: setInterval(() => { if (S && S.ses !== sesion) bota(); }, 200), ...o }; } };
   Object.assign(Campeones, { bota, Rocio, Lente, Flash, Bulla, confeti, tarima, camerino, TZ, TY, botella, gafas, enCabeza, trofeo, camara, telecam, microfono, prensa, junta });
 }
