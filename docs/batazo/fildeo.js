@@ -100,7 +100,12 @@ const Fildeo = { listo: false };
   // la bola que va en una mano se pone después de mover los cuerpos: si no, se queda un cuadro atrás del guante
   Fildeo.lleva = null; Fildeo.pega = () => { const q = Fildeo.lleva; if (q) { q[0].mano(q[1], Fx.bola.position); Fildeo.lleva = null; } };
   // el brinquito de todos cuando el lanzador suelta la bola
-  Fildeo.alerta = (L, menos) => { Fildeo.arma(); for (const m of L) if (m && m !== menos && m.g.visible && m.act === 'listo') m.anim('alerta', { mezcla: .18 }); };
+  Fildeo.alerta = (L, menos) => { Fildeo.arma(); for (const m of L) if (m && m !== menos && m.g.visible && (m.act === 'listo' || m.act === 'espera')) m.anim('alerta', { mezcla: .18 }); };
+  // quién espera agachado: los cuatro del cuadro (puestos 1 a 4). Los jardineros esperan de pie, listos
+  Fildeo.cual = i => Fildeo.arma() && i >= 1 && i <= 4 ? 'espera' : 'listo';
+  // cuando el lanzador empieza su envío, los del cuadro que estén de pie se vuelven a agachar (una sola vez por envío)
+  let enEnvio = false;
+  Fildeo.envio = (L, p) => { const ya = !!p && /^lanza/.test(p.act) && p.t < .35; if (ya && !enEnvio) for (let i = 1; i <= 4; i++) { const m = L[i]; if (m && m !== p && m.g.visible && m.act === 'listo' && Fildeo.arma()) m.anim('espera', { ciclo: true, mezcla: .45 }); } enEnvio = ya; };
 
   Fildeo.arma = () => {
     if (Fildeo.listo || !Pel.listo) return Fildeo.listo; Fildeo.listo = true;
@@ -203,6 +208,14 @@ const Fildeo = { listo: false };
       [.95, { pel: [0, -.05, 0], mL: [.29, 2.05, .13], mR: [-.18, 1.30, .34], fR: [.1, .9, .4], nR: [.7, 0, .7] }],
       [1.30, { mL: [.30, 2.10, .10], mR: [-.30, 1.02, .20], fR: [0, -.2, 1], nR: [1, 0, 0] }],
     ), .22);
+    // esperando de pie, listo: pies abiertos, rodillas hacia afuera y las manos al frente (reemplaza la que metía las rodillas hacia adentro)
+    const LISTO = { pel: [0, -.19, -.02], cab_: 18, esp: 14, mX: 0, mY: 0, mL: [.20, .84, .36], fL: [-.15, -.72, .68], nL: [-.25, .55, .8], cL: [.8, -.4, -.4], mR: [-.22, .84, .30], fR: [.15, -.45, .85], nR: [.8, .2, .4], cR: [-.8, -.4, -.4], pL: [.29, .106, .08], pR: [-.29, .106, -.02], gL: 14, gR: -18, rL: .6, rR: .6 };
+    const li = (t, o = {}) => c(t, o, c(0, LISTO));
+    graba('listo', [li(0), li(.4, { pel: [.018, -.20, -.02] }), li(.8), li(1.2, { pel: [-.018, -.20, -.02] }), li(1.6)], 0, true);
+    // antes del lanzamiento, como en las Grandes Ligas: bien abierto y agachado, espalda inclinada, el guante bajo y la vista en el plato
+    const ESPERA = { pel: [0, -.37, -.07], cab_: 36, esp: 22, mX: -6, mY: 0, mL: [.20, .52, .46], fL: [-.12, -.82, .55], nL: [0, .55, .83], cL: [.9, -.1, -.3], mR: [-.25, .58, .40], fR: [.18, -.82, .54], nR: [.25, -.55, .8], cR: [-.9, -.1, -.3], pL: [.43, .106, .10], pR: [-.43, .106, .0], gL: 20, gR: -24, rL: .85, rR: .85 };
+    const es = (t, o = {}) => c(t, o, c(0, ESPERA));
+    graba('espera', [es(0), es(.4, { pel: [.022, -.385, -.07] }), es(.8), es(1.2, { pel: [-.022, -.385, -.07] }), es(1.6)], 0, true);
     return true;
   };
 }

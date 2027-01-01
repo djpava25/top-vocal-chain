@@ -92,7 +92,7 @@ const Catcher = {
   ump(B, dir) { const per = V(-dir.z, 0, dir.x); amp.g.visible = true; amp.g.position.copy(B).addScaledVector(per, -3.1).addScaledVector(dir, -1.6); mirarA(amp, B.x, B.z); amp.anim('listo', { ciclo: true, mezcla: 0 }); },
   // la jugada: monta, corre el cuadro que le toca y deja todo limpio al terminar
   juega(pl, m, ses) {
-    this.ses = ses;
+    this.ses = ses; $('#pod').hidden = true; // en la práctica también se quitan los botones de batear
     return new Promise(fin => {
       const E = this.monta(m), t0 = reloj; let hecho = false;
       const acaba = r => { if (hecho) return; hecho = true; this.ses = -1; ritmo = 1; Tele.nitido(); toque = null; paso = () => {}; Juego.def = null; Fx.estela(false); Fx.marca(false); Fx.bola.visible = false; Capa.limpia(); UI.nota(''); Fildeo.lleva = null; $('#pod').hidden = false; fin(r); };
@@ -185,7 +185,7 @@ const Catcher = {
     let corre = [], ball0 = null;
     return (t, dt) => {
       E.t = t; const b = Fx.bola;
-      for (const q of corr) if (q !== E.bat && !T.res) { mirarA(q, 0, 0); q.anim('listo', { ciclo: true, mezcla: .3 }); }
+      for (const q of corr) if (q !== E.bat && !T.res) { mirarA(q, 0, -18.4); q.anim('ventaja', { ciclo: true, mezcla: .3 }); }
       if (S.est === 'mira') {
         const enMano = this.pitcheo(t, TP, E);
         if (!enMano) { const q = t - TP - .9; b.visible = true; if (q < .42) { const u = q / .42; b.position.lerpVectors(E.P0, BOTE, u); b.position.y += u * (1 - u) * .7; } else { if (!E.bote) { E.bote = 1; Son.bote(); Fx.polvo(BOTE, 14, .9); } const u = clamp((q - .42) / .18); b.position.lerpVectors(BOTE, CUERPO, u); b.position.y += u * (1 - u) * .35; } b.scale.setScalar(1.4); Fx.estela(q < .4, b.position, '#ffffff', .4, .024, .14); }
@@ -228,7 +228,7 @@ const Catcher = {
     toque = () => { if (S.est !== 'corre') return; const id = TB + tI; if (E.t < id - .5) { T.va = true; Son.toca('clic', .5); return; } if (T.tap === null) { T.tap = E.t; Capa.aro(punto, 1, Math.abs(T.tap - id) < .09 ? 'bien' : 'ya'); } };
     return (t, dt) => {
       E.t = t; const b = Fx.bola; careta?.(dt);
-      for (const q of corr) if (q !== E.bat) { mirarA(q, 0, 0); q.anim('listo', { ciclo: true, mezcla: .3 }); }
+      for (const q of corr) if (q !== E.bat) { mirarA(q, 0, -18.4); q.anim('ventaja', { ciclo: true, mezcla: .3 }); }
       if (S.est === 'mira') {
         const enMano = this.pitcheo(t, TP, E);
         if (!enMano) { const u = clamp((t - TP - .9) / .46); b.visible = true; b.position.lerpVectors(E.P0, P0, u); Fx.estela(true, b.position, '#ffffff', .4, .024, .14); }
@@ -328,7 +328,7 @@ const Catcher = {
     return (t, dt) => {
       E.t = t;
       if (t < TB) { mirarA(E.bat, pit.g.position.x * .3 + 6, E.bat.g.position.z); E.bat.g.rotation.y = Math.PI / 2; }
-      for (const q of corr) if (q !== E.bat && t < TB) { mirarA(q, 0, 0); q.anim('listo', { ciclo: true, mezcla: .3 }); }
+      for (const q of corr) if (q !== E.bat && t < TB) { mirarA(q, 0, -18.4); q.anim('ventaja', { ciclo: true, mezcla: .3 }); }
       if (S.est === 'mira') {
         const enMano = this.pitcheo(t, TP, E);
         if (!enMano) { const u = clamp((t - TP - .9) / .48); b.visible = true; b.position.lerpVectors(E.P0, C, u); Fx.estela(true, b.position, '#ffffff', .4, .024, .14); }
