@@ -194,6 +194,56 @@ const SH = f => f.replace(/}\s*$/, '\n#include <tonemapping_fragment>\n#include 
         gl_FragColor=vec4(niebla(a,D*1.5),1.);}`) });
     const o = new THREE.Mesh(ge, m); o.frustumCulled = false; return o;
   };
+  /* El barrio de verdad detrás de la cerca: casas con puerta y ventanas, techos de zinc y tinacos. Pocas piezas repetidas, sin sombras */
+  const casas3d = (inf, tarde) => {
+    let s = 20270101; const az = () => (s = s * 16807 % 2147483647) / 2147483647; // el mismo barrio cada vez
+    const PINTA = ['#e8909a', '#86c09a', '#8fb4d9', '#f0c75e', '#e88a62', '#ecdcb4', '#e4e2da', '#b49ccb', '#6fbfb8'].map(c => new THREE.Color(c).multiplyScalar(.82)),
+      ZINC = ['#b9bcbd', '#9c5a45', '#7f8a90', '#c7c3b8'].map(c => new THREE.Color(c).multiplyScalar(.75)), AZOTEA = new THREE.Color('#a9a294').multiplyScalar(.8), TINA = [new THREE.Color('#2456b8'), new THREE.Color('#23262b')];
+    const L = [[], [], [], []]; // paredes, azoteas, zinc y tinacos: [x, y, z, ancho, alto, fondo, giro, color]
+    for (let ix = -4; ix < 4; ix++) for (let iz = -5; iz < 2; iz++) for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) {
+      const px = ix * 74 + 7 + (a + .5) * 13.4, pz = iz * 52 + 6 + (b + .5) * 15.33, x = px - Math.sin(pz * .011) * 9, z = pz - Math.cos(px * .009) * 9; // sobre los mismos solares y calles que se pintan en el suelo
+      const r = Math.hypot(x, z), ang = Math.atan2(x, -z), R = Est.radio(ang), frente = Math.abs(ang) < .95;
+      if (r < (frente ? R + 13 : Math.max(R + 26, 64)) || r > (frente ? 235 : 175) || az() < .14) continue;
+      if ((inf.palmas || []).some(p => Math.hypot(p[0] - x, p[1] - z) < 7.5)) continue;
+      const dos = az() < (r > 130 ? .36 : .18), w = 8 + az() * 3.2, d = 9 + az() * 3.4, h = dos ? 5.6 + az() * .6 : 2.9 + az() * .5, g = (az() - .5) * .1;
+      L[0].push([x, -.25, z, w, h, d, g, PINTA[az() * PINTA.length | 0]]);
+      if (az() < .45) L[2].push([x, h - .25, z, w + .7, .7 + az() * .6, d + .7, g, ZINC[az() * ZINC.length | 0]]);
+      else {
+        L[1].push([x, h - .25, z, w + .35, .24, d + .35, g, AZOTEA]);
+        if (az() < .6) L[3].push([x + (az() - .5) * (w - 3), h - .01, z + (az() - .5) * (d - 3), 1.35, 1.25, 1.35, 0, TINA[az() < .65 ? 0 : 1]]);
+      }
+    }
+    const caja = new THREE.BoxGeometry(1, 1, 1); caja.translate(0, .5, 0);
+    const alas = new THREE.BufferGeometry(); { // techo a dos aguas, con la cumbrera a lo largo
+      const A = [-.5, 0, .5], B = [.5, 0, .5], C = [.5, 0, -.5], E = [-.5, 0, -.5], F = [-.5, 1, 0], G_ = [.5, 1, 0];
+      alas.setAttribute('position', new THREE.Float32BufferAttribute([A, B, G_, A, G_, F, C, E, F, C, F, G_, B, C, G_, E, A, F].flat(), 3)); alas.computeVertexNormals();
+    }
+    const bidon = new THREE.CylinderGeometry(.5, .5, 1, 8); bidon.translate(0, .5, 0);
+    const vs = 'attribute vec3 cc,esc;varying vec3 vC,vP,vN,vM,vW,vE;void main(){vC=cc;vE=esc;vP=position;vN=normal;vM=mat3(instanceMatrix)*(normal/(esc*esc));vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
+    const fs = `uniform float uTarde,uParte;varying vec3 vC,vP,vN,vM,vW,vE;${NIEBLA}float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.8);}
+      float caja(float a,float b,float x,float e){return smoothstep(a-e,a+e,x)*(1.-smoothstep(b-e,b+e,x));}
+      void main(){vec3 n=normalize(vM);float dif=max(dot(n,normalize(vec3(-.55,.62,.56))),0.);float D=length(vW-cameraPosition);vec3 c=vC;float luzV=0.;
+        if(uParte<.5&&abs(vN.y)<.5){float l=step(.5,abs(vN.x));float an=mix(vE.x,vE.z,l),u=mix(vP.x*vE.x,vP.z*vE.z,l),v=vP.y*vE.y;float e=clamp((fwidth(u)+fwidth(v))*.6,.01,.6);
+          float x=u+an*.5,paso=an/3.,fu=mod(x,paso)-paso*.5,piso=floor(v/2.8),fv=v-piso*2.8;float puerta=(1.-l)*step(piso,.5)*step(1.,x/paso)*step(x/paso,2.);
+          float ve=caja(-.62,.62,fu,e)*caja(1.05,2.15,fv,e)*(1.-puerta);float marco=caja(-.76,.76,fu,e)*caja(.93,2.27,fv,e)*(1.-puerta);
+          float pu=puerta*caja(-.55,.55,fu,e)*(1.-smoothstep(2.15-e,2.15+e,fv));
+          c*=.8+.2*smoothstep(0.,1.1,v);c=mix(c,vec3(.62,.6,.55),marco-ve);c=mix(c,vec3(.035,.05,.075),ve);c=mix(c,vec3(.11,.055,.03),pu);
+          luzV=ve*step(.6,h(vec2(floor(x/paso),piso)+floor(vW.xz*.13)));}
+        if(uParte>1.5&&uParte<2.5)c*=.88+.14*sin(vP.x*vE.x*8.)*exp(-D*.018);
+        if(uTarde>.5)c*=mix(vec3(.6,.62,.72),vec3(1.5,1.24,.96),dif);else c=c*vec3(.05,.06,.1)*(1.+dif)+luzV*vec3(1.,.66,.3)*1.3;
+        gl_FragColor=vec4(niebla(c,D*1.2),1.);}`;
+    const grupo = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eje = V(0, 1, 0);
+    [caja, caja.clone(), alas, bidon].forEach((geo, k) => {
+      const l = L[k]; if (!l.length) return geo.dispose();
+      const mat = new THREE.ShaderMaterial({ uniforms: { ...U, uParte: { value: k } }, vertexShader: vs, fragmentShader: SH(fs) });
+      const o = new THREE.InstancedMesh(geo, mat, l.length), cc = new Float32Array(l.length * 3), esc = new Float32Array(l.length * 3);
+      l.forEach((c, i) => { o.setMatrixAt(i, m4.compose(V(c[0], c[1], c[2]), q.setFromAxisAngle(eje, c[6]), V(c[3], c[4], c[5]))); cc.set([c[7].r, c[7].g, c[7].b], i * 3); esc.set([c[3], c[4], c[5]], i * 3); });
+      geo.setAttribute('cc', new THREE.InstancedBufferAttribute(cc, 3)); geo.setAttribute('esc', new THREE.InstancedBufferAttribute(esc, 3));
+      o.frustumCulled = false; grupo.add(o);
+    });
+    Est.casas = L[0].length;
+    return grupo;
+  };
   const cieloMat = () => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, tN: { value: T.nu }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uSol: { value: V(-.8, .2, .3).normalize() } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}', fragmentShader: SH(`uniform sampler2D tN;uniform vec3 uA,uB,uH,uSol;uniform float uTarde,time;varying vec3 d;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
       void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(uB,uA,1.-exp(-y*4.2));c=mix(c,uH,exp(-y*13.));
         if(uTarde<.5){vec2 q=vec2(atan(v.x,v.z)*90.,v.y*140.);vec2 i=floor(q);float s=h(i);if(s>.9935){float r=length(fract(q)-.5);c+=vec3(.7,.8,1.)*smoothstep(.22,.0,r)*(s-.9935)*150.*(.6+.4*sin(time*3.+s*900.))*smoothstep(.12,.35,v.y);}}
@@ -207,10 +257,10 @@ const SH = f => f.replace(/}\s*$/, '\n#include <tonemapping_fragment>\n#include 
   Est.montar = async (n, tarde, col) => {
     const [inf, ab] = await Est.traer(n); Est.vi = null; const kf = inf.fondo + (tarde ? '_tarde' : '_noche'); 
     const [luz, fo, nu] = await Promise.all([Carga.tex(`datos/luz_${n}_${tarde ? 'tarde' : 'noche'}.webp`, { mip: true }), Carga.tex(`datos/fondo_${kf}.webp`, { srgb: 1 }), T.nu || Carga.tex('datos/nubes.webp')]); T.nu = nu; nu.wrapS = THREE.RepeatWrapping;
-    if (g) { Mo.S.remove(g); g.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const k of ['tF', 'tLu', 'tV']) o.material.uniforms?.[k]?.value?.dispose?.(); o.material.userData.suelta?.(); o.material.dispose(); } }); }
+    if (g) { Mo.S.remove(g); g.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { for (const k of ['tF', 'tLu', 'tV']) o.material.uniforms?.[k]?.value?.dispose?.(); o.material.userData.suelta?.(); o.material.dispose(); } }); }
     g = new THREE.Group(); info = Est.info = inf; Est.nombre = n; Est.tarde = !!tarde; Mo.S.add(g); U.uTarde.value = tarde ? 1 : 0;
     const L = tarde ? { ne: '#c9a58a', nd: .00055, A: '#2c5f9e', B: '#8fb0c8', H: '#f0c49a' } : { ne: '#141a30', nd: .00075, A: '#050912', B: '#142040', H: '#3a3550' }; U.uNe.value.set(L.ne); U.uNd.value = L.nd;
-    const barrio = n === 'barrio'; g.add(terreno(inf, luz, barrio, inf.fondo === 'campo', barrio ? null : letrasCesped((col.nom || 'Béisbol').toUpperCase(), col.casa || col.izq, col.nosc))); g.add(gradas(inf, ab, col)); if (!barrio) g.add(respaldo(inf, ab, col)); U.uGan.value = tarde ? .76 : .55; g.add(publico(inf, ab, col)); if (inf.palmas.length) g.add(plantas(inf.palmas)); if (inf.tipo === 'grande') g.add(arboles()); if (!tarde && inf.luces) g.add(halos(inf.luces)); g.add(fondo(inf, fo, tarde, col.giro)); if (inf.fondo === 'maracaibo' && !tarde) g.add(Ve.relampago()); g.add(vecindario(tarde, n === 'barrio', { campo: 1, pueblo: 2, metropoli: 3 }[inf.fondo] || 0));
+    const barrio = n === 'barrio'; g.add(terreno(inf, luz, barrio, inf.fondo === 'campo', barrio ? null : letrasCesped((col.nom || 'Béisbol').toUpperCase(), col.casa || col.izq, col.nosc))); g.add(gradas(inf, ab, col)); if (!barrio) g.add(respaldo(inf, ab, col)); U.uGan.value = tarde ? .76 : .55; g.add(publico(inf, ab, col)); if (inf.palmas.length) g.add(plantas(inf.palmas)); if (inf.tipo === 'grande') g.add(arboles()); if (!tarde && inf.luces) g.add(halos(inf.luces)); g.add(fondo(inf, fo, tarde, col.giro)); if (inf.fondo === 'maracaibo' && !tarde) g.add(Ve.relampago()); g.add(vecindario(tarde, n === 'barrio', { campo: 1, pueblo: 2, metropoli: 3 }[inf.fondo] || 0)); if (barrio) g.add(casas3d(inf, tarde));
     if (!cielo) { cielo = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 20), cieloMat()); cielo.renderOrder = 10; cielo.frustumCulled = false; Mo.S.add(cielo); } const cu = cielo.material.uniforms; cu.tN.value = nu; cu.uA.value.set(L.A); cu.uB.value.set(L.B); cu.uH.value.set(L.H);
     // bases, plato y goma
     const bl = new THREE.MeshStandardMaterial({ color: '#f1efe8', roughness: .55 }); for (let i = 1; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.46, .09, .46), bl); b.position.set(BASES[i].x, .045, BASES[i].z); b.rotation.y = Math.PI / 4; b.receiveShadow = b.castShadow = true; g.add(b); }
