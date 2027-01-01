@@ -206,7 +206,7 @@ Object.assign(UI, VistaBanco, VistaEsc, VistaDef, VistaLoma, VistaPremios, Vista
     if (!window.THREE) return falla('No se pudo cargar el motor 3D. Revisa tu conexión y vuelve a abrir el juego.');
     await Copia.restaura(); await carreraDelEnlace(); let g = lee(CLAVE); g = g?.v === 2 && !vale(g) ? null : Banco.alDia(g); if (g?.v === 2) { G = g; if (G.estreno) pon(CLAVE, G); } else previo = lee(VIEJA); if (previo && !previo.yo) previo = null; UI.tema();
     try { Mo.iniciar($('#mundo')); } catch (e) { console.warn(e); return falla('Este navegador no puede mostrar gráficos 3D.'); }
-    const barra = $('#carga .avance i'); Carga.total = 4810000; Carga.aviso = p => { barra.style.transform = `scaleX(${p})`; };
+    const barra = $('#carga .avance i'); Carga.total = 5270000; Carga.aviso = p => { barra.style.transform = `scaleX(${p})`; };
     try {
       const e = G ? miEq() : LIGAS[0][0]; const est = Est.traer(e.est); await Promise.all([Pel.cargar(G?.yo?.cara ?? previo?.yo?.cara ?? 1), Est.comunes(), est]); const av = Carga.aviso; Fx.iniciar(); const h = Carga.hecho; await estadioCasa(); av(1); void h;
     } catch (err) { console.warn(err); return falla('No llegaron todos los archivos del juego. Revisa tu conexión y vuelve a abrirlo.'); }
