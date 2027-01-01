@@ -170,8 +170,8 @@ float f=pow(1.-saturate(dot(normal,geometryViewDir)),3.);if(gTela>.5)reflectedLi
     // de cerca, los tuyos en grande
     if (h && zp) { const alta = q => { if (P.fuera) return; const u = mat.userData.u; nc = 'cuerpo' + zf + 'h'; piezas.cuerpo.geometry = geo(nc); u.tZap.value = q.c; u.tZaD.value = q.d; u.uZaR.value.set(0, 0, 1, 1); if (zp === 9) u.uZaK.value.set(...Zap.LUZ, -1); Zap.usa(zp); }; P.zap = Zap.alta(zp).then(alta).catch(() => {}); } if (o.medias) pieza('medias');
     if (h) { const alta = q => { if (P.fuera) return; piezas.cabeza.geometry = q.g; const u = mat.userData.u; u.tCar.value = q.c; u.tCarN.value = q.n; u.uCaja.value.set(0, 0, 1, 1); }; HD[c]?.ok ? alta(HD[c].ok) : Pel.cara(c).then(alta).catch(() => {}); }
-    if (o.tipo === 'rec') for (const n of ['cascoR', 'careta', 'peto', 'canilleras', 'mascotin']) pieza(n); if (o.tipo === 'amp') pieza('careta');
-    if (o.tipo !== 'corr' && o.tipo !== 'rec') pieza(fino ? 'gorra' : 'gorra_n', 'gorra'); if (h || o.tipo === 'corr') { pieza(h ? 'casco' : 'casco_n', 'casco').visible = !h; }
+    if (o.tipo === 'rec' || o.receptor) for (const n of ['cascoR', 'careta', 'peto', 'canilleras', 'mascotin']) pieza(n); if (o.tipo === 'amp') pieza('careta');
+    if (o.tipo !== 'corr' && o.tipo !== 'rec' && !o.receptor) pieza(fino ? 'gorra' : 'gorra_n', 'gorra'); if (h || o.tipo === 'corr') { pieza(h ? 'casco' : 'casco_n', 'casco').visible = !h; }
     if (o.tipo === 'npc' && !o.sinGuante || o.guante) pieza(fino ? 'guanteL' : 'guanteL_n', 'guante'); if (o.lentes) pieza('lentes'); if (o.cadena) pieza('cadena'); if (o.dije && h) pieza('dije', 'dije', Cr.dije()); if (o.trenzas) pieza('trenzas');
     if (o.prot) { if (o.cod || o.esq || o.mun) pieza('prot', 'prot', Prot.geo(o)); if (o.qui && h) pieza('quijada', 'quijada', Prot.quijada()).visible = false; if (o.mit && h) pieza('miton', 'miton', Prot.miton()).visible = false; }
     P.casco = v => { if (piezas.gorra) piezas.gorra.visible = v === false; if (piezas.casco) piezas.casco.visible = !!v; if (piezas.quijada) piezas.quijada.visible = !!v; };

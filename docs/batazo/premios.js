@@ -86,7 +86,7 @@ const Premios = {
   larga: c => c === 6 && regs(6) > 40,
   turnos: c => Premios.larga(c) ? 450 : Math.ceil(regs(c) * 2.5), outs: c => Premios.larga(c) ? 435 : regs(c) * 4.5, // lo mínimo para el promedio y para la efectividad
   novato: c => !G.historial.some(h => (h.cat ?? 5) === c && !h.parte),
-  guanteDe: s => Premios.larga(cat()) ? (s.dj || 0) >= 180 && (s.de || 0) <= 13 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .29 : .22) : (s.dj || 0) >= 10 && (s.de || 0) <= 1 && (s.dg || 0) >= s.dj * (Defensa.i() > 4 ? .36 : .24),
+  guanteDe: s => Premios.larga(cat()) ? (s.dj || 0) >= 180 && (s.de || 0) <= 13 && (s.dg || 0) >= s.dj * (jardin() ? .29 : .22) : (s.dj || 0) >= 10 && (s.de || 0) <= 1 && (s.dg || 0) >= s.dj * (jardin() ? .36 : .24),
   // Los premios que te tocan a ti según cómo juegas
   miLista(c = cat()) {
     const b = batea(), p = esP(); return this.CLAVES.filter(k => k === 'sf' ? false : k === 'novato' ? this.novato(c) : k === 'guante' ? Defensa.i() > 0 : ['lanz', 'efe', 'k', 'gan'].includes(k) ? p : k === 'mvp' ? true : b);

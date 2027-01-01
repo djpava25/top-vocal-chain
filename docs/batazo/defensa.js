@@ -1,11 +1,12 @@
 // Defensa y robo de bases: escoges tu puesto, llegas a la bola, la coges y tiras. Y cuando estás en base, te puedes ir al robo.
 const POS = {
-  P: { n: 'Pitcher', i: 0, en: 'en la lomita' },
+  P: { n: 'Pitcher', i: 0, en: 'en la lomita' }, C: { n: 'Catcher', i: 8, en: 'de catcher' },
   '1B': { n: 'Primera base', i: 1, en: 'en primera base' }, '2B': { n: 'Segunda base', i: 2, en: 'en segunda base' }, '3B': { n: 'Tercera base', i: 4, en: 'en tercera base' },
   SS: { n: 'Campo corto', i: 3, en: 'en el campo corto' }, LF: { n: 'Jardín izquierdo', i: 5, en: 'en el jardín izquierdo' }, CF: { n: 'Jardín central', i: 6, en: 'en el jardín central' }, RF: { n: 'Jardín derecho', i: 7, en: 'en el jardín derecho' },
   BD: { n: 'Solo batear', i: -1, en: 'de bateador designado' },
 };
 const NB = ['', 'primera', 'segunda', 'tercera', 'home'];
+const jardin = () => { const i = Defensa.i(); return i > 4 && i < 8; }; // juegas en los jardines
 
 const Defensa = {
   i: () => May.des() ? -1 : POS[G?.yo?.pos]?.i ?? -1,
@@ -15,7 +16,7 @@ const Defensa = {
   corre: (i = Defensa.i()) => (i < 5 ? 5.0 : 5.9) + G.yo.at.vel * .019 + Defensa.gua() * .008, tiro: () => 28 + Defensa.bra() * .10,
   /* ---------- Cuándo te toca: unas tres jugadas por partido, más cuando el juego está apretado ---------- */
   toca(m) {
-    const i = this.i(); if (i < 1) return false; m.dv = (m.dv || 0) + 1; if (m.dv < 4) return false;
+    const i = this.i(); if (i < 1) return false; if (i === 8) return Catcher.toca(m); m.dv = (m.dv || 0) + 1; if (m.dv < 4) return false;
     const IN = m.inn || 9, meta = (i === 1 ? 3.8 : 3.2) * IN / 9, quedan = Math.max(3, (IN - m.ent) * 4.1 + (3 - m.outs) * 1.3), gente = m.bases[1] || m.bases[2] || m.bases[3] ? 1.25 : 1, cerca = m.ent >= IN - 2 && Math.abs(m.yo - m.el) < 3 ? 1.35 : 1;
     return Math.random() < clamp(Math.max(0, meta - (m.dn || 0)) / quedan * 1.15, m.ent > IN ? .16 : 0, .5) * gente * cerca;
   },
@@ -96,8 +97,8 @@ const ladoCampo = () => ({ campo: campo.slice(), pit, rec, amp }), verLado = (L,
 const ponLado = L => { campo.length = 0; campo.push(...L.campo); pit = L.pit; rec = L.rec; amp = L.amp; };
 function hacerMiEquipo(e, local, i) { const r = ladoCampo(); campo.length = 0; hacerRival(e, local, false, { banca: 1, yo: i }); const m = ladoCampo(); verLado(m, false); ponLado(r); banca = { mio: m, riv: r }; }
 function cambiaLado(mio) { if (!banca) return; const v = mio ? banca.mio : banca.riv; if (campo[0] === v.campo[0]) return; verLado(mio ? banca.riv : banca.mio, false); ponLado(v); verLado(v, true); }
-function defensor(y, e, local) { // tu pelotero con guante y gorra; de pitcher no comparte las letras, porque el que batea va cambiando
-  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), o = { ...uniforme(e, local), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, guante: 1, ...(y.mun ? { mun: 1, prot: Prot.de(y, e).prot } : {}), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zapato: '#1b1c20', zap: Zap.de(y), ...Cr.viste(y), ...Cuerpo.de(y), ...(esP(y) && y.tz ? { zurdo: 1 } : {}), ...(esP(y) && y.pt !== 0 ? { pt: 1 } : {}) };
+function defensor(y, e, local, arreos) { // tu pelotero con guante y gorra (con arreos: careta, peto, canilleras y mascotín); de pitcher no comparte las letras, porque el que batea va cambiando
+  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), o = { ...uniforme(e, local), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, ...(arreos ? { receptor: 1 } : { guante: 1 }), ...(y.mun ? { mun: 1, prot: Prot.de(y, e).prot } : {}), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zapato: '#1b1c20', zap: Zap.de(y), ...Cr.viste(y), ...Cuerpo.de(y), ...(esP(y) && y.tz ? { zurdo: 1 } : {}), ...(esP(y) && y.pt !== 0 ? { pt: 1 } : {}) };
   const v = yo?.o, igual = v?.texto && !v.zurdo && !esP(y) && ['camisa', 'letra', 'borde', 'num', 'apellido', 'pecho', 'ini', 'gLetra', 'gBorde', 'blo', 've', 'bv'].every(k => v[k] === o[k]), m = Pel.crear(igual ? Object.assign(o, { texto: v.texto }) : conTexto(o)); // las letras son las mismas que las del que batea: no se pintan dos veces
   if (igual) { const q = m.quitar; m.quitar = () => { o.texto = null; q(); }; } m.casco(false); m.yo = true; if (o.zurdo) { m.g.scale.x = -1; m.zurdo = true; } return m;
 }
@@ -398,6 +399,7 @@ Object.assign(Voz, {
 /* ---------- Dentro del partido ---------- */
 const cuantos = (n, u, v) => `${n === 1 ? 'un' : n} ${n === 1 ? u : v}`;
 async function medioDef(m, ses) { // batean ellos y la bola va para donde ti
+  if (Defensa.i() === 8) return Catcher.medio(m, ses);
   if (!banca) hacerMiEquipo(colorMio(), localMio(), Defensa.i()); const pl = Defensa.plan(m, { facil: (G.yo.defn || 0) < 2 }); m.dv = 0; if (!pl) return true; UI.vista = 'juego'; $('#pod').hidden = true;
   const otra = m.dent !== m.ent; await Tele.cortina(); if (ses !== sesion) return false; cambiaLado(true); yo.g.visible = false; quitar(corr); UI.hud(m, 0, 0); UI.pitch(''); Son.entre(false); pintaPizarra(m);
   if (Defensa.nueva()) { paso = () => {}; const f = campo[pl.i], h = f.casa.clone().normalize(); Cam.vista = 0; Cam.vx = 0; Cam.corte(V(f.casa.x + h.x * 7, 2.6, f.casa.z + h.z * 7), V(f.casa.x - h.x * 7, .8, f.casa.z - h.z * 7), 34); await UI.tutorialDef(); if (ses !== sesion) return false; }
@@ -446,7 +448,7 @@ const VistaDef = {
   atarPuestos(f) { $$('[data-p]').forEach(x => x.onclick = () => { $$('[data-p]').forEach(y => y.setAttribute('aria-pressed', y === x)); Son.clic(); f(x.dataset.p); }); },
   puesto() { // para el que ya venía jugando: ahora también se juega la defensa
     this.vista = 'puesto'; this.tema(); let k = 'SS'; const bt = () => k === 'BD' ? 'Solo batear' : k === 'P' ? 'Ser el pitcher' : `Jugar ${POS[k].en.replace('en ', '')}`; this.panel(`<h2>Escoge tu posición</h2><p class="info">Ahora también juegas la defensa: durante el partido te van a llegar batazos a tu puesto. Y cuando te embases, puedes irte al robo. Si prefieres lanzar, escoge pitcher.</p><div class="puestos">${Object.entries(POS).map(([q, p]) => `<button data-p="${q}" aria-pressed="${q === k}"><b>${q}</b><span>${p.n}</span></button>`).join('')}</div><button class="gran" id="ok">${bt()}</button><button class="seg" id="prac">Practicar primero</button><p class="nota">La puedes cambiar cuando quieras en Pelotero.</p>`, 'abajo'); camMenu(false); const pone = () => { G.yo.pos = k; guardar(); };
-    this.atarPuestos(q => { k = q; $('#ok').textContent = bt(); $('#prac').hidden = k === 'BD'; }); $('#ok').onclick = () => { Son.clic(); pone(); this.tab = 'jugar'; this.casa(); }; $('#prac').onclick = () => { Son.abrir(); Son.clic(); pone(); this.tab = 'jugar'; this.vista = 'juego'; esP() ? bullpen() : fongo(); };
+    this.atarPuestos(q => { k = q; $('#ok').textContent = bt(); $('#prac').hidden = k === 'BD'; }); $('#ok').onclick = () => { Son.clic(); pone(); this.tab = 'jugar'; this.casa(); }; $('#prac').onclick = () => { Son.abrir(); Son.clic(); pone(); this.tab = 'jugar'; this.vista = 'juego'; esP() ? bullpen() : Catcher.es() ? Catcher.practica() : fongo(); };
   },
-  campoTxt(s) { const j = s.dj || 0, e = s.de || 0; if (!j) return 'ninguna jugada todavía'; return `${s.dh || 0} de ${j} ${j === 1 ? 'jugada' : 'jugadas'}, ${e ? `${e} ${e === 1 ? 'error' : 'errores'}` : 'sin errores'}${s.dg ? `, ${s.dg} ${s.dg === 1 ? 'grande' : 'grandes'}` : ''}`; },
+  campoTxt(s) { const j = s.dj || 0, e = s.de || 0; if (!j) return 'ninguna jugada todavía'; return `${s.dh || 0} de ${j} ${j === 1 ? 'jugada' : 'jugadas'}, ${e ? `${e} ${e === 1 ? 'error' : 'errores'}` : 'sin errores'}${s.dg ? `, ${s.dg} ${s.dg === 1 ? 'grande' : 'grandes'}` : ''}${s.ri ? `. Sacaste ${s.cs || 0} de ${s.ri} robando` : ''}`; },
 };

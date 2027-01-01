@@ -253,7 +253,7 @@ else if(z==10){`)
 
   /* ---------- Los enganches con el juego ---------- */
   const heroe0 = heroe; heroe = function (y, e, local) { return Tor.viste(heroe0(y, e, local), y); };
-  const defensor0 = defensor; defensor = function (y, e, local) { return Tor.viste(defensor0(y, e, local), y); };
+  const defensor0 = defensor; defensor = function (y, e, local, ...x) { return Tor.viste(defensor0(y, e, local, ...x), y); };
   const rival0 = hacerRival; hacerRival = function (e, local, barrio, op) { // en línea, el que lanza es un muñeco del equipo: si el otro tiene guante de premio, se le pone
     const r = rival0(e, local, barrio, op); if (Du.on && Du.D && Du.P?.[0]) { const p = Du.P[Du.D.alta ? 1 : 0]?.yo, q = Tor.puesto(p), u = pit?.mat?.userData.u; if (q.g && u?.uTp) { u.uTp.value.y = 1; u.uTpG.value.copy(Tor.color(q.g)); } } return r;
   };

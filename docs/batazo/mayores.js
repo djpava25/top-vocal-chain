@@ -121,9 +121,10 @@ const Sim = {
   robo(m, q) { const l = m.linea, b = m.bases[1] === G.yo.nombre && !m.bases[2] ? 1 : m.bases[2] === G.yo.nombre && !m.bases[3] ? 2 : 0; if (!b || m.outs > 2 || Math.random() > clamp((b === 1 ? .16 : .05) + q.v * .12, 0, .4)) return; if (Math.random() < clamp(.73 + q.v * .07, .5, .92)) { m.bases[b + 1] = m.bases[b]; m.bases[b] = 0; l.br++; } else { m.bases[b] = 0; m.outs++; l.cr++; } },
   // Una bola que va para tu puesto
   fildea(m) {
+    if (Defensa.i() === 8) return Catcher.simula(m);
     const l = m.linea, g = (Math.min(99, G.yo.at.gua ?? 40) - 60) / 40, x = Math.random(), er = clamp(.036 - g * .022, .008, .08), ok = clamp(.80 + g * .10, .6, .92); m.dn = (m.dn || 0) + 1; m.dv = 0; l.dj++;
-    if (x < ok) { l.dh++; if (Math.random() < (Defensa.i() > 4 ? .27 : .20) + g * .10) l.dg++; const dp = Defensa.i() < 5 && m.bases[1] && m.outs < 2 && Math.random() < .2; if (dp) m.bases[1] = 0; m.outs = Math.min(3, m.outs + (dp ? 2 : 1)); }
-    else if (x < ok + er) { l.de++; P.boleto(m, 'x'); } else { m.hits[m.alta ? 0 : 1]++; const c = this.mueve(m, Defensa.i() > 4 && Math.random() < .5 ? 2 : 1, 'x'); P.anota(m, c); }
+    if (x < ok) { l.dh++; if (Math.random() < (jardin() ? .27 : .20) + g * .10) l.dg++; const dp = Defensa.i() < 5 && m.bases[1] && m.outs < 2 && Math.random() < .2; if (dp) m.bases[1] = 0; m.outs = Math.min(3, m.outs + (dp ? 2 : 1)); }
+    else if (x < ok + er) { l.de++; P.boleto(m, 'x'); } else { m.hits[m.alta ? 0 : 1]++; const c = this.mueve(m, jardin() && Math.random() < .5 ? 2 : 1, 'x'); P.anota(m, c); }
   },
   corre(m) { // el partido entero, o lo que le falte
     this.des = m.des ? 1 : 0; this.on = 1; if (esP() && !m.lz) m.lz = Lomita.nuevo(m); try { for (let s = 0; s < 700; s++) { const q = P.turno(m); if (q === 'fin') break; if (q === 'yo') this.turno(m); else if (q === 'def') this.fildea(m); else { m.lz.en = 0; m.lz.no = m.ent; } } } finally { this.on = 0; this.des = 0; } delete m.linea.pa; return m;

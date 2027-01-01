@@ -218,7 +218,7 @@ else if(z==10`);
   };
 
   /* ---------- Los enganches con el juego ---------- */
-  const defensor0 = defensor; defensor = function (y, e, local) { return Regalo.viste(defensor0(y, e, local), y); };
+  const defensor0 = defensor; defensor = function (y, e, local, ...x) { return Regalo.viste(defensor0(y, e, local, ...x), y); };
   const fx0 = Fx.tick; Fx.tick = function (dt) { fx0.apply(this, arguments); Regalo.corre(dt); };
   const coge0 = Voz.coge; Voz.coge = function () { coge0.apply(this, arguments); Regalo.alAtrapar(); };
 

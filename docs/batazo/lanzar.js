@@ -16,6 +16,7 @@ const Receptor = {
   va(x, y, k = 9, dura = 1.1) { if (!this.W && this.w < .02) this.p.set(x, y, .95); this.W = 1; this.k = k; this.fin = reloj + dura; this.o.set(clamp(x, -.95, .95), clamp(y, .16, 1.75), 1.02); }, suelta() { this.W = 0; },
   deja() { if (this.u === null && !rec?.alcance) return; this.w = this.W = this.x = 0; this.u = null; if (rec) { rec.alcance = null; rec.mira = null; } },
   tick(dt) {
+    if (Catcher.activo()) return;
     const q = rec?.g; if (!q || !q.visible || rec.act !== 'cuclillas' || this.u !== null && Math.abs(q.position.x - this.u) > 1e-5) return this.deja(); // si otra escena lo mueve, manda ella
     if (reloj > this.fin) this.W = 0; if (!this.W && this.w < .004 && Math.abs(this.x) < .004) { if (this.u !== null) { q.position.x = 0; this.deja(); } return; }
     this.w += (this.W - this.w) * (1 - Math.exp(-(this.W ? this.k : 4.5) * dt)); this.p.lerp(this.o, 1 - Math.exp(-this.k * dt)); const X = clamp(this.o.x * .62 + .10, -.34, .34) * this.W; this.x += (X - this.x) * (1 - Math.exp(-Math.min(7, this.k * .7) * dt)); // se corre un poco para el lado
