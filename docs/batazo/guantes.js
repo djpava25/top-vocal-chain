@@ -48,7 +48,7 @@ const Guantes = {
 
   /* ---------- Quién lo lleva ---------- */
   viste(P, pieza, n) {
-    const m = P.piezas[pieza], q = P.gm = { m, n, g0: m.geometry, m0: m.material, b0: m.boundingSphere, d: this.datos[n] || null, usa: false, k: 0, tiene: 0, golpe: 0 };
+    const m = P.piezas[pieza], q = P.gm = { m, n, g0: m.geometry, m0: m.material, d: this.datos[n] || null, usa: false, k: 0, tiene: 0, golpe: 0 };
     if (!q.d) this.carga(n).then(d => { q.d = d; if (d && !P.fuera) this.pon(P); });
     const mano0 = P.mano, tick0 = P.tick, quitar0 = P.quitar;
     // la bola que tiene en la mano del guante va metida en la bolsa
@@ -59,10 +59,11 @@ const Guantes = {
   },
   pon(P) { // el diseño de Juan, o la pieza de antes si es un guante de premio (ese lo pinta el material del pelotero)
     const q = P.gm, u = P.mat.userData.u, premio = u.uRg?.value || u.uTp?.value.y, usa = !!q.d && !premio, m = q.m;
-    if (!usa) { if (q.usa) { m.geometry = q.g0; m.material = q.m0; m.boundingSphere = q.b0; m.updateMorphTargets(); q.usa = false; P.bolsa = null; } return; }
+    if (!usa) { if (q.usa) { m.geometry = q.g0; m.material = q.m0; m.updateMorphTargets(); q.usa = false; P.bolsa = null; } return; }
     const nivel = Mo.nivel < 3 && (q.n === 'mascota' || P.o.tipo === 'heroe' || P.o.fino) ? 'cerca' : 'lejos', zurdo = P.g.scale.x < 0, g = this.geo(q.d, nivel, zurdo);
     if (m.geometry === g) return;
-    m.geometry = g; m.material = q.d.mat; m.boundingSphere = g.boundingSphere; m.updateMorphTargets(); m.morphTargetInfluences[0] = q.k; q.usa = true;
+    // la pieza se queda con la esfera que traía, que cubre todo el cuerpo: con una ajustada a la mano en reposo dejaba de dibujarse al doblar el brazo
+    m.geometry = g; m.material = q.d.mat; m.updateMorphTargets(); m.morphTargetInfluences[0] = q.k; q.usa = true;
     const b = this.punto(q.n, q.d.J.bolsa); P.bolsa = [b.x, b.y, b.z]; q.bolsa = b.applyMatrix4(this.ejes());
   },
   tick(P, dt) {
