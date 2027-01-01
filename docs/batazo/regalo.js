@@ -113,7 +113,7 @@ const Regalo = {
   // el brazo sube el guante delante del pecho y la muñeca le pone la cara a la cámara, con los dedos para arriba
   pose(m) {
     m.puno = [.10, .45]; m.lleva = false; m.anim('parado', { ciclo: true, mezcla: 0 }); const tick0 = m.tick, T = new THREE.Vector3();
-    m.tick = dt => { m.g.updateMatrixWorld(true); T.set(.33, 1.36, .34).applyMatrix4(m.g.matrixWorld); m.alcance = { p: T, w: 1 }; tick0(dt); this.muneca(m); };
+    m.tick = dt => { m.g.updateMatrixWorld(true); T.set(.33, 1.36, .34).multiplyScalar(m.o.alto || 1).applyMatrix4(m.g.matrixWorld); m.alcance = { p: T, w: 1 }; tick0(dt); this.muneca(m); };
     m.tick(.016);
   },
   muneca(m) {

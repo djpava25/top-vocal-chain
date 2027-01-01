@@ -91,7 +91,7 @@ const Fildeo = { listo: false };
   Fildeo.escoge = (y, aire, lado) => aire && y > 1.3 ? 'elevado' : y > .55 ? 'linea' : lado > 1.3 ? 'rolaG' : lado < -1.3 ? 'rolaR' : 'rola';
   Fildeo.lado = (m, desde, hasta) => { const a = Math.atan2(-hasta.x, -hasta.z); return ((hasta.x - desde.x) * Math.cos(a) - (hasta.z - desde.z) * Math.sin(a)) * m.g.scale.x; };
   // dónde pararte, de cara al plato, para que el guante caiga justo donde llega la bola
-  Fildeo.sitio = (m, clip, bola, out = v()) => { const a = Math.atan2(-bola.x, -bola.z), x = GUANTE[clip][0] * m.g.scale.x, z = GUANTE[clip][1]; return out.set(bola.x - Math.cos(a) * x - Math.sin(a) * z, 0, bola.z + Math.sin(a) * x - Math.cos(a) * z); };
+  Fildeo.sitio = (m, clip, bola, out = v()) => { const a = Math.atan2(-bola.x, -bola.z), al = m.o?.alto || 1, x = GUANTE[clip][0] * al * m.g.scale.x, z = GUANTE[clip][1] * al; return out.set(bola.x - Math.cos(a) * x - Math.sin(a) * z, 0, bola.z + Math.sin(a) * x - Math.cos(a) * z); };
   // el brazo del guante va derecho a la bola: antes de cogerla va entrando y después se suelta
   Fildeo.guante = (m, bola, t, tI, cogida) => {
     const k = cogida === null ? smooth(clamp((t - tI + .24) / .2)) : 1 - smooth(clamp((t - cogida) / .2));

@@ -97,7 +97,7 @@ const ponLado = L => { campo.length = 0; campo.push(...L.campo); pit = L.pit; re
 function hacerMiEquipo(e, local, i) { const r = ladoCampo(); campo.length = 0; hacerRival(e, local, false, { banca: 1, yo: i }); const m = ladoCampo(); verLado(m, false); ponLado(r); banca = { mio: m, riv: r }; }
 function cambiaLado(mio) { if (!banca) return; const v = mio ? banca.mio : banca.riv; if (campo[0] === v.campo[0]) return; verLado(mio ? banca.riv : banca.mio, false); ponLado(v); verLado(v, true); }
 function defensor(y, e, local) { // tu pelotero con guante y gorra; de pitcher no comparte las letras, porque el que batea va cambiando
-  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), o = { ...uniforme(e, local), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, guante: 1, ...(y.mun ? { mun: 1, prot: Prot.de(y, e).prot } : {}), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zapato: '#1b1c20', zap: Zap.de(y), ...Cr.viste(y), ...(esP(y) && y.tz ? { zurdo: 1 } : {}), ...(esP(y) && y.pt !== 0 ? { pt: 1 } : {}) };
+  const ape = (y.nombre || '').trim().split(/\s+/).pop().slice(0, 12), o = { ...uniforme(e, local), tipo: 'heroe', piel: y.piel, barba: y.barba || 0, cara: y.cara || 0, medias: y.medias, lentes: y.lentes, cadena: y.cadena, trenzas: y.trenzas, guante: 1, ...(y.mun ? { mun: 1, prot: Prot.de(y, e).prot } : {}), num: String(y.num ?? 27), apellido: ape || 'Prospecto', zapato: '#1b1c20', zap: Zap.de(y), ...Cr.viste(y), ...Cuerpo.de(y), ...(esP(y) && y.tz ? { zurdo: 1 } : {}), ...(esP(y) && y.pt !== 0 ? { pt: 1 } : {}) };
   const v = yo?.o, igual = v?.texto && !v.zurdo && !esP(y) && ['camisa', 'letra', 'borde', 'num', 'apellido', 'pecho', 'ini', 'gLetra', 'gBorde', 'blo', 've', 'bv'].every(k => v[k] === o[k]), m = Pel.crear(igual ? Object.assign(o, { texto: v.texto }) : conTexto(o)); // las letras son las mismas que las del que batea: no se pintan dos veces
   if (igual) { const q = m.quitar; m.quitar = () => { o.texto = null; q(); }; } m.casco(false); m.yo = true; if (o.zurdo) { m.g.scale.x = -1; m.zurdo = true; } return m;
 }
@@ -112,7 +112,7 @@ function desliza(m, B, t = 0) { const d = V(B.x - m.g.position.x, 0, B.z - m.g.p
 function seDesliza(c, m, dt) { const q = c.des, u = clamp((reloj - q.t0) / .62); if (esDesl(m)) { m.g.position.copy(q.P0).addScaledVector(q.d, q.extra * smooth(u)); if (u > .25 && u < .98 && reloj > q.polvo) { q.polvo = reloj + .05; Fx.polvo(m.hueso('cadera', _v2).setY(.1), 3, .9); } if (m.t > DESL[m.act].fin) { asienta(m); m.anim('parado', { ciclo: true, mezcla: .3 }); return true; } } void dt; return !esDesl(m); }
 const _v2 = V();
 // Los movimientos que avanzan solos (tirarse, deslizarse) dejan el cuerpo lejos de su punto: esto lo asienta donde quedó
-function asienta(m) { const p = m.pose.p, a = m.g.rotation.y, x = p[0] * m.g.scale.x, z = p[2]; m.g.position.x += Math.cos(a) * x + Math.sin(a) * z; m.g.position.z += -Math.sin(a) * x + Math.cos(a) * z; p[0] = 0; p[2] = 0; }
+function asienta(m) { const p = m.pose.p, a = m.g.rotation.y, al = m.o.alto || 1, x = p[0] * al * m.g.scale.x, z = p[2] * al; m.g.position.x += Math.cos(a) * x + Math.sin(a) * z; m.g.position.z += -Math.sin(a) * x + Math.cos(a) * z; p[0] = 0; p[2] = 0; }
 
 /* ---------- Lo que se dibuja encima: el aro que se cierra, las bases para tirar y los botones del robo ---------- */
 const _v = V();
