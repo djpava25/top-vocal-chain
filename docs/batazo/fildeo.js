@@ -79,7 +79,7 @@ const Fildeo = { listo: false };
     pL: [.17, .106, .06], pR: [-.17, .106, -.04], gL: 8, gR: -12, rL: .15, rR: .15, tL: 0, tR: 0 };
   const c = (t, o, de = PIE) => ({ ...de, ...o, t });
   const claves = (...L) => { let ant = PIE; return L.map(([t, o]) => (ant = c(t, o, ant))); };
-  Fildeo.graba = graba; Fildeo.claves = claves; // los gestos se arman igual
+  Fildeo.graba = graba; Fildeo.claves = claves; Fildeo.postura = postura; Fildeo.mezcla = mezcla; // los gestos se arman igual
   // las manos al pecho con la bola, subiendo
   const PECHO = { pel: [0, -.10, 0], cab_: 8, esp: 8, mX: 6, lado: 0, rol: 0, tor: 0,
     mL: [.05, 1.22, .27], fL: [-.55, .5, .65], nL: [-.8, -.1, -.5], cL: [.8, -.6, -.2], mR: [-.05, 1.23, .25], fR: [.55, .4, .7], nR: [.8, -.2, .3], cR: [-.8, -.6, -.2] };

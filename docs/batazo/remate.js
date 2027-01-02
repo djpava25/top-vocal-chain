@@ -50,7 +50,7 @@ const Remate = { listo: false, T0: .25, VUELVE: 1.35, DUR: 2.0, SIGUE: .66 };
   }
 
   function alarga(nombre) {
-    const viejo = Pel.clips.c[nombre], c = viejo.q ? viejo : null; if (!c) return;
+    const viejo = Pel.clips.c[nombre], c = viejo.q ? viejo : null; if (!c) return; (Remate.crudo ||= {})[nombre] = c;
     const T0 = Remate.T0, FIN = c.d - 1 / c.f, VUELVE = Remate.VUELVE, n = Math.round(Remate.DUR * F) + 1, B = Pel.clips.b, K = B.length, q = new Int16Array(n * K * 4), p = new Int16Array(n * 3), b = new Int16Array(n * 6), prev = [];
     // de dónde salen las manos y el bate en T0
     const P0 = lee(c, T0), K0 = fk(P0), C0 = pecho(K0), wL0 = K0.pos[9].clone(), wR0 = K0.pos[16].clone(), qL0 = K0.mun[9].clone(), qR0 = K0.mun[16].clone(), agarre = P0.k.clone().sub(wL0), d0 = P0.d.clone();
@@ -91,6 +91,7 @@ const Remate = { listo: false, T0: .25, VUELVE: 1.35, DUR: 2.0, SIGUE: .66 };
     }
     Pel.clips.c[nombre] = { q, p, b, n, f: F, d: n / F };
   }
+  Object.assign(Remate, { fk, lee, pecho, curva, brazo, apunta }); // con esto se arman los estilos que traen su propio remate
   Remate.arma = () => {
     if (Remate.listo || !Pel.listo) return Remate.listo; Remate.listo = true;
     Pel.dur('guardia'); for (const a of [0, 1, 2]) for (const b of [0, 1, 2]) { Pel.dur(`sw${a}${b}`); alarga(`sw${a}${b}`); } // Pel.dur deja el movimiento abierto para leerlo
