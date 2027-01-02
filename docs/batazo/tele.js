@@ -26,7 +26,7 @@ const Tele = {};
   };
   Tele.lanzador = async (m, ses, seg = 1.9) => {
     if (!Ajustes.tele) return; const r = equipo(m.riv); Fx.zona.visible = false; $('#hud').hidden = true; Cam.vista = 0; Cam.vx = 0; pit.anim('set', { ciclo: true, mezcla: 0 });
-    Tele.rotulo(r, pit.o.num, pit.o.apellido, `Lanza por ${r.art} ${r.ap}`, [[NV[nivel()].mph, 'mph'], [m.lanz?.k ?? 0, 'K hoy']]);
+    Tele.rotulo(r, pit.o.num, pit.o.apellido, `${pit.zurdo ? 'Zurdo, lanza' : 'Lanza'} por ${r.art} ${r.ap}`, [[NV[nivel()].mph, 'mph'], [m.lanz?.k ?? 0, 'K hoy']]);
     await toma(seg, ses, (t, u) => { pone(V(.98, 1.72, -14.1), V(.80, 1.74, -14.7), V(-.03, 1.56, -18.4), V(-.03, 1.57, -18.4), 18, u); Est.foco(V(0, 1, -18.4), 2.4); }); Tele.rotulo();
   };
   Tele.ponche = async ses => {
