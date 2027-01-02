@@ -67,7 +67,7 @@ const Catcher = {
         const d = Math.min(D, Dm * f(t - t0) / f(Tm)), v = (d - ant) / Math.max(.001, dt), s = s0 + d / 27.4; ant = d; x.lleva = false;
         if (curva) ruta(Math.min(s, 3.9999), a, q); else { const i = Math.min(3, Math.floor(s)); q.copy(BASES[i]).lerp(BASES[i + 1], clamp(s - i, 0, 1)); }
         if (!sale) sale = { o: x.g.position.clone().sub(q), k: 0 }; if (sale.k < 1) { sale.k = Math.min(1, sale.k + dt * 1.3); q.addScaledVector(sale.o, 1 - smooth(sale.k)); }
-        const dx = q.x - x.g.position.x, dz = q.z - x.g.position.z; if (dx * dx + dz * dz > 1e-7) girar(x, Math.atan2(dx, dz), dt, 12); x.g.position.copy(q); marcha(x, clamp(v, 3, 8.6));
+        const dx = q.x - x.g.position.x, dz = q.z - x.g.position.z; if (dx * dx + dz * dz > 1e-7) girar(x, Math.atan2(dx, dz), dt, 12); x.g.position.copy(q); if (!this.salio) { this.salio = 1; Fildeo.arma() && x.anim('arranca', { mezcla: .08 }); } marcha(x, clamp(v, 3, 8.6));
         if (d >= D) { this.llego = true; x.anim('parado', { ciclo: true, mezcla: .35 }); }
       },
     };

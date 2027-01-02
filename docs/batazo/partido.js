@@ -94,7 +94,8 @@ function posDefensa(ya) { for (const m of campo) { if (m !== pit) { if (ya) m.g.
 const verReceptor = v => { if (rec) rec.g.visible = amp.g.visible = v; };
 const mirarA = (m, x, z) => { m.g.rotation.y = Math.atan2(x - m.g.position.x, z - m.g.position.z); };
 const girar = (m, a, dt, k = 9) => { let d = a - m.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.g.rotation.y += d * (1 - Math.exp(-k * dt)); };
-const marcha = (m, v) => { const r = v > 4.4; m.anim(r ? 'corre' : 'trote', { ciclo: true, vel: v / Pel.vel(r ? 'corre' : 'trote'), mezcla: .18 }); };
+const marcha = (m, v) => { const r = v > 4.4; // si estaba esperando y sale a correr, primero cruza la pierna
+  if (r && /^(listo|espera|alerta|ventaja|lateral|parado)$/.test(m.act) && Fildeo.arma()) return void m.anim('arranca', { mezcla: .1 }); if (m.act === 'arranca' && m.t < Pel.dur('arranca') - .03) return; m.anim(r ? 'corre' : 'trote', { ciclo: true, t: r && m.act === 'arranca' ? Pel.dur('corre') * .5 : 0, vel: v / Pel.vel(r ? 'corre' : 'trote'), mezcla: m.act === 'arranca' ? .1 : .18 }); };
 function ir(m, x, z, v, dt) { const dx = x - m.g.position.x, dz = z - m.g.position.z, d = Math.hypot(dx, dz); if (d < .12) return true; const s = Math.min(d, v * dt); m.g.position.x += dx / d * s; m.g.position.z += dz / d * s; girar(m, Math.atan2(dx, dz), dt); marcha(m, v); return false; }
 let AL = null; // en un duelo en línea, o cuando lanzas tú en la carrera, quién batea: { e, local, mio, orden }
 const colorG = () => G?.partido?.fase === 'ae' ? Estrellas.lado(0) : G?.partido?.fase === 'cm' ? RD_CLASICO : partidoCaribe() ? Ve.pais() : miEq(), colorMio = () => AL ? AL.e : colorG(), partidoCaribe = () => G?.partido?.fase === 'caribe', localMio = () => AL ? AL.local : G?.partido ? G.partido.casa : true;

@@ -216,6 +216,29 @@ const Fildeo = { listo: false };
     const ESPERA = { pel: [0, -.37, -.07], cab_: 36, esp: 22, mX: -6, mY: 0, mL: [.20, .52, .46], fL: [-.12, -.82, .55], nL: [0, .55, .83], cL: [.9, -.1, -.3], mR: [-.25, .58, .40], fR: [.18, -.82, .54], nR: [.25, -.55, .8], cR: [-.9, -.1, -.3], pL: [.43, .106, .10], pR: [-.43, .106, .0], gL: 20, gR: -24, rL: .85, rR: .85 };
     const es = (t, o = {}) => c(t, o, c(0, ESPERA));
     graba('espera', [es(0), es(.4, { pel: [.022, -.385, -.07] }), es(.8), es(1.2, { pel: [-.022, -.385, -.07] }), es(1.6)], 0, true);
+    // correr como en la tele: echado adelante, zancada larga, el talón atrás, la rodilla arriba y los brazos doblados braceando
+    const vuelta = (K, u) => { // curva suave que da la vuelta; K: [[fase 0..1, valores...]]
+      const n = K.length; u = ((u % 1) + 1) % 1; let i = n - 1; while (i > 0 && u < K[i][0]) i--;
+      const P = k => { const j = ((k % n) + n) % n; return [K[j][0] + Math.floor(k / n), ...K[j].slice(1)]; };
+      const a = P(i - 1), b = P(i), d = P(i + 1), e = P(i + 2), h = d[0] - b[0], x = (u - b[0]) / h, x2 = x * x, x3 = x2 * x;
+      return b.slice(1).map((y, j) => (2 * x3 - 3 * x2 + 1) * y + (x3 - 2 * x2 + x) * (d[j + 1] - a[j + 1]) / (d[0] - a[0]) * h + (-2 * x3 + 3 * x2) * d[j + 1] + (x3 - x2) * (e[j + 1] - b[j + 1]) / (e[0] - b[0]) * h);
+    };
+    // el pie: [fase, z, y, talón]  ·  el brazo izquierdo: [fase (0 = delante), mano, dedos, codo]
+    const PIE_K = [[0, .46, .115, -12], [.07, .20, .106, 0], [.15, -.16, .106, 6], [.23, -.48, .14, 34], [.34, -.64, .36, 70], [.46, -.46, .60, 74], [.58, -.08, .58, 40], [.70, .30, .52, 6], [.82, .56, .38, -12], [.92, .58, .21, -16]];
+    const BRAZO_K = [[0, .11, 1.42, .35, -.2, .84, .5, .5, -.8, -.3], [.25, .30, 1.05, .10, 0, .05, 1, .6, -.2, -.8], [.5, .33, 1.16, -.33, 0, -.65, .76, .35, .55, -.76], [.75, .28, .99, .03, 0, -.1, 1, .6, -.3, -.75]];
+    const paso = f => {
+      const L = vuelta(PIE_K, f), R = vuelta(PIE_K, f + .5), I = vuelta(BRAZO_K, f + .5), D = vuelta(BRAZO_K, f), co = Math.cos(f * 2 * Math.PI);
+      return { ...PIE, pel: [.012 * Math.sin(f * 2 * Math.PI), -.085 - .036 * Math.cos(4 * Math.PI * (f - .1)), .02], yaw: -7 * co, tor: 13 * co, cab_: 12, esp: 20, mX: -4, mY: 0,
+        mL: [I[0], I[1], I[2]], fL: [I[3], I[4], I[5]], nL: [-1, 0, 0], cL: [I[6], I[7], I[8]], mR: [-D[0], D[1], D[2]], fR: [-D[3], D[4], D[5]], nR: [1, 0, 0], cR: [-D[6], D[7], D[8]],
+        pL: [.11, L[1], L[0]], pR: [-.11, R[1], R[0]], tL: L[2], tR: R[2], gL: 2, gR: -2, rL: .1, rR: .1 };
+    };
+    const DUR = Pel.dur('corre'), N_ = Math.round(DUR * FPS), LISTA = Array.from({ length: N_ }, (_, i) => postura(paso(i / N_))), HUESOS = Pel.clips.b;
+    const q = new Int16Array(N_ * HUESOS.length * 4), pp = new Int16Array(N_ * 3), ant = [];
+    LISTA.forEach((loc, i) => { HUESOS.forEach((b, k) => { const e = loc[b].clone(); if (ant[k] && ant[k].dot(e) < 0) e.set(-e.x, -e.y, -e.z, -e.w); ant[k] = e; q.set([e.x, e.y, e.z, e.w].map(x => Math.round(x * 32767)), (i * HUESOS.length + k) * 4); }); pp.set(paso(i / N_).pel.map(x => Math.round(x * 4000)), i * 3); });
+    Pel.clips.c.corre = { q, p: pp, b: null, n: N_, f: N_ / DUR, d: DUR };
+    // el primer paso: desde la postura de espera se echa adelante y cruza la pierna, y de ahí sale corriendo
+    const SALE = { pel: [0, -.25, .04], cab_: 20, esp: 20, mX: 0, mL: [.24, .92, .30], fL: [-.1, -.4, .9], nL: [-1, .1, 0], cL: [.8, -.3, -.5], mR: [-.26, .90, .26], fR: [.1, -.4, .9], nR: [1, .1, 0], cR: [-.8, -.3, -.5], pL: [.28, .106, .02], pR: [-.28, .106, -.02], gL: 8, gR: -10, rL: .4, rR: .4 };
+    graba('arranca', [c(0, SALE), c(.10, { pel: [.02, -.25, .14], cab_: 22, esp: 24, yaw: 10, tor: -14, mL: [.14, 1.28, .40], fL: [-.2, .7, .7], cL: [.5, -.8, -.3], mR: [-.34, 1.12, -.26], fR: [0, -.5, .85], cR: [-.4, .4, -.8], pL: [.14, .106, -.14], tL: 30, pR: [.02, .30, .30], tR: -8 }, c(0, SALE)), c(.20, { pel: [0, -.17, .12], cab_: 16, esp: 20, yaw: 4, tor: -8, mL: [.20, 1.30, .30], fL: [-.2, .75, .65], cL: [.5, -.8, -.3], mR: [-.32, 1.06, -.24], fR: [0, -.55, .83], cR: [-.35, .45, -.82], pL: [.12, .22, -.52], tL: 50, pR: [-.08, .11, .50], tR: -10 }, c(0, SALE)), { ...paso(.5), t: .30 }], 0, false);
     return true;
   };
 }
