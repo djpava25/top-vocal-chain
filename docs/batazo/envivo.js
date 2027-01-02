@@ -16,7 +16,7 @@
 
   /* ---------- Quién puede transmitir ---------- */
   // u: el usuario de su V de creador (esa firma solo la puede hacer él). h: el principio de la llave de su pelotero, la que va en su código de creador
-  const DUENO = { u: ['djpavaproduce'], h: [] };
+  const DUENO = { u: ['djpavaproduce'], h: ['87714c0407b2dce808cc'] };
   const puede = () => { const v = Cr.yo(); return DUENO.h.includes(Cr.h()) || !!v && DUENO.u.includes(v.u); };
 
   /* ---------- El oído: se conecta a los mismos relevos del juego, solo a escuchar ---------- */
